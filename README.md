@@ -2,10 +2,8 @@
 
 [简体中文](README.zh.md)
 
-After changing your DeepSeek Harness (DSH) version, use **Plugins → Universe** to see
-which installed Atlas plugins need attention.
-Each plugin can have its own compatible version.
-Atlas Profile and Atlas Dev are optional.
+Use **Plugins → Universe** to discover features, manage DeepSeek Harness (DSH) plugins and check Atlas compatibility.
+Universe works on its own.
 
 ## Install from source
 
@@ -13,6 +11,23 @@ Requires DSH 0.3.0-rc.4 or later. Run `pnpm install --frozen-lockfile` in this c
 Select this directory in **Plugins → Add plugin**.
 Keep the directory in place while linked.
 You can disable **Universe Modular Improvement Plan** in **Plugins**.
+
+## Find features and manage plugins
+
+Search for `old title` or expand **Discover** to browse by task.
+Preview missing Atlas features offline.
+Open **Other DSH plugins** or a search result to manage a plugin in its native detail page.
+Atlas version checks exclude these other plugins.
+
+- Enable the updated **Plugin search** to search components and aliases, filter by status,
+  toggle plugins and confirm removals in place.
+- Enable the updated **Atlas Profile** for up to three suggestions at the bottom of settings.
+  Shuffle locally or open a preview.
+- Choose **Check install version** and review the package, compatible version,
+  primary registry and possible fallback registries.
+  **Confirm installation** installs and enables this plugin.
+  Unpublished plugins and unverified releases cannot be installed here.
+  Review any required build script approvals separately in **Plugins → Add plugin**.
 
 ## Review versions
 
@@ -28,7 +43,7 @@ You can disable **Universe Modular Improvement Plan** in **Plugins**.
 
 Universe skips local links, pinned versions, `~` ranges, protected enabled services
 and packages it cannot safely replace.
-It does not install missing catalog members or update itself.
+Version maintenance does not install missing catalog members or update Universe itself.
 Check results are cached locally for up to 24 hours.
 Universe checks the registry and installation again before applying changes.
 

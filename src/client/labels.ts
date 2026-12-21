@@ -1,4 +1,6 @@
 const en = {
+  discover: 'Discover', series: 'Modular Improvement Plan', others: 'Other DSH plugins', search: 'Search plugins and features',
+  noMatches: 'No matching plugins or features.', notInstalled: 'Not installed', close: 'Close', clearSearch: 'Clear search',
   timeout: 'Registry timed out', registryError: 'Could not read registry metadata', reviewRemaining: 'Review unfinished items',
   tab: 'Universe', title: 'Universe Modular Improvement Plan', maintenance: 'Version maintenance',
   loading: 'Reading installed plugins…', empty: 'No other Atlas plugins found.', count: 'Installed: {n}',
@@ -6,7 +8,7 @@ const en = {
   check: 'Check versions', recheck: 'Check again', one: 'Check this plugin', recover: 'Check recovery version',
   checking: 'Checking versions…', stopCheck: 'Stop checking', stop: 'Stop after current', stopping: 'Stopping…',
   attention: 'Needs attention', updates: 'Optional updates', error: 'Check failed', skipped: 'Skipped',
-  aligned: 'Aligned', other: 'Other plugins', recovery: 'Interrupted installation', retry: 'Retry',
+  aligned: 'Aligned', other: 'Unchecked', recovery: 'Interrupted installation', retry: 'Retry',
   compatible: 'Compatible', incompatible: 'Incompatible with this DSH', unknown: 'Not verified',
   unavailable: 'No compatible version found', local: 'Local link', pinned: 'Pinned version', service: 'Active service protected',
   unverified: 'Cannot safely replace', self: 'Manage Universe in Plugins', details: 'View plugin details',
@@ -28,6 +30,8 @@ export type Text = (key: Key, args?: Record<string, string | number>) => string
 export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru', Record<Key, string>> = {
   en,
   zh: {
+    discover: '发现', series: '模块化改良计划', others: '其他 DSH 插件', search: '搜索插件或功能',
+    noMatches: '没有找到匹配的插件或功能。', notInstalled: '未安装', close: '关闭', clearSearch: '清空搜索',
     timeout: '注册表查询超时', registryError: '无法读取注册表版本信息', reviewRemaining: '返回列表核对未完成项',
     tab: '万物', title: '万物模块化改良计划', maintenance: '版本维护',
     loading: '正在读取已安装插件…', empty: '尚未发现其他系列插件。', count: '已安装 {n} 个系列插件',
@@ -35,7 +39,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     check: '检查版本', recheck: '重新检查', one: '检查此插件', recover: '核对恢复版本',
     checking: '正在检查版本…', stopCheck: '停止检查', stop: '停止后续操作', stopping: '正在停止…',
     attention: '需要关注', updates: '可更新', error: '查询失败', skipped: '已跳过',
-    aligned: '已对齐', other: '其他已安装插件', recovery: '安装中断', retry: '重试',
+    aligned: '已对齐', other: '尚未检查', recovery: '安装中断', retry: '重试',
     compatible: '兼容', incompatible: '与当前 DSH 不兼容', unknown: '尚未核实',
     unavailable: '暂无兼容版本', local: '本地链接', pinned: '已固定版本', service: '保护运行中的服务',
     unverified: '无法确认可安全替换', self: '请在插件管理中维护万物', details: '查看插件详情',
@@ -53,6 +57,8 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: '无法核实当前状态。', denied: '当前无法调整版本。',
   },
   ja: {
+    discover: '見つける', series: 'モジュール型改善計画', others: 'その他の DSH プラグイン', search: 'プラグインや機能を検索',
+    noMatches: '一致するプラグインや機能はありません。', notInstalled: '未インストール', close: '閉じる', clearSearch: '検索をクリア',
     timeout: 'レジストリがタイムアウトしました', registryError: 'レジストリの情報を取得できません', reviewRemaining: '未完了の項目を確認',
     tab: '万物', title: '万物のモジュール型改善計画', maintenance: 'バージョン管理',
     loading: 'インストール済みのプラグインを読み込み中…', empty: '他のシリーズプラグインはありません。', count: 'インストール済み {n} 件',
@@ -78,6 +84,8 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: '現在の状態を確認できません。', denied: 'ここではバージョンを変更できません。',
   },
   de: {
+    discover: 'Entdecken', series: 'Modularer Verbesserungsplan', others: 'Weitere DSH-Plugins', search: 'Plugins und Funktionen suchen',
+    noMatches: 'Keine passenden Plugins oder Funktionen.', notInstalled: 'Nicht installiert', close: 'Schließen', clearSearch: 'Suche löschen',
     timeout: 'Zeitüberschreitung beim Abruf', registryError: 'Registrierungsdaten nicht lesbar', reviewRemaining: 'Offene Einträge prüfen',
     tab: 'Universum', title: 'Universum des modularen Verbesserungsplans', maintenance: 'Versionsverwaltung',
     loading: 'Installierte Plugins werden gelesen…', empty: 'Keine weiteren Atlas-Plugins gefunden.', count: 'Installiert: {n}',
@@ -103,6 +111,8 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'Aktueller Status nicht überprüfbar.', denied: 'Hier sind keine Versionsänderungen möglich.',
   },
   es: {
+    discover: 'Descubrir', series: 'Plan de mejora modular', others: 'Otros complementos de DSH', search: 'Buscar complementos y funciones',
+    noMatches: 'No se encontraron complementos ni funciones.', notInstalled: 'Sin instalar', close: 'Cerrar', clearSearch: 'Borrar búsqueda',
     timeout: 'Tiempo de espera agotado', registryError: 'No se pudieron leer los datos del registro', reviewRemaining: 'Revisar elementos pendientes',
     tab: 'Universo', title: 'Universo del plan de mejora modular', maintenance: 'Gestión de versiones',
     loading: 'Leyendo los complementos instalados…', empty: 'No hay otros complementos de Atlas.', count: 'Instalados: {n}',
@@ -128,6 +138,8 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'No se pudo verificar el estado actual.', denied: 'No se pueden cambiar las versiones aquí.',
   },
   fr: {
+    discover: 'Découvrir', series: 'Plan d’amélioration modulaire', others: 'Autres extensions DSH', search: 'Rechercher une extension ou une fonction',
+    noMatches: 'Aucune extension ou fonction trouvée.', notInstalled: 'Non installée', close: 'Fermer', clearSearch: 'Effacer la recherche',
     timeout: 'Délai de réponse dépassé', registryError: 'Lecture du registre impossible', reviewRemaining: 'Vérifier les éléments en attente',
     tab: 'Univers', title: 'Univers du plan d’amélioration modulaire', maintenance: 'Gestion des versions',
     loading: 'Lecture des extensions installées…', empty: 'Aucune autre extension Atlas.', count: 'Installées : {n}',
@@ -153,6 +165,8 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'Impossible de vérifier l’état actuel.', denied: 'Les versions ne peuvent pas être modifiées ici.',
   },
   pt: {
+    discover: 'Descobrir', series: 'Plano de melhoria modular', others: 'Outros plugins do DSH', search: 'Pesquisar plugins e funcionalidades',
+    noMatches: 'Nenhum plugin ou funcionalidade encontrado.', notInstalled: 'Não instalado', close: 'Fechar', clearSearch: 'Limpar pesquisa',
     timeout: 'Tempo de espera excedido', registryError: 'Não foi possível ler o registo', reviewRemaining: 'Rever itens pendentes',
     tab: 'Universo', title: 'Universo do plano de melhoria modular', maintenance: 'Gestão de versões',
     loading: 'A ler os plugins instalados…', empty: 'Nenhum outro plugin Atlas encontrado.', count: 'Instalados: {n}',
@@ -178,6 +192,8 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'Não foi possível verificar o estado atual.', denied: 'Não é possível alterar versões aqui.',
   },
   ru: {
+    discover: 'Обзор', series: 'План модульных улучшений', others: 'Другие плагины DSH', search: 'Найти плагины и функции',
+    noMatches: 'Подходящие плагины и функции не найдены.', notInstalled: 'Не установлен', close: 'Закрыть', clearSearch: 'Очистить поиск',
     timeout: 'Реестр не ответил вовремя', registryError: 'Не удалось прочитать данные реестра', reviewRemaining: 'Проверить незавершённые действия',
     tab: 'Вселенная', title: 'Вселенная плана модульного улучшения', maintenance: 'Управление версиями',
     loading: 'Чтение установленных плагинов…', empty: 'Других плагинов Atlas нет.', count: 'Установлено: {n}',

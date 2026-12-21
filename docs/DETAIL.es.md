@@ -1,5 +1,6 @@
-Al abrir la pestaña, Universo solo lee los datos locales.
-Cuando inicias la comprobación, consulta las versiones disponibles en el registro.
+Busca una función o abre «Descubrir». La búsqueda y la vista previa funcionan sin conexión.
+La comprobación de versiones consulta el registro.
+Revisa el origen antes de instalar.
 
 Universo omite los enlaces locales y las versiones fijadas.
 Para volver a una versión anterior, selecciona y confirma esa opción por separado,

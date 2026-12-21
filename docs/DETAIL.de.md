@@ -1,5 +1,6 @@
-Beim Öffnen des Tabs liest Universum nur lokale Daten.
-Erst wenn Sie die Versionsprüfung starten, fragt es die verfügbaren Versionen bei der Registry ab.
+Suchen Sie nach einer Funktion oder öffnen Sie „Entdecken“.
+Suche und Vorschau funktionieren offline. Die Versionsprüfung fragt die Registry ab.
+Prüfen Sie vor der Installation die Quelle.
 
 Lokale Verknüpfungen und festgelegte Versionen bleiben unverändert.
 Den Wechsel zu einer älteren Version wählen und bestätigen Sie gesondert, da neuere Funktionen fehlen können.

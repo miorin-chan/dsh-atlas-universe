@@ -4,6 +4,18 @@
 - [产品设计](../DESIGN.md)记录目标体验、维护边界与验收标准。
 - [项目约定](../AGENTS.local.md)记录开发与验证规则。
 
+## 维护离线目录
+
+在多仓工作区更新[成员清单](../src/lib/catalog.ts)后，同步[用途分类、别称和建议](../src/lib/discovery.ts)。
+运行 `node scripts/generate-discovery.mts` 从各成员的本地化资料更新目录，
+再用 `node scripts/generate-discovery.mts --check` 核对。
+正常安装、构建和搜索只用本仓保存的目录。
+推荐从中选取未安装且没有中断恢复记录的日常功能。
+
+万物通过可选客户端服务 `atlasPluginSearch.Panel` 嵌入增强搜索，传入目录和导航入口。
+配置通过 `atlasUniverse` 订阅本机状态，调用 `suggestions` 和 `openDiscovery`。
+两个入口都在服务退出时解除联动。安装确认只在当前预览有效，宿主再次核对清单、注册表和目标版本。
+
 ## 插件详情
 
 DSH 根据界面语言加载对应的标题、简介和简短说明。

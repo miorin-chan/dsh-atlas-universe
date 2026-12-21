@@ -26,19 +26,26 @@ const active = (phase, snapshot = base) => ({ ...snapshot, phase, progress: { to
 function text(node) { return typeof node === 'string' ? node : node.children?.map(text).join('') ?? '' }
 
 function mount(context, initial = base) {
-  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = []
+  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = []
+  const services = new Map()
+  function listen(event, fn) {
+    const previous = events.get(event)
+    events.set(event, () => { previous?.(); fn() })
+    return () => previous ? events.set(event, previous) : events.delete(event)
+  }
   let labels, api, tree
   const language = { active: 'zh' }
   const ctx = {
     effect(fn) { effects.push(fn()) },
-    on(event, fn) { events.set(event, fn) },
-    inject(_deps, fn) { fn(ctx) },
+    on: listen,
+    inject([key], fn) { services.set(key, value => fn({ get: () => value })) },
     provide(key, value) { assert.equal(key, 'atlasUniverse'); api = value },
-    remote: { $on(event, fn) { events.set(event, fn); return () => events.delete(event) } },
+    remote: { $on: listen, pluginManager: { async listBundles() { return { ok: true, value: bundles } } } },
     locale: {
       register(_key, value) { labels = value; return () => { labels = undefined } },
       bind() { return (key, args = {}) => labels[language.active][key].replace(/\{(\w+)\}/g, (_, name) => args[name]) },
       getSnapshot: () => language, subscribe: () => () => {},
+      resolveText: value => typeof value === 'string' ? value : value[language.active],
     },
     slots: {
       inject(_name, fn) { return fn() },
@@ -54,7 +61,7 @@ function mount(context, initial = base) {
     return Response.json(await response)
   } }
   plugin.apply(ctx)
-  const all = type => tree.root.findAllByType(type)
+  const all = type => type === 'checkbox' ? all('input').filter(node => node.props.type === 'checkbox') : tree.root.findAllByType(type)
   const button = label => {
     const match = all('button').find(item => text(item).includes(label))
     assert.ok(match, `Missing button: ${label}`)
@@ -66,7 +73,7 @@ function mount(context, initial = base) {
     await act(async () => { target.props.onClick() })
   }
   const toggle = async index => {
-    const input = all('input')[index]
+    const input = all('checkbox')[index]
     await act(async () => input.props.onChange({ target: { checked: !input.props.checked } }))
   }
   async function render(mode = 'plugins.tab', allow = () => true) {
@@ -79,7 +86,7 @@ function mount(context, initial = base) {
     globalThis.__DSH_TRANSPORT__ = transport
   }
   context.after(dispose)
-  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language,
+  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services,
     labels: () => labels, content: () => text(tree.root) }
 }
 
@@ -146,7 +153,7 @@ test('review preserves choices, upgrades exclude rollback, consent resets on can
   context.mock.timers.enable({ apis: ['setTimeout'] })
   const ui = mount(context, checked)
   await ui.render()
-  const selection = () => ui.all('input').map(node => node.props.checked)
+  const selection = () => ui.all('checkbox').map(node => node.props.checked)
   assert.deepEqual(selection(), [true, false, false])
   await ui.click('选择全部升级')
   assert.deepEqual(selection(), [true, false, true])
@@ -181,11 +188,11 @@ test('recovery requires a named check, deliberate selection and explicit reinsta
   const m = row('missing', { recovery: true, compatibility: 'unknown' })
   const ui = mount(context, { ...base, members: [m] })
   await ui.render()
-  assert.equal(ui.all('input').length, 0)
+  assert.equal(ui.all('checkbox').length, 0)
   ui.replies.push({ ...base, members: [{ ...m, check: 'change', direction: 'restore', ticket: 'restore-me', target: '1.2.3' }] })
   await ui.click('核对恢复版本')
   assert.equal(ui.requests.at(-1).name, 'missing')
-  assert.equal(ui.all('input')[0].props.checked, false)
+  assert.equal(ui.all('checkbox')[0].props.checked, false)
   await ui.toggle(0)
   await ui.click('查看更改')
   assert.ok(ui.button('应用 1 项').props.disabled)
@@ -219,7 +226,7 @@ test('single check, invalidation and transport errors never send a stale or repe
 test('read-only access never exposes a version write or bulk selection', async context => {
   const ui = mount(context, checked)
   await ui.render('plugins.tab', key => key === 'pluginManager/listBundles')
-  assert.equal(ui.all('input').length, 0)
+  assert.equal(ui.all('checkbox').length, 0)
   assert.match(ui.content(), /当前无法调整版本/)
   assert.ok(!ui.content().includes('查看更改'))
 })
@@ -244,7 +251,7 @@ test('retry a failed lookup beside retained results and focus an already process
   assert.equal(ui.requests.at(-1).name, 'jobs')
   assert.match(ui.content(), /已完成 1 项/)
   assert.ok(!ui.content().includes('查询失败'))
-  assert.equal(ui.all('input').length, 0)
+  assert.equal(ui.all('checkbox').length, 0)
 })
 
 test('a lost apply response triggers a read only and disposal stops the active poll', async context => {
@@ -261,4 +268,134 @@ test('a lost apply response triggers a read only and disposal stops the active p
   await ui.dispose()
   await act(async () => context.mock.timers.tick(10000))
   assert.equal(ui.requests.length, 3)
+})
+
+const history = '@miorin/dsh-session-title-history'
+const draft = '@miorin/dsh-session-draft'
+const search = async (ui, value) => {
+  const field = ui.all('input').find(node => node.props.type === 'search')
+  await act(async () => field.props.onChange({ currentTarget: { value } }))
+}
+
+test('offline search finds uninstalled experiences while folded and keeps other DSH plugins outside maintenance', async context => {
+  const ui = mount(context, { ...base, members: [row(draft)] })
+  ui.bundles.push(...[draft, '@other/dsh-session-draft', pkg].map(name => ({
+    name, installed: true, enabled: true, meta: { title: { zh: '草稿' } },
+  })))
+  await ui.render()
+  const visiblePackages = () => ui.all('button').map(node => node.props['data-package']).filter(Boolean)
+  assert.deepEqual(visiblePackages(), [])
+  await search(ui, '旧标题')
+  assert.deepEqual(visiblePackages(), [history])
+  await act(async () => ui.all('button').find(node => node.props['data-package'] === history).props.onClick())
+  assert.match(text(ui.all('dialog')[0]), /未安装.*@miorin\/dsh-session-title-history.*查询安装版本/)
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  assert.equal(ui.all('dialog').length, 0)
+  await search(ui, '草稿')
+  assert.equal(visiblePackages().filter(name => name === draft).length, 1)
+  assert.ok(visiblePackages().includes('@other/dsh-session-draft'))
+  await act(async () => ui.all('button').find(node => node.props['data-package'] === '@other/dsh-session-draft').props.onClick())
+  assert.deepEqual(ui.opened, ['@other/dsh-session-draft'])
+  assert.equal(ui.api.getSnapshot().members.length, 1)
+  await search(ui, 'unknown-nonexistent-plugin')
+  assert.match(ui.content(), /没有找到匹配/)
+  await search(ui, '')
+  const fold = ui.all('details').find(node => node.props.className === 'uv-discover')
+  await act(async () => fold.props.onToggle({ currentTarget: { open: true } }))
+  assert.equal(new Set(visiblePackages()).size, 68)
+  assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
+})
+
+test('Profile offers only missing experiences and opens a read-only preview without mutating the maintenance selection', async context => {
+  const ui = mount(context, { ...checked, members: [...checked.members, row(draft, { enabled: false })] })
+  assert.deepEqual(ui.api.suggestions('zh'), [])
+  await ui.api.refresh()
+  const offers = ui.api.suggestions('zh')
+  assert.ok(offers.some(item => item.name === history && item.text.includes('旧标题')))
+  assert.ok(!offers.some(item => item.name === draft))
+  ui.api.openDiscovery('@other/unknown')
+  assert.deepEqual(ui.opened, [])
+  ui.api.openDiscovery(history)
+  assert.deepEqual(ui.opened, [pkg])
+  await ui.render('plugins.bundle.config', key => key === 'pluginManager/listBundles')
+  assert.match(text(ui.all('dialog')[0]), /当前无权安装插件/)
+  assert.ok(!ui.content().includes('查询安装版本'))
+  assert.ok(ui.requests.every(r => r.action === 'snapshot'))
+  ui.replies.push({ ...base, error: 'unavailable' })
+  await act(async () => ui.api.refresh())
+  assert.deepEqual(ui.api.suggestions('zh'), [])
+})
+
+test('optional search integration swaps a single field in place and can be removed without another tab', async context => {
+  const ui = mount(context, checked)
+  await ui.render()
+  let detach, props
+  function Panel(value) { props = value; return h('div', {}, h('input', { type: 'search', placeholder: 'enhanced' }), value.children) }
+  await act(async () => { detach = ui.services.get('atlasPluginSearch')({ Panel }) })
+  assert.deepEqual(ui.all('input').filter(node => node.props.type === 'search').map(node => node.props.placeholder), ['enhanced'])
+  assert.equal(props.catalog.find(entry => entry.name === history).installed, false)
+  assert.ok(props.catalog.find(entry => entry.name === history).keywords.includes('会话整理'))
+  assert.equal(props.catalog.find(entry => entry.name === pkg).installed, true)
+  await act(async () => props.openDiscovery(history))
+  assert.match(text(ui.all('dialog')[0]), /查询安装版本/)
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  await act(async () => detach())
+  assert.deepEqual(ui.all('input').filter(node => node.props.type === 'search').map(node => node.props.placeholder), ['搜索插件或功能'])
+  assert.deepEqual(ui.all('checkbox').map(node => node.props.checked), [true, false, false])
+  assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
+})
+
+for (const mode of ['plugins.bundle.config', 'plugins.tab']) test(`only confirm this preview in ${mode}`, async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const ui = mount(context, checked)
+  const open = async () => {
+    if (mode === 'plugins.bundle.config') return act(async () => ui.api.openDiscovery(history))
+    await search(ui, '旧标题')
+    await act(async () => ui.all('button').find(node => node.props['data-package'] === history).props.onClick())
+  }
+  await ui.render(mode)
+  await open()
+  const ready = id => ({ ...checked, install: { name: history, id, ticket: `install-${id}`, status: 'ready',
+    version: '0.3.8', registry: 'https://example.test/', fallbacks: ['https://mirror.test/'] } })
+  const lookup = async id => {
+    ui.replies.push({ ...active('checking', checked), install: { name: history, status: 'checking', id } }, ready(id))
+    await ui.click('查询安装版本')
+    assert.match(text(ui.all('dialog')[0]), /正在检查/)
+    await act(async () => context.mock.timers.tick(500))
+    assert.match(text(ui.all('dialog')[0]), /@miorin\/dsh-session-title-history.*0.3.8.*example.test.*mirror.test.*确认安装/)
+  }
+  await lookup('first')
+  ui.replies.push(ready('another-window'))
+  await act(async () => ui.api.refresh())
+  assert.ok(!ui.content().includes('确认安装'))
+  await lookup('second')
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  await open()
+  assert.ok(!ui.content().includes('确认安装'))
+  await lookup('cancel')
+  await ui.click('取消')
+  assert.equal(ui.requests.at(-1).action, 'cancelInstall')
+  assert.equal(ui.requests.at(-1).ticket, 'install-cancel')
+  await lookup('expired')
+  ui.replies.push({ ...checked, error: 'stale' })
+  await ui.click('确认安装')
+  const dialog = ui.all('dialog')[0]
+  assert.match(text(dialog), /插件状态已变化/)
+  const retry = dialog.findAllByType('button').find(button => text(button) === '重试')
+  await act(async () => retry.props.onClick())
+  assert.equal(ui.requests.at(-1).action, 'snapshot')
+  await lookup('final')
+  ui.replies.push({ ...active('applying', checked), install: { name: history, status: 'installing' } },
+    { ...checked, members: [...checked.members, row(history)], install: { name: history, status: 'done' } })
+  await ui.click('确认安装')
+  assert.equal(ui.requests.at(-1).ticket, 'install-final')
+  if (mode === 'plugins.tab') {
+    await act(async () => ui.all('dialog')[0].props.onCancel())
+    assert.equal(ui.all('dialog').length, 0)
+    assert.match(ui.content(), /正在安装/)
+  }
+  await act(async () => context.mock.timers.tick(500))
+  if (mode === 'plugins.tab') assert.doesNotMatch(ui.content(), /正在安装/)
+  else assert.match(text(ui.all('dialog')[0]), /已安装并启用/)
+  assert.deepEqual(ui.requests.filter(r => r.action === 'install').map(r => r.ticket), ['install-expired', 'install-final'])
 })

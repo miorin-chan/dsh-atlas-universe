@@ -5,7 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
 import semver from 'semver'
 import { members, protectedServices } from './catalog.js'
-import type { Member, Outcome, Skip } from './protocol.js'
+import type { InstallOutcome, InstallSources, Member, Outcome, Skip } from './protocol.js'
 import { compatibility } from './registry.js'
 
 export interface Installed extends Member { fingerprint: string }
@@ -116,6 +116,12 @@ function accepted(result: ChangeResult) {
   return result.application === 'applied' || result.application === 'restart-required'
 }
 
+const releaseTag = /^(?:latest|dsh-(?:0\.\d+\.\d+|[1-9]\d*\.\d+))$/
+
+export function sameSources(a: InstallSources, b: InstallSources): boolean {
+  return a.registry === b.registry && a.fallbacks.length === b.fallbacks.length && a.fallbacks.every((r, i) => r === b.fallbacks[i])
+}
+
 export class DshDriver {
   constructor(private readonly manager: Context['pluginManager'], private readonly profileDir: string,
     private readonly runtime: string) {}
@@ -123,6 +129,15 @@ export class DshDriver {
   async registry(): Promise<string> {
     const { registry, resolved } = await this.manager.registries()
     return normalizedRegistry(registry ?? resolved)
+  }
+
+  // DSH may try configured mirrors on network or publication failures. Include
+  // them in the consent even when pnpm might only ask the primary registry.
+  async installSources(): Promise<InstallSources> {
+    const { registry, resolved, fallbackRegistries } = await this.manager.registries()
+    const primary = normalizedRegistry(registry ?? resolved)
+    const fallbacks = [...new Set(fallbackRegistries.map(normalizedRegistry))].filter(url => url !== primary)
+    return { registry: primary, fallbacks }
   }
 
   private async dependencies() {
@@ -185,11 +200,39 @@ export class DshDriver {
     catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' }
   }
 
+  async canInstall(name: string): Promise<boolean> {
+    if (!members.has(name)) return false
+    const [bundles, plugins] = await Promise.all([this.manager.listBundles(), this.manager.listPlugins()])
+    return !bundles.some(bundle => bundle.name === name || bundle.rows.some(row => row.moduleName === name))
+      && !plugins.some(plugin => plugin.moduleName === name) && await this.absent(name)
+  }
+
+  async install(name: string, version: string, tag: string, sources: InstallSources, signal: AbortSignal): Promise<InstallOutcome> {
+    if (!members.has(name) || semver.valid(version) !== version || !releaseTag.test(tag)
+      || !sameSources(sources, await this.installSources()) || !await this.canInstall(name) || signal.aborted) return 'stale'
+    // Keep the manager's script policy intact. An approval must be given in
+    // the native Plugins UI. Never retry, replace or remove a partial install.
+    const result = await this.manager.installBundle(`${name}@${tag}`, {
+      expected: { name, version }, registry: sources.registry, enabled: true, saveExact: false,
+    })
+    const [after] = await this.readInstalled(new Set([name]))
+    if (!accepted(result)) {
+      if (after || result.changed || !await this.absent(name)) return 'verify'
+      if (result.pendingBuilds?.length || result.packageResult?.kind === 'build-blocked') return 'scripts'
+      return result.error?.code === 'unexpected-package' ? 'stale' : 'failed'
+    }
+    const approved = [sources.registry, ...sources.fallbacks]
+    if (!result.registries?.length || result.registries.some((source, i) => source !== approved[i])
+      || result.bundle !== name || result.version !== version || after?.version !== version || !after.enabled
+      || after.compatibility !== 'compatible' || (after.skip && after.skip !== 'service')) return 'verify'
+    return result.application === 'restart-required' ? 'restart' : 'done'
+  }
+
   async replace(before: Installed, target: string, registry: string, recovery: boolean, tag: string): Promise<Outcome> {
     const { name, enabled } = before
     if (before.skip || protectedReason(name, before.source, enabled) || !semver.valid(before.version)
       || semver.valid(target) !== target || semver.eq(before.version, target)
-      || !/^(?:latest|dsh-(?:0\.\d+\.\d+|[1-9]\d*\.\d+))$/.test(tag)) return 'stale'
+      || !releaseTag.test(tag)) return 'stale'
     const [patch, switches] = before.fingerprint.split('.')
     if (fingerprint(before, this.runtime, patch, switches) !== before.fingerprint) return 'stale'
     const read = async () => (await this.readInstalled(new Set([name])))[0]

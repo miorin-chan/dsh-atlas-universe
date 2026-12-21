@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { members, protectedServices } from '../lib/catalog.js'
+import { discover, matches } from '../lib/discovery.js'
+
+const languages = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru']
+const get = (language: string, id: string) => {
+  const entry = discover(language).find(row => row.name === `@miorin/dsh-${id}`)
+  assert.ok(entry, `${language}: ${id}`)
+  return entry
+}
+
+test('each language covers the exact reviewed catalog once with localized category names', () => {
+  for (const language of languages) {
+    const entries = discover(language)
+    assert.equal(entries.length, members.size)
+    assert.deepEqual(new Set(entries.map(row => row.name)), members)
+    assert.equal(new Set(entries.map(row => row.category)).size, 8)
+    for (const row of entries) {
+      assert.ok(row.title.trim() && row.description.trim() && row.category.trim(), row.name)
+      assert.ok(row.keywords.includes(row.title) && row.keywords.includes(row.description), row.name)
+      assert.ok(row.keywords.includes(row.category), row.name)
+    }
+    assert.doesNotMatch(get(language, 'preview-file-navigation').description, /0\.2\.2-rc\.5/)
+    assert.doesNotMatch(get(language, 'atlas-profile').description, /55/)
+  }
+  assert.equal(get('zh-Hans-CN', 'session-title-history').title, '会话标题历史')
+  assert.equal(get('PT_br', 'session-title-history').title, 'Histórico de títulos da sessão')
+  assert.equal(get('ja', 'claudelike-ui').title, 'Claude-like UI skin')
+  assert.match(get('ja', 'claudelike-ui').description, /配色/)
+  assert.deepEqual(discover('unknown'), discover('en'))
+})
+
+test('the search enhancement points to Universe in every locale', () => {
+  for (const language of languages) assert.doesNotMatch(get(language, 'plugin-search').description, /→/)
+  assert.match(get('zh', 'plugin-search').description, /万物/)
+  assert.match(get('en', 'plugin-search').description, /Universe/)
+})
+
+test('every suggestion describes an everyday action, translated and searchable in all languages', () => {
+  const selected = discover('en').filter(row => row.suggestion).map(row => row.name)
+  assert.ok(selected.length >= 10)
+  for (const language of languages) {
+    const suggestions = discover(language).filter(row => row.suggestion)
+    assert.deepEqual(suggestions.map(row => row.name), selected)
+    for (const row of suggestions) {
+      assert.ok(row.suggestion.trim())
+      assert.notEqual(row.title, row.suggestion)
+      assert.doesNotMatch(row.name, /dsh-(?:atlas|plugin)-/)
+      assert.ok(!protectedServices.has(row.name))
+      assert.ok(matches(row, row.suggestion))
+    }
+  }
+  assert.match(get('zh', 'session-draft').suggestion, /未发送/)
+  assert.doesNotMatch(get('zh', 'session-draft').suggestion, /保存|恢复/)
+})
+
+test('queries match intent, cross-language aliases, descriptions, categories and package identities', () => {
+  const entries = discover('en')
+  const names = (query: string) => entries.filter(row => matches(row, query)).map(row => row.name)
+  assert.deepEqual(names('旧标题'), ['@miorin/dsh-session-title-history'])
+  assert.equal(names('草稿')[0], '@miorin/dsh-session-draft')
+  assert.equal(names('打开文件')[0], '@miorin/dsh-preview-file-navigation')
+  assert.equal(names('打开文件时保留左栏')[0], '@miorin/dsh-aggressive-sidebar')
+  assert.equal(names('  ＯＬＤ　Title ')[0], '@miorin/dsh-session-title-history')
+  assert.equal(names('セッションのタイトル履歴')[0], '@miorin/dsh-session-title-history')
+  assert.equal(names('草稿   pencil')[0], '@miorin/dsh-session-draft')
+  assert.deepEqual(names('@MIORIN/dsh-session-draft'), ['@miorin/dsh-session-draft'])
+  assert.ok(matches(get('zh', 'sideby-note'), '工作区与文件'))
+  assert.equal(names('  ').length, members.size)
+  assert.deepEqual(names('草稿 no-such-feature'), [])
+  assert.deepEqual(names('[.*]'), [])
+})

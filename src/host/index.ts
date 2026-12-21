@@ -22,6 +22,8 @@ const text = z.string().check(z.minLength(1), z.maxLength(1024))
 const actionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.enum(['snapshot', 'stop', 'dismiss']) }),
   z.strictObject({ action: z.literal('check'), name: z.optional(name) }),
+  z.strictObject({ action: z.literal('previewInstall'), name }),
+  z.strictObject({ action: z.enum(['install', 'cancelInstall']), ticket: z.uuid() }),
   z.strictObject({
     action: z.literal('apply'), tickets: z.array(z.uuid()).check(z.minLength(1), z.maxLength(members.size)),
     confirmRollback: z.boolean(),

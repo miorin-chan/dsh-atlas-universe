@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Check installed Atlas plugins for compatibility with DSH and review upgrades or rollbacks.",
+  "description": "Find and manage DSH plugins, discover Atlas features and review compatible versions.",
   "type": "module",
   "keywords": [
     "deepseek-harness",
@@ -75,6 +75,7 @@
     "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.4",
     "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.4",
     "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-official-bundles": "0.3.0-rc.4",
     "@deepseek-ai/dsh-plugin-manager": "0.3.0-rc.4",
     "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.4",
     "@types/react": "19.3.3",

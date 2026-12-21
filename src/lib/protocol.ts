@@ -32,14 +32,27 @@ export interface Step {
   direction: Direction
   outcome: Outcome
 }
+export interface InstallSources {
+  registry: string
+  fallbacks: string[]
+}
+export type InstallOutcome = 'done' | 'restart' | 'verify' | 'scripts' | 'failed' | 'stale'
+export type InstallState = { name: string } & (
+  | { status: 'checking', id: string }
+  | { status: 'installing' | 'unavailable' | 'registryError' | InstallOutcome }
+  | ({ status: 'ready', id: string, ticket: string, version: string } & InstallSources)
+)
 export interface Snapshot {
   runtime: string
   members: Member[]
   phase: 'idle' | 'checking' | 'applying'
   progress?: { completed: number, total: number, stopping: boolean }
+  install?: InstallState
   steps: Step[]
   error?: 'busy' | 'stale' | 'invalid' | 'storage' | 'unavailable'
 }
 export type Action = { action: 'snapshot' | 'stop' | 'dismiss' }
   | { action: 'check', name?: string }
+  | { action: 'previewInstall', name: string }
+  | { action: 'install' | 'cancelInstall', ticket: string }
   | { action: 'apply', tickets: string[], confirmRollback: boolean }

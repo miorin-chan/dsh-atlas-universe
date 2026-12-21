@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Universo do plano de melhoria modular",
-    "description": "Em “Universo”, verifique a compatibilidade dos plugins Atlas instalados com o DSH e escolha entre atualizar ou voltar a versões anteriores.",
+    "description": "Em “Universo”, descubra funcionalidades, faça a gestão dos plugins do DSH e verifique as versões compatíveis do Atlas.",
     "detail": "docs/DETAIL.pt.md"
   }
 }

@@ -2,9 +2,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { Member, Snapshot } from '../lib/protocol.js'
 import type { Text } from './labels.js'
 import { selectable, type Store } from './store.js'
-import { styles } from './styles.js'
 
-interface Props {
+export interface Props {
   store: Store
   t: Text
   detail: boolean
@@ -179,14 +178,13 @@ export function Page(props: Props) {
   const [review, setReview] = useState<Review>()
   const [invalidated, setInvalidated] = useState(false)
   const [folded, setFolded] = useState<Partial<Record<Group, boolean>>>({})
-  useEffect(() => { void store.refresh() }, [store])
   useEffect(() => {
     if (review && (!validReview(review, snapshot) || !canApply)) {
       setReview(undefined)
       setInvalidated(true)
     }
   }, [snapshot, review, canApply])
-  if (!snapshot) return <div className="dsh-universe"><style>{styles}</style>
+  if (!snapshot) return <div className="dsh-universe">
     {disconnected ? <div role="alert">{t('offline')} <button onClick={store.refresh}>{t('retry')}</button></div>
       : <div role="status">{t('loading')}</div>}
   </div>
@@ -206,18 +204,16 @@ export function Page(props: Props) {
   const byGroup = groups.map(key => ({ key, rows: members.filter(m => groupOf(m) === key) })).filter(g => g.rows.length)
   const statusLine = byGroup.map(({ key, rows }) => `${t(key)} ${rows.length}`).join(' · ')
   return <div className="dsh-universe">
-    <style>{styles}</style>
     {target?.back && <button onClick={() => { store.closeDestination(); target.back?.() }}>‹ {t('back')}</button>}
-    {!detail && <h2>{t('title')}</h2>}
     <div className="uv-row">
-      <h3 className="uv-grow">{t(active ? phase : 'maintenance')}</h3>
-      {active ? <button disabled={sending || progress?.stopping} onClick={() => void store.request({ action: 'stop' })}>
+      <h3 className="uv-grow">{t(active && !snapshot.install ? phase : 'maintenance')}</h3>
+      {active ? !snapshot.install && <button disabled={sending || progress?.stopping} onClick={() => void store.request({ action: 'stop' })}>
         {t(progress?.stopping ? 'stopping' : phase === 'checking' ? 'stopCheck' : 'stop')}
       </button> : !results && checkable && <button disabled={sending} className="uv-primary" onClick={() => void store.request({ action: 'check' })}>
         {t(last || members.some(m => m.check) ? 'recheck' : 'check')}</button>}
     </div>
     <small>DSH {snapshot.runtime} · {t('count', { n: installed.length })} · {last ? t('last', { time: new Date(last).toLocaleString(locale) }) : t('unchecked')}</small>
-    {active && <div className="uv-row" role="status"><progress aria-label={t(phase)} className="uv-grow" max={progress?.total || 1} value={progress?.completed} />
+    {active && !snapshot.install && <div className="uv-row" role="status"><progress aria-label={t(phase)} className="uv-grow" max={progress?.total || 1} value={progress?.completed} />
       {progress && `${progress.completed} / ${progress.total}`}</div>}
     {error && <div className="uv-error" role="alert">{t(error === 'unavailable' ? 'offline' : error)} <button onClick={store.refresh}>{t('retry')}</button></div>}
     {!error && invalidated && <div className="uv-warning" role="alert">{t('stale')} <button onClick={() => setInvalidated(false)}>{t('finish')}</button></div>}

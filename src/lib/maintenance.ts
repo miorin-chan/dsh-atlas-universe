@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { compare, valid } from 'semver'
-import type { DshDriver, Installed } from './driver.js'
-import type { Action, Direction, Member, Snapshot, Step } from './protocol.js'
+import { members } from './catalog.js'
+import { sameSources, type DshDriver, type Installed } from './driver.js'
+import type { Action, Direction, InstallState, Member, Snapshot, Step } from './protocol.js'
 
-type Driver = Pick<DshDriver, 'inventory' | 'replace' | 'registry'>
+type Driver = Pick<DshDriver, 'inventory' | 'replace' | 'registry' | 'installSources' | 'canInstall' | 'install'>
 type Lookup = (name: string, runtime: string, registry: string, signal: AbortSignal) => Promise<{ version: string, tag: string } | undefined>
 
 export interface Check {
@@ -45,6 +46,12 @@ interface Candidate extends Interrupted {
 }
 
 const freshFor = 24 * 60 * 60 * 1000
+const installLifetime = 5 * 60 * 1000
+type InstallPlan = { preview: Extract<InstallState, { status: 'ready' }>, tag: string, issued: number }
+function expired(plan: InstallPlan) {
+  const age = Date.now() - plan.issued
+  return age < 0 || age >= installLifetime
+}
 const sameInstallation = (a: Installed, b: Installed) => a.fingerprint === b.fingerprint
   && a.name === b.name && a.source === b.source && a.version === b.version && a.enabled === b.enabled
   && a.compatibility === b.compatibility && !a.skip && !b.skip
@@ -62,6 +69,9 @@ export class Maintenance {
   private inventory: Installed[] = []
   private readonly checking = new Set<string>()
   private readonly restarts = new Map<string, string>()
+  private install?: InstallState
+  private installPlan?: InstallPlan
+  private installedFingerprint?: string
   private steps: Step[]
   private error?: Snapshot['error']
   private phase: Snapshot['phase'] = 'idle'
@@ -109,6 +119,14 @@ export class Maintenance {
       if (step) step.outcome = 'verify'
     }
     this.inventory = current
+    if (this.installPlan && (expired(this.installPlan) || !this.uninstalled(this.installPlan.preview.name))) {
+      this.install = { name: this.installPlan.preview.name, status: 'stale' }
+      this.installPlan = undefined
+    }
+    if (this.install && (this.install.status === 'done' || this.install.status === 'restart')
+      && this.installedFingerprint !== live.get(this.install.name)?.fingerprint) {
+      this.install = undefined
+    }
     for (const [name, result] of this.checks) {
       const installed = live.get(name) ?? this.interrupted.get(name)?.before
       const age = Date.now() - result.checkedAt
@@ -133,7 +151,7 @@ export class Maintenance {
       member.compatibility = 'unknown'
     }
     if (this.checking.has(item.name)) return { ...member, check: 'checking' }
-    if (item.skip || this.phase === 'applying') return member
+    if (item.skip || (this.phase === 'applying' && !this.install)) return member
     const check = this.checks.get(item.name)
     if (!check || check.fingerprint !== fingerprint) return member
     member.checkedAt = check.checkedAt
@@ -157,13 +175,14 @@ export class Maintenance {
 
   private view(error = this.error): Snapshot {
     const rows = this.inventory.map(item => this.row(item))
-    if (this.phase !== 'applying') {
+    if (this.phase !== 'applying' || this.install) {
       for (const { before } of this.interrupted.values()) {
         if (!rows.some(row => row.name === before.name)) rows.push(this.row(before, true))
       }
     }
     return {
       runtime: this.runtime, members: rows, phase: this.phase, error,
+      install: this.install && structuredClone(this.install),
       progress: this.progress && { ...this.progress }, steps: this.steps.map(step => ({ ...step })),
     }
   }
@@ -186,6 +205,27 @@ export class Maintenance {
     await this.refresh()
     if (action.action === 'snapshot') return this.view()
     this.error = undefined
+    if (action.action === 'install' || action.action === 'cancelInstall') {
+      const plan = this.installPlan
+      if (!plan || plan.preview.ticket !== action.ticket) return this.view('stale')
+      this.installPlan = undefined
+      this.install = undefined
+      if (action.action === 'install') {
+        this.install = { name: plan.preview.name, status: 'installing' }
+        this.start('applying', 1, signal => this.confirmInstall(plan, signal))
+      }
+      return this.view()
+    }
+    this.install = undefined
+    this.installPlan = undefined
+    if (action.action === 'previewInstall') {
+      const { name } = action
+      if (!this.uninstalled(name)) return this.view('invalid')
+      const id = randomUUID()
+      this.install = { name, status: 'checking', id }
+      this.start('checking', 1, signal => this.previewInstall(name, id, signal))
+      return this.view()
+    }
     if (action.action === 'dismiss') {
       this.steps = []
       await this.persist()
@@ -234,6 +274,69 @@ export class Maintenance {
       this.job = undefined
       this.abort = undefined
     })
+  }
+
+  private uninstalled(name: string) {
+    return members.has(name) && !this.interrupted.has(name) && !this.inventory.some(item => item.name === name)
+  }
+
+  private async previewInstall(name: string, id: string, signal: AbortSignal) {
+    try {
+      if (!await this.driver.canInstall(name)) {
+        this.install = { name, status: 'stale' }
+        return
+      }
+      const sources = await this.driver.installSources()
+      const release = await this.lookup(name, this.runtime, sources.registry, signal)
+      if (!release || valid(release.version) !== release.version) {
+        this.install = { name, status: 'unavailable' }
+      } else if (!await this.driver.canInstall(name)) {
+        this.install = { name, status: 'stale' }
+      } else {
+        const preview = { name, id, status: 'ready' as const, version: release.version, ticket: randomUUID(), ...sources }
+        this.installPlan = { preview, tag: release.tag, issued: Date.now() }
+        this.install = preview
+      }
+    } catch {
+      this.install = { name, status: 'registryError' }
+    } finally {
+      if (signal.aborted) {
+        this.install = undefined
+        this.installPlan = undefined
+      }
+    }
+  }
+
+  private async confirmInstall(plan: InstallPlan, signal: AbortSignal) {
+    const { name, version, registry } = plan.preview
+    let started = false
+    try {
+      if (expired(plan) || !sameSources(plan.preview, await this.driver.installSources())) {
+        this.install = { name, status: 'stale' }
+        return
+      }
+      const release = await this.lookup(name, this.runtime, registry, signal)
+      if (release?.version !== version || release.tag !== plan.tag || expired(plan) || !this.uninstalled(name)) {
+        this.install = { name, status: 'stale' }
+        return
+      }
+      if (signal.aborted) return
+      started = true
+      const status = await this.driver.install(name, version, plan.tag, plan.preview, signal)
+      await this.refresh()
+      const after = this.inventory.find(item => item.name === name)
+      if ((status === 'restart' || status === 'done') && (after?.version !== version || !after.enabled)) {
+        this.install = { name, status: 'verify' }
+        return
+      }
+      if (status === 'restart') this.restarts.set(name, version)
+      this.installedFingerprint = after?.fingerprint
+      this.install = { name, status }
+    } catch {
+      this.install = { name, status: started ? 'verify' : 'registryError' }
+    } finally {
+      if (signal.aborted && !started) this.install = undefined
+    }
   }
 
   private async check(items: Installed[], signal: AbortSignal, recovery?: Interrupted) {

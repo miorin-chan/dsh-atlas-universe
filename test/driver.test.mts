@@ -107,6 +107,69 @@ test('registry rejects unsafe or ambiguous sources without falling through to pu
   assert.equal(await driver.registry(), 'http://127.0.0.1:1111/npm/')
 })
 
+test('fresh install rejects unresolved sources and bundled, linked, stale or concurrently installed members', async t => {
+  const { driver, manager, calls, entries, bundles, dir, deps, sync } = await fixture(t)
+  const signal = new AbortController().signal
+  const sources = await driver.installSources()
+  const install = (pkg = name, version = '0.2.1', label = tag, source = sources, stop = signal) =>
+    driver.install(pkg, version, label, source, stop)
+  assert.equal(await install(), 'stale')
+  await manager.removeBundle(name)
+  calls.length = 0
+  assert.equal(await driver.canInstall(name), true)
+  assert.equal(await install('@miorin/dsh-unlisted'), 'stale')
+  assert.equal(await install(name, '^1.0.0'), 'stale')
+  assert.equal(await install(name, '1.0.0', 'file:pkg'), 'stale')
+  assert.equal(await install(name, '1.0.0', tag, { ...sources, fallbacks: ['https://other.example/'] }), 'stale')
+  assert.equal(await install(name, '1.0.0', tag, sources, AbortSignal.abort()), 'stale')
+  deps[name] = 'link:/somewhere'
+  await sync()
+  assert.equal(await install(), 'stale')
+  delete deps[name]
+  await sync()
+  entries.set('standalone', { moduleName: name })
+  assert.equal(await install(), 'stale')
+  entries.clear()
+  bundles.set('parent', { name: 'parent', rows: [{ moduleName: name }] })
+  assert.equal(await install(), 'stale')
+  bundles.clear()
+  await mkdir(join(dir, 'node_modules', name))
+  assert.equal(await install(), 'stale')
+  manager.registries = async () => ({ registry, fallbackRegistries: ['https://secret@invalid.example/'] })
+  await assert.rejects(driver.installSources(), /Unverified registry/)
+  assert.deepEqual(calls, [])
+})
+
+for (const outcome of ['done', 'restart', 'wrongRegistry', 'wrongIdentity', 'scripts', 'failed', 'fallback']) {
+  test(`fresh install checks the manager outcome, sources and identity without script approvals: ${outcome}`, async t => {
+    const { driver, manager, calls } = await fixture(t)
+    await manager.removeBundle(name)
+    calls.length = 0
+    const mirror = 'https://mirror.example/'
+    manager.registries = async () => ({ registry, fallbackRegistries: [registry, mirror, mirror] })
+    const sources = await driver.installSources()
+    assert.deepEqual(sources, { registry, fallbacks: [mirror] })
+    const install = manager.installBundle
+    manager.installBundle = async (...args) => {
+      if (outcome === 'scripts' || outcome === 'failed') {
+        calls.push(['install', ...args])
+        return { changed: false, application: 'failed', pendingBuilds: outcome === 'scripts' ? ['example'] : [] }
+      }
+      const result = await install(...args)
+      if (outcome === 'restart') result.application = 'restart-required'
+      if (outcome === 'wrongRegistry') result.registries.push('https://unreviewed.example/')
+      if (outcome === 'fallback') result.registries.push(mirror)
+      if (outcome === 'wrongIdentity') result.bundle = '@miorin/dsh-other'
+      return result
+    }
+    const result = await driver.install(name, '0.2.1', tag, sources, new AbortController().signal)
+    assert.equal(result, outcome.startsWith('wrong') ? 'verify' : outcome === 'fallback' ? 'done' : outcome)
+    assert.deepEqual(calls, [['install', `${name}@${tag}`, {
+      expected: { name, version: '0.2.1' }, enabled: true, registry, saveExact: false,
+    }]])
+  })
+}
+
 test('explicit pins and narrow ranges never get expanded by a tag install', async t => {
   const { add, current, replace, calls } = await fixture(t)
   for (const source of ['0.2.0', '=0.2.0', 'v0.2.0', '~0.2.0', '~0.2']) {

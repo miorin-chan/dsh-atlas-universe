@@ -10,7 +10,7 @@ import { createElement, useSyncExternalStore } from 'react'
 import { TAB } from '../lib/protocol.js'
 import { LABELS, type Key } from './labels.js'
 import { createStore, type Store } from './store.js'
-import { Page } from './page.js'
+import { Browser, type SearchExtension } from './browser.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Context { atlasUniverse: Store['service'] }
@@ -20,31 +20,50 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 }
 
 const PACKAGE = '@miorin/dsh-atlas-universe'
-export const inject = ['locale', 'slots', 'pluginNavigation']
+export const inject = ['locale', 'slots', 'pluginNavigation', 'remote', 'remote.pluginManager']
 
 export function apply(ctx: Context) {
   ctx.effect(() => ctx.locale.register(TAB, LABELS))
   const t = ctx.locale.bind(TAB)
   const store = createStore(() => ctx.pluginNavigation.openBundle(PACKAGE))
+  const view = { query: '' }
+  let extension: SearchExtension | undefined
+  const listeners = new Set<() => void>()
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  }
+  function update(value?: SearchExtension) {
+    extension = value
+    for (const notify of listeners) notify()
+  }
+  ctx.inject(['atlasPluginSearch'], scope => {
+    const value = scope.get('atlasPluginSearch') as SearchExtension | undefined
+    if (typeof value?.Panel !== 'function') return
+    update(value)
+    return () => { if (extension === value) update() }
+  })
   ctx.effect(() => () => store.dispose())
   ctx.provide('atlasUniverse', store.service)
   function refresh() {
     if (store.read().snapshot?.phase === 'idle' || store.read().disconnected) void store.refresh()
   }
   ctx.on('connection/reset', refresh)
-  ctx.inject(['remote'], scope => scope.effect(() => scope.remote.$on('plugin-manager/changed', refresh)))
+  ctx.effect(() => ctx.remote.$on('plugin-manager/changed', refresh))
 
   type Props = PropsRuntime<'plugins.tab'> | PropsRuntime<'plugins.bundle.config'>
   const subscribeLocale = (notify: () => void) => ctx.locale.subscribe(notify)
   const getLocale = () => ctx.locale.getSnapshot()
   function Panel(props: Props) {
     const locale = useSyncExternalStore(subscribeLocale, getLocale)
+    const search = useSyncExternalStore(subscribe, () => extension)
     const list = props.useRemoteAccess('pluginManager/listBundles')
     const install = props.useRemoteAccess('pluginManager/installBundle')
     const remove = props.useRemoteAccess('pluginManager/removeBundle')
     const detail = 'view' in props
     if (!list || (detail && props.view !== 'page')) return null
-    return createElement(Page, {
+    return createElement(Browser, {
+      ctx, search, view, useRemoteAccess: props.useRemoteAccess, canInstall: install,
       t, store, detail, locale: locale.active, canApply: install && remove,
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,
     })

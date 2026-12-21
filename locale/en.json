@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Universe Modular Improvement Plan",
-    "description": "Open Plugins → Universe to check installed Atlas plugins for DSH compatibility and choose upgrades or rollbacks.",
+    "description": "Open Plugins → Universe to discover features, manage DSH plugins and check compatible Atlas versions.",
     "detail": "docs/DETAIL.en.md"
   }
 }

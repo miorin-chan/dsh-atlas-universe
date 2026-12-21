@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "万物模块化改良计划",
-    "description": "在「插件 → 万物」检查已安装的系列插件与 DSH 的兼容性，选择要升级或回退的版本。",
+    "description": "在「插件 → 万物」按用途发现功能、管理 DSH 插件，核对系列插件的兼容版本。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

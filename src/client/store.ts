@@ -1,9 +1,12 @@
 import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.js'
+import { discover } from '../lib/discovery.js'
+import { members } from '../lib/catalog.js'
 
 export type Destination = { name: string; back?: () => void }
 interface State {
   snapshot?: Snapshot
   destination?: Destination
+  discovery?: string
   sending?: boolean
   disconnected?: boolean
   selection: ReadonlySet<string>
@@ -71,13 +74,13 @@ export function createStore(navigate: () => void) {
     const timeout = setTimeout(() => controller.abort(), 30000)
     if (action.action !== 'snapshot') publish({ sending: true })
     let polling = state.snapshot?.phase === 'checking' || state.snapshot?.phase === 'applying' ||
-      action.action === 'check' || action.action === 'apply'
+      action.action === 'check' || action.action === 'apply' || action.action === 'previewInstall' || action.action === 'install'
     try {
       const snapshot = await post(action, controller.signal)
       if (disposed || current !== controller) return
       retries = 0
       polling = snapshot.phase !== 'idle'
-      const selection = action.action === 'apply' || snapshot.phase === 'applying' || snapshot.error === 'stale'
+      const selection = action.action === 'apply' || (snapshot.phase === 'applying' && !snapshot.install) || snapshot.error === 'stale'
         ? new Set<string>() : reconcile(state, snapshot)
       publish({ snapshot, disconnected: false, sending: false, selection })
     } catch {
@@ -105,14 +108,27 @@ export function createStore(navigate: () => void) {
     read: () => state, subscribe, refresh, request,
     select(selection: ReadonlySet<string>) { publish({ selection }) },
     closeDestination() { publish({ destination: undefined }) },
+    closeDiscovery() { publish({ discovery: undefined }) },
     service: {
       getSnapshot: () => state.snapshot,
       subscribe, refresh,
+      suggestions(locale: string) {
+        const snapshot = state.snapshot
+        if (!snapshot || snapshot.error || snapshot.phase !== 'idle') return []
+        const present = new Set(snapshot.members.map(member => member.name))
+        return discover(locale).flatMap(({ name, suggestion }) =>
+          suggestion && !present.has(name) ? [{ name, text: suggestion }] : [])
+      },
+      openDiscovery(name: string) {
+        if (disposed || !members.has(name)) return
+        publish({ discovery: name, destination: undefined })
+        navigate()
+      },
       open(name: string, back?: () => void) {
         if (disposed) return
         const m = state.snapshot?.members.find(row => row.name === name)
         const select = m && selectable(m) && m.compatibility === 'incompatible' && m.direction === 'upgrade'
-        publish({ destination: { name, back }, selection: new Set(select ? [m.ticket!] : []) })
+        publish({ destination: { name, back }, discovery: undefined, selection: new Set(select ? [m.ticket!] : []) })
         navigate()
       },
     },

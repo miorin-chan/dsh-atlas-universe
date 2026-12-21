@@ -1,5 +1,7 @@
-Ao abrir a aba, o Universo lê apenas os dados locais.
-Inicie a verificação para consultar as versões disponíveis no registro.
+Pesquise uma funcionalidade ou abra «Descobrir».
+A pesquisa e a pré-visualização funcionam offline.
+A verificação de versões consulta o registo.
+Confirme a origem antes de instalar.
 
 O Universo ignora os links locais e as versões fixadas.
 Selecione e confirme separadamente o retorno a versões anteriores,

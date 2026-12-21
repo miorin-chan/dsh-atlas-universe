@@ -38,8 +38,14 @@ test('the private route accepts a bounded set of actions and never accepts arbit
   assert.equal((await send(snapshot, 'text/plain')).status, 415)
   assert.equal((await send('字'.repeat(3000))).status, 413)
   const candidate = { action: 'apply', tickets: [crypto.randomUUID()], confirmRollback: true }
+  const install = { action: 'install', ticket: crypto.randomUUID() }
+  const preview = { action: 'previewInstall', name: '@miorin/dsh-session-draft' }
   for (const value of ['{', [], null, { ...snapshot, write: true }, { action: 'check', name: '@miorin/dsh-unlisted' },
     { action: 'check', registry: 'https://example.test' }, { ...candidate, version: '0.0.1' },
+    { ...preview, name: '@miorin/dsh-unlisted' }, { ...preview, registry: 'https://example.test' }, { ...preview, version: '1.0.0' },
+    { ...install, name: preview.name }, { ...install, enabled: false }, { ...install, approvedBuilds: ['evil'] },
+    { ...install, ticket: '' }, { ...install, version: '0.0.1' }, { ...install, registry: 'https://example.test' },
+    { ...install, action: 'cancelInstall', name: preview.name },
     { ...candidate, tickets: [] }, { ...candidate, tickets: ['bad'] }, { ...candidate, confirmRollback: 1 }]) {
     assert.equal((await send(value)).status, 400)
   }
@@ -48,6 +54,8 @@ test('the private route accepts a bounded set of actions and never accepts arbit
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual(await response.json(), { runtime: '0.3.0-rc.4', phase: 'idle', members: [], steps: [] })
   assert.equal((await (await send(candidate)).json()).error, 'stale')
+  assert.equal((await (await send(install)).json()).error, 'stale')
+  assert.equal((await (await send(preview)).json()).install.status, 'checking')
   assert.equal(config.schema.safeParse({ ...config.initial, interrupted: [{ arbitrary: true }] }).success, false)
   for (const dispose of disposers.reverse()) await dispose()
   assert.deepEqual(events, ['unregistered', 'closed'])
