@@ -18,9 +18,9 @@ const primitives = new Proxy({
   Checkbox: ({ checked, disabled, label, onChange }) => h('label', {},
     h('input', { type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), label),
   Modal: ({ title, children, footer, onClose }) => h('dialog', { onCancel: onClose }, title, children, footer),
-  SegmentedControl: ({ id, value, options, onChange }) => h('div', { role: 'tablist' }, options.map(option =>
-    h('button', { key: option.value, id: `${id}-${option.value}`, role: 'tab', 'aria-selected': option.value === value,
-      onClick: () => onChange(option.value) }, option.label))),
+  Menu: ({ open, anchor, items, footer = [], selectedIds, onSelect }) => h('div', {}, anchor, open && h('div', { role: 'menu' },
+    [...items, ...footer].map(({ id, type, label, text }) => type ? h('span', { key: id }, text)
+      : h('button', { key: id, role: 'menuitemradio', 'aria-checked': selectedIds.includes(id), onClick: () => onSelect(id) }, label)))),
 }, { get: (known, name) => known[name] ?? 'svg' })
 const plugin = registration.factory(id => {
   if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
@@ -28,6 +28,8 @@ const plugin = registration.factory(id => {
   return load(id)
 })
 const pkg = '@miorin/dsh-atlas-universe'
+const history = '@miorin/dsh-session-title-history'
+const draft = '@miorin/dsh-session-draft'
 const row = (name, extra = {}) => ({ name, title: { en: name, zh: name }, source: 'npm', version: '1.0.0', enabled: true, compatibility: 'compatible', ...extra })
 const base = {
   runtime: '0.3.0-rc.4', phase: 'idle', steps: [], members: [
@@ -105,13 +107,28 @@ function mount(context, initial = base) {
     }), { createNodeMock: node }) })
   }
   const unmount = () => act(async () => { tree.unmount() })
+  const views = () => all('button').filter(node => node.props['data-view'])
+  const show = view => act(async () => { views().find(node => node.props['data-view'] === view).props.onClick() })
+  const view = () => views().find(node => node.props['aria-pressed'])?.props['data-view']
+  /** Rows on screen. Results cover the list, which stays mounted underneath. */
+  const cards = () => {
+    const covering = all('div').filter(node => node.props['data-results'] !== undefined)
+    return (covering.length ? covering : [tree.root]).flatMap(node =>
+      node.findAll(item => typeof item.type === 'string' && item.props['data-package']))
+  }
+  const names = () => cards().map(node => node.props['data-package'])
+  const open = name => act(async () => { cards().find(node => node.props['data-package'] === name).props.onClick() })
+  const choose = async label => {
+    await act(async () => { all('button').find(node => node.props['aria-haspopup'] === 'menu').props.onClick() })
+    await act(async () => { all('button').find(node => node.props.role === 'menuitemradio' && text(node) === label).props.onClick() })
+  }
   const dispose = async () => {
     await act(async () => { tree?.unmount() })
     while (effects.length) effects.pop()?.()
     globalThis.__DSH_TRANSPORT__ = transport
   }
   context.after(dispose)
-  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, pages, unmount,
+  return { views, show, view, cards, names, open, choose, render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, pages, unmount,
     labels: () => labels, content: () => text(tree.root) }
 }
 
@@ -140,8 +157,8 @@ test('native tab, package navigation and all eight complete dictionaries dispose
   ui.api.open('draft')
   assert.deepEqual(ui.opened, [pkg])
   await ui.render('plugins.bundle.config')
-  assert.match(ui.content(), /View plugin details/)
-  await ui.click('View plugin details')
+  assert.equal(ui.cards().filter(node => node.props.tabIndex === -1).length, 0)
+  await ui.open('draft')
   assert.deepEqual(ui.opened, [pkg, 'draft'])
   assert.equal(ui.requests.length, 1)
   assert.equal(ui.api.getSnapshot().members.length, 7)
@@ -157,17 +174,20 @@ test('idle, check, stop and polling only until idle, no remote icon loads or ski
   context.mock.timers.enable({ apis: ['setTimeout'] })
   const ui = mount(context)
   await ui.render()
-  assert.match(ui.content(), /已安装 6 个系列插件/)
+  assert.match(ui.content(), /已安装 6 个系列插件 · DSH 0\.3\.0-rc\.4/)
   assert.equal(ui.all('img').length, 1)
   assert.deepEqual(ui.requests, [{ route: '/api/dsh-atlas-universe', action: 'snapshot' }])
-  assert.match(ui.content(), /已跳过 · 本地链接1/)
-  assert.ok(!ui.content().includes('brand'))
-  await ui.click('已跳过 · 已固定版本')
-  await ui.click('brand')
+  assert.deepEqual(ui.names(), ['list', 'history'], 'only what needs a decision is unfolded')
+  assert.match(ui.content(), /不检查版本 · 本地链接1/)
+  await ui.click('不检查版本 · 已固定版本')
+  assert.ok(ui.names().includes('brand'))
   assert.ok(!ui.content().includes('检查此插件'))
+  await ui.click('尚未检查')
+  assert.equal(ui.all('button').filter(node => text(node) === '检查此插件').length, 2, 'draft and jobs, but no skipped member')
   ui.replies.push(active('checking'), active('checking'), { ...active('checking'), progress: { total: 4, completed: 3, stopping: true } }, checked)
   await ui.click('检查版本')
   assert.equal(ui.all('progress').length, 1)
+  assert.match(ui.content(), /正在检查版本… · 1 \/ 4/)
   await act(async () => context.mock.timers.tick(500))
   await ui.click('停止检查')
   assert.ok(ui.button('正在停止').props.disabled)
@@ -188,24 +208,27 @@ test('folding keeps content out of reach until its motion ends, and a jump opens
   assert.ok(folds().every(fold => !fold.inert && fold['data-opening'] === undefined), 'the first view is already unfolded')
 
   const opened = start()
-  await ui.click('list')
+  await ui.click('尚未检查')
   assert.equal(folds().filter(fold => fold['data-opening'] === '').length, 1)
   await opened()
   assert.ok(folds().every(fold => fold['data-opening'] === undefined), 'returning from search must not replay the motion')
 
   const closed = start()
-  await ui.click('list')
+  await ui.click('尚未检查')
   assert.equal(folds().filter(fold => fold.inert).length, 1)
-  assert.match(ui.content(), /查看插件详情/)
+  assert.ok(ui.names().includes('draft'))
   await closed()
   assert.equal(folds().length, initial)
-  assert.ok(!ui.content().includes('查看插件详情'))
+  assert.ok(!ui.names().includes('draft'))
 
   start()
-  await ui.click('list')
-  await ui.click('list')
+  await ui.click('尚未检查')
+  await ui.click('尚未检查')
   assert.equal(folds().length, initial, 'reversing an unfinished opening leaves nothing behind')
 
+  await ui.unmount()
+  await ui.render('plugins.bundle.config', undefined, { node: element => element.props.className === 'uv-unfold' ? { getAnimations: () => motions } : null })
+  start()
   await act(async () => ui.api.open('brand'))
   const group = ui.all('section').find(node => node.props.className === 'uv-group' && text(node).includes('brand'))
   assert.equal(group.findAllByType('div').find(node => node.props.className === 'uv-unfold').props['data-opening'], undefined,
@@ -294,12 +317,21 @@ test('read-only access never exposes a version write or bulk selection', async c
   assert.ok(!ui.content().includes('查看更改'))
 })
 
-test('all linked members are visible without expanding a group or offering a useless check', async context => {
-  const ui = mount(context, { ...base, members: [row('linked', { skip: 'local' })] })
-  await ui.render()
-  assert.match(ui.content(), /本地链接/)
-  assert.ok(!ui.content().includes('检查版本'))
-  assert.equal(ui.requests.length, 1)
+test('members that are never checked explain why, and one that no longer fits this DSH still needs its owner', async context => {
+  const linked = mount(context, { ...base, members: [row(draft, { skip: 'local' })] })
+  await linked.render()
+  assert.equal(linked.view(), 'series')
+  assert.match(linked.content(), /均不检查版本（本地链接）/)
+  assert.ok(!linked.all('button').some(node => text(node) === '检查版本'))
+  assert.ok(!linked.views().some(node => node.props['data-view'] === 'waiting'))
+  assert.equal(linked.requests.length, 1)
+
+  const outdated = mount(context, { ...base, members: [row(draft, { skip: 'local', compatibility: 'incompatible', requirements: '>=0.4.0' })] })
+  await outdated.render()
+  assert.equal(outdated.view(), 'waiting')
+  assert.match(outdated.content(), /需要关注.*与当前 DSH 不兼容.*需要的 DSH 版本 >=0\.4\.0 · 本地链接/)
+  assert.equal(outdated.all('checkbox').length, 0)
+  assert.ok(!outdated.all('button').some(node => /^(检查|重试)/.test(text(node))))
 })
 
 test('retry a failed lookup beside retained results and focus an already processed plugin from Profile', async context => {
@@ -308,7 +340,7 @@ test('retry a failed lookup beside retained results and focus an already process
   ui.api.open('list')
   await ui.render('plugins.bundle.config')
   assert.match(ui.content(), /重启 DSH 后生效/)
-  assert.match(ui.content(), /查看插件详情/)
+  assert.equal(ui.names().filter(name => name === 'list').length, 2, 'its result and its current state')
   ui.replies.push({ ...checked, steps, members: checked.members.map(m => m.name === 'jobs' ? { ...m, check: 'aligned' } : m) })
   await ui.click('重试')
   assert.equal(ui.requests.at(-1).name, 'jobs')
@@ -333,49 +365,83 @@ test('a lost apply response triggers a read only and disposal stops the active p
   assert.equal(ui.requests.length, 3)
 })
 
-const history = '@miorin/dsh-session-title-history'
-const draft = '@miorin/dsh-session-draft'
 const search = async (ui, value) => {
   const field = ui.all('input').find(node => node.props.type === 'search')
   await act(async () => field.props.onChange({ currentTarget: { value } }))
 }
 
-test('offline search finds uninstalled experiences while folded and keeps other DSH plugins outside maintenance', async context => {
+test('one list carries installed and missing members alike, and search or a purpose only narrows it', async context => {
   const ui = mount(context, { ...base, members: [row(draft)] })
-  ui.bundles.push(...[draft, '@other/dsh-session-draft', pkg].map(name => ({
-    name, installed: true, enabled: true, meta: { title: { zh: '草稿' } },
-  })))
+  const other = '@other/dsh-session-draft'
+  ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })))
   await ui.render()
-  const visiblePackages = () => ui.all('button').map(node => node.props['data-package']).filter(Boolean)
-  assert.deepEqual(visiblePackages(), [])
+  assert.equal(ui.view(), 'series')
+  assert.equal(new Set(ui.names()).size, 68)
+  assert.equal(ui.names().length, 68, 'no member is listed twice')
+  assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
+  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 67)
+
   await search(ui, '旧标题')
-  assert.deepEqual(visiblePackages(), [history])
-  await act(async () => ui.all('button').find(node => node.props['data-package'] === history).props.onClick())
+  assert.deepEqual(ui.names(), [history])
+  await ui.open(history)
   assert.match(text(ui.all('dialog')[0]), /未安装.*@miorin\/dsh-session-title-history.*查询安装版本/)
   await act(async () => ui.all('dialog')[0].props.onCancel())
   assert.equal(ui.all('dialog').length, 0)
   await search(ui, '草稿')
-  assert.equal(visiblePackages().filter(name => name === draft).length, 1)
-  assert.ok(visiblePackages().includes('@other/dsh-session-draft'))
-  await act(async () => ui.all('button').find(node => node.props['data-package'] === '@other/dsh-session-draft').props.onClick())
-  assert.deepEqual(ui.opened, ['@other/dsh-session-draft'])
+  assert.equal(ui.names().filter(name => name === draft).length, 1)
+  assert.equal(ui.names().at(-1), other, 'the group of the current view comes first')
+  await ui.open(other)
+  assert.deepEqual(ui.opened.splice(0), [other])
+  await ui.show('others')
+  assert.equal(ui.names()[0], other)
+  assert.ok(ui.names().includes(draft), 'every view searches everything')
   assert.equal(ui.api.getSnapshot().members.length, 1)
   await search(ui, 'unknown-nonexistent-plugin')
   assert.match(ui.content(), /没有找到匹配/)
   await search(ui, '')
-  await ui.click('发现')
-  assert.equal(new Set(visiblePackages()).size, 68)
-  assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
-  await ui.click('输入与听写')
-  assert.equal(visiblePackages().length, 10)
+  assert.equal(ui.view(), 'others')
+  assert.deepEqual(ui.names(), [other])
+
+  await ui.choose('输入与听写')
+  assert.equal(ui.view(), 'series', 'only series members have a purpose')
+  assert.equal(ui.names().length, 10)
+  await search(ui, '草稿')
+  assert.ok(ui.names().length && !ui.names().includes(draft) && !ui.names().includes(other), 'a purpose narrows the results as well')
+  await search(ui, '')
   await ui.unmount()
   await ui.render()
-  assert.equal(visiblePackages().length, 10, 'returning from native details keeps the view and its filter')
-  await ui.click('全部')
-  assert.equal(visiblePackages().length, 68)
-  await ui.click('其他插件')
-  assert.deepEqual(visiblePackages(), ['@other/dsh-session-draft'])
+  assert.equal(ui.names().length, 10, 'returning from native details keeps the view and its filter')
+  await ui.choose('清除筛选')
+  assert.equal(ui.names().length, 68)
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
+})
+
+test('the trailing slot offers an installation only where it can be reviewed, and otherwise says how things stand', async context => {
+  const missing = row('@miorin/dsh-session-unread', { recovery: true })
+  const ui = mount(context, { ...base, members: [row(draft, { enabled: false }), missing] })
+  await ui.render()
+  assert.equal(ui.view(), 'waiting')
+  await ui.show('series')
+  const slot = name => ui.all('div').find(node => node.props.className === 'uv-card' && node.findAll(item => item.props['data-package'] === name).length)
+    .findByProps({ className: 'uv-action' })
+  assert.equal(text(slot(draft)), '已停用')
+  assert.equal(text(slot(missing.name)), '安装中断')
+  ui.replies.push({ ...active('checking'), install: { name: history, status: 'checking', id: 'one' } })
+  await act(async () => slot(history).findByType('button').props.onClick())
+  assert.equal(ui.all('dialog').length, 1)
+  assert.deepEqual(ui.requests.slice(1).map(r => [r.action, r.name]), [['previewInstall', history]], 'a lookup, never an installation')
+  await ui.unmount()
+
+  const denied = mount(context, { ...base, members: [row(draft)] })
+  await denied.render('plugins.tab', key => key === 'pluginManager/listBundles')
+  assert.ok(!denied.all('button').some(node => text(node) === '安装'))
+  assert.match(denied.content(), /未安装/)
+
+  const offline = mount(context, new Error('offline'))
+  await offline.render()
+  assert.equal(offline.names().length, 68, 'purposes stay readable')
+  assert.ok(!offline.all('button').some(node => text(node) === '安装'))
+  assert.match(offline.content(), /无法核实当前状态/)
 })
 
 test('Profile offers only missing experiences and opens a read-only preview without mutating the maintenance selection', async context => {
@@ -398,22 +464,48 @@ test('Profile offers only missing experiences and opens a read-only preview with
   assert.deepEqual(ui.api.suggestions('zh'), [])
 })
 
-test('optional search integration swaps a single field in place and can be removed without another tab', async context => {
-  const ui = mount(context, checked)
+test('the search service answers the one field with its own results, statuses and switches', async context => {
+  const ui = mount(context, { ...base, members: [row(draft), row(history, { enabled: false })] })
   await ui.render()
   let detach, props
-  function Panel(value) { props = value; return h('div', {}, h('input', { type: 'search', placeholder: 'enhanced' }), value.children) }
-  await act(async () => { detach = ui.services.get('atlasPluginSearch')({ Panel }) })
-  assert.deepEqual(ui.all('input').filter(node => node.props.type === 'search').map(node => node.props.placeholder), ['enhanced'])
-  assert.equal(props.catalog.find(entry => entry.name === history).installed, false)
-  assert.ok(props.catalog.find(entry => entry.name === history).keywords.includes('会话整理'))
-  assert.equal(props.catalog.find(entry => entry.name === pkg).installed, true)
-  await act(async () => props.openDiscovery(history))
+  const states = [{ id: 'all', label: '全部' }, { id: 'local', label: '本地' }]
+  function Engine(value) {
+    props = value
+    const applies = value.query.trim() || value.state
+    return value.children({ states, control: name => name === draft ? h('i', { role: 'switch' }) : name === history ? null : undefined,
+      ...applies && { results: h('main', {}, value.offer('@miorin/dsh-session-unread')) } })
+  }
+  const fields = () => ui.all('input').filter(node => node.props.type === 'search')
+  await act(async () => { detach = ui.services.get('atlasPluginSearch')({ Panel: Engine }) })
+  assert.equal(props, undefined, 'an earlier search plugin leaves basic search in place')
+  await act(async () => { detach = ui.services.get('atlasPluginSearch')({ Engine }) })
+  assert.equal(fields().length, 1)
+  assert.equal(ui.all('i').length, 1)
+  assert.ok(!ui.content().includes('已停用'), 'a switch that is still loading leaves its place empty')
+  const entry = name => props.catalog.find(item => item.name === name)
+  assert.ok(entry(history).installed && entry(history).keywords.includes('会话整理') && entry(history).category)
+  assert.equal(entry(pkg).installed, true)
+
+  await ui.choose('本地')
+  assert.equal(props.state, 'local')
+  assert.equal(ui.all('main').length, 1)
+  assert.equal(text(ui.all('main')[0]), '安装', 'a result offers the same action as the list')
+  assert.equal(ui.all('i').length, 1, 'the list stays mounted under the results')
+  await ui.show('others')
+  assert.deepEqual([props.lead, props.state], ['others', 'local'], 'switching views keeps what was asked')
+  await ui.choose('输入与听写')
+  assert.deepEqual([props.lead, props.state, props.topic], ['series', 'local', '输入与听写'])
+  await ui.choose('清除筛选')
+  assert.deepEqual([props.state, props.topic], [undefined, undefined])
+  assert.equal(ui.all('main').length, 0)
+
+  await act(async () => props.openDiscovery('@miorin/dsh-session-unread'))
   assert.match(text(ui.all('dialog')[0]), /查询安装版本/)
   await act(async () => ui.all('dialog')[0].props.onCancel())
+  await search(ui, '草稿')
   await act(async () => detach())
-  assert.deepEqual(ui.all('input').filter(node => node.props.type === 'search').map(node => node.props.placeholder), ['搜索插件或功能'])
-  assert.deepEqual(ui.all('checkbox').map(node => node.props.checked), [true, false, false])
+  assert.equal(fields()[0].props.value, '草稿', 'basic search takes over the same question')
+  assert.ok(ui.names().includes(draft))
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
 })
 
@@ -423,7 +515,7 @@ for (const mode of ['plugins.bundle.config', 'plugins.tab']) test(`only confirm 
   const open = async () => {
     if (mode === 'plugins.bundle.config') return act(async () => ui.api.openDiscovery(history))
     await search(ui, '旧标题')
-    await act(async () => ui.all('button').find(node => node.props['data-package'] === history).props.onClick())
+    await ui.open(history)
   }
   await ui.render(mode)
   await open()
@@ -496,7 +588,7 @@ test('a wide page shows Profile beside the list, remembers the choice and follow
   await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage(calls) })
   assert.deepEqual(ui.all('aside').map(node => node.findByType('form').props.id), ['atlas-profile'])
   assert.ok(calls.every(call => call[0] === 'settings.section.view'))
-  assert.ok(!ui.all('button').some(node => node.props.role === 'tab' && text(node) === '配置'))
+  assert.ok(!ui.views().some(node => node.props['data-view'] === 'settings'))
   assert.equal(ui.all('checkbox').length, 3, 'the maintenance list stays usable next to it')
   await act(async () => ui.all('form')[0].props.onReset())
   assert.equal(ui.all('aside').length, 1)
@@ -551,7 +643,7 @@ test('opening Universe selects its tab and drops an earlier target, or shows its
   ui.api.openHome()
   assert.deepEqual(ui.opened.splice(0), [pkg, 'list', 'tab:dsh-atlas-universe'])
   await ui.render('plugins.bundle.config')
-  assert.ok(!ui.content().includes('查看插件详情'), 'the earlier target is gone')
+  assert.ok(!ui.cards().some(node => node.props.tabIndex === -1), 'the earlier target is gone')
   for (const store of [undefined, {}, { create: () => ({ actions: {} }) }, { create: () => ({ actions: { setTab() {} } }) },
     { create() { throw new Error('changed') } }]) {
     ui.pages[1] = { options: { key: 'plugins' }, store }
@@ -573,24 +665,25 @@ test('a narrow page turns Profile into one more view and drops it with the plugi
   await ui.render('plugins.tab', undefined, { node: profileNode(500), factory: settingsPage([]) })
   assert.equal(ui.all('form').length, 0)
   assert.ok(!ui.content().includes('对照配置'))
-  await ui.click('配置')
+  await ui.show('settings')
   assert.equal(ui.all('form').length, 1)
   assert.equal(ui.all('checkbox').length, 0)
   await act(async () => ui.api.open('list'))
   assert.deepEqual(ui.opened, [], 'maintenance links from the embedded page stay in the tab')
   assert.equal(ui.all('form').length, 0)
-  assert.match(ui.content(), /查看插件详情/)
-  await ui.click('配置')
+  assert.equal(ui.view(), 'waiting')
+  assert.ok(ui.names().includes('list'))
+  await ui.show('settings')
   ui.sections.pop()
   await act(async () => ui.events.get('slot:settings.section')())
   assert.equal(ui.all('form').length, 0)
-  assert.equal(ui.all('checkbox').length, 3)
+  assert.equal(ui.view(), 'series')
 })
 
 test('Profile stays out of reach without its section, the native renderer or a tab', async context => {
   withBrowser(context)
   const factory = () => assert.fail('nothing to render')
-  const absent = ui => assert.ok(!/对照配置|^配置$/.test(ui.content()) && !ui.all('form').length && !ui.all('aside').length)
+  const absent = ui => assert.ok(!/对照配置/.test(ui.content()) && !ui.views().some(node => node.props['data-view'] === 'settings') && !ui.all('form').length && !ui.all('aside').length)
   const other = mount(context, checked)
   other.sections.push('general')
   await other.render('plugins.tab', undefined, { node: profileNode(900), factory })
@@ -605,45 +698,84 @@ test('Profile stays out of reach without its section, the native renderer or a t
   absent(detail)
 })
 
-test('an open tab answers Profile links in place unless search results cover the list', async context => {
+test('an open tab answers Profile links in place, whatever covers the list', async context => {
   withBrowser(context)
-  const ui = mount(context, checked)
-  await ui.render()
+  const focused = []
+  const node = element => element.props['data-package']
+    ? { focus: () => focused.push(element.props['data-package']), scrollIntoView() {} } : null
+  const ui = mount(context, { ...checked, members: [...checked.members, row(draft)] })
+  await ui.render('plugins.tab', undefined, { node })
   await act(async () => ui.api.openDiscovery(history))
   assert.equal(ui.all('dialog').length, 1)
+  await ui.show('series')
   await search(ui, '草稿')
   await act(async () => ui.api.open('list'))
   assert.equal(ui.all('dialog').length, 0)
-  assert.equal(ui.all('input').find(node => node.props.type === 'search').props.value, '')
-  assert.match(ui.content(), /查看插件详情/)
+  assert.equal(ui.all('input').find(item => item.props.type === 'search').props.value, '')
+  assert.equal(ui.view(), 'waiting')
+  assert.deepEqual(focused.splice(0), ['list'])
+  await ui.choose('输入与听写')
+  await act(async () => ui.api.open(draft))
+  assert.equal(ui.view(), 'series', 'a healthy member is shown where it is used every day')
+  assert.equal(ui.names().length, 68)
+  assert.deepEqual(focused.splice(0), [draft])
   assert.deepEqual(ui.opened, [])
   await ui.unmount()
-  await ui.render()
-  assert.ok(!ui.content().includes('查看插件详情'), 'a visited target does not come back')
-  await ui.unmount()
-  const Panel = ({ children }) => h('div', {}, children)
-  await act(async () => { ui.services.get('atlasPluginSearch')({ Panel }) })
-  await ui.render('plugins.tab', undefined, { node: () => ({ closest: () => ({}), focus() {}, scrollIntoView() {} }) })
+  await ui.render('plugins.tab', undefined, { node })
+  assert.deepEqual(focused, [], 'a visited target does not come back')
+  const Engine = ({ query, children }) => children(query ? { results: h('main') } : {})
+  await act(async () => { ui.services.get('atlasPluginSearch')({ Engine }) })
+  await search(ui, '草稿')
   await act(async () => ui.api.open('list'))
-  assert.deepEqual(ui.opened, [pkg])
-  await ui.unmount()
-  await ui.render('plugins.bundle.config')
-  assert.match(ui.content(), /查看插件详情/)
+  assert.equal(ui.all('main').length, 0)
+  assert.deepEqual(focused, ['list'])
+  assert.deepEqual(ui.opened, [])
 })
 
-test('a profile without series plugins starts from discovery, and any other state from maintenance', async context => {
-  const selected = ui => text(ui.all('button').find(node => node.props['aria-selected']))
+test('the page starts where a decision waits, then moves only on request', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const refresh = (ui, snapshot) => { ui.replies.push(snapshot); return act(async () => ui.api.refresh()) }
+  const update = { ...base, members: [row(draft, { check: 'change', direction: 'upgrade', ticket: 'up', target: '1.1.0', checkedAt: 1 })] }
+  const healthy = { ...base, members: [row(draft)] }
+
   const empty = mount(context, { ...base, members: [row(pkg, { skip: 'self' })] })
   await empty.render()
-  assert.equal(selected(empty), '发现')
+  assert.equal(empty.view(), 'series')
   assert.match(empty.content(), /尚未发现其他系列插件/)
-  await empty.click('系列插件')
-  await empty.unmount()
-  await empty.render()
-  assert.equal(selected(empty), '系列插件', 'an explicit choice wins')
-  for (const snapshot of [base, { ...base, members: [], error: 'busy' }]) {
-    const ui = mount(context, snapshot)
-    await ui.render()
-    assert.equal(selected(ui), '系列插件')
+
+  const ui = mount(context, healthy)
+  await ui.render()
+  assert.ok(!ui.views().some(node => node.props['data-view'] === 'waiting'))
+  await refresh(ui, { ...base, members: [row(draft, { enabled: false, restart: true })] })
+  assert.equal(ui.view(), 'series', 'a switch that needs a restart does not take the list away')
+  assert.match(text(ui.views()[0]), /需要处理1/)
+  await refresh(ui, healthy)
+  ui.replies.push(active('checking', healthy), update)
+  await ui.click('检查版本')
+  assert.equal(ui.view(), 'series')
+  await act(async () => context.mock.timers.tick(500))
+  assert.equal(ui.view(), 'waiting', 'the check was asked for, so its findings follow')
+  await ui.show('series')
+  await refresh(ui, update)
+  assert.equal(ui.view(), 'series', 'an explicit choice wins')
+  for (const busy of [() => search(ui, '草稿'), () => ui.show('others')]) {
+    await search(ui, '')
+    ui.replies.push(active('checking', healthy), update)
+    await ui.click('重新检查')
+    await busy()
+    await act(async () => context.mock.timers.tick(500))
+    assert.notEqual(ui.view(), 'waiting', 'findings do not interrupt a search or another view')
+    assert.match(text(ui.views()[0]), /需要处理1/)
   }
+  await ui.show('waiting')
+  await refresh(ui, { ...base, members: [row(draft, { check: 'aligned', checkedAt: 1 })] })
+  assert.equal(ui.view(), 'series', 'nothing is left to handle')
+  assert.match(ui.content(), /未发现需要处理的版本问题/)
+
+  const pending = mount(context, update)
+  await pending.render()
+  assert.equal(pending.view(), 'series', 'an available upgrade can wait')
+  const interrupted = mount(context, { ...base, members: [row(draft, { recovery: true })] })
+  await interrupted.render()
+  assert.equal(interrupted.view(), 'waiting')
 })

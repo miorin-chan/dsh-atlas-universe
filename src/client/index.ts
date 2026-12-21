@@ -10,10 +10,11 @@ import { createElement, useSyncExternalStore } from 'react'
 import { TAB } from '../lib/protocol.js'
 import { LABELS, type Key } from './labels.js'
 import { createStore, type Store } from './store.js'
-import { Browser, type SearchExtension, type Session } from './browser.js'
+import { Browser, type Session } from './browser.js'
 import { tabSelector } from './open-tab.js'
 import { registerPluginTab } from './plugin-tab.js'
 import { createProfileSection, type RenderFactory } from './profile.js'
+import type { SearchExtension } from './search.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Context { atlasUniverse: Store['service'] }
@@ -49,7 +50,7 @@ export function apply(ctx: Context) {
   }
   ctx.inject(['atlasPluginSearch'], scope => {
     const value = scope.get('atlasPluginSearch') as SearchExtension | undefined
-    if (typeof value?.Panel !== 'function') return
+    if (typeof value?.Engine !== 'function') return
     update(value)
     return () => { if (extension === value) update() }
   })

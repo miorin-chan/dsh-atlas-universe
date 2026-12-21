@@ -34,7 +34,7 @@ DSH 0.3.0-rc.4 的 `pluginNavigation` 能打开插件列表、插件详情和内
 
 登记项、`store` 或动作缺失，两次 `create()` 得到不同实例，或读取抛错时，都视为失效。
 此时改用公开接口 `pluginNavigation.openBundle('@miorin/dsh-atlas-universe')` 打开万物的插件详情。
-那里能维护版本，但没有「发现」和右侧的配置栏。
+那里能维护版本，但没有「系列」列表和右侧的配置栏。
 若动作仍在但含义改变，代码无法察觉，需要靠下面的实测发现。
 
 ## 升级 DSH 时复查

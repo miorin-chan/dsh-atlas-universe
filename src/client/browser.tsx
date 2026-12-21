@@ -1,43 +1,34 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
-import {
-  Button, IconCloseFillRegular, IconCompareSplitOutlineRegular, IconRightUpOutlineRegular, IconSearchOutlineRegular,
-  Input, Modal, SegmentedControl, StateDot, Tag, type TagTone,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCompareSplitOutlineRegular, IconRightUpOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-plugin-manager/remote'
 import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FC, type ReactNode, type RefObject } from 'react'
-import { discover, matches, type DiscoveryEntry } from '../lib/discovery.js'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 import type { Member } from '../lib/protocol.js'
-import type { Key } from './labels.js'
-import { Page, type Props } from './page.js'
-import { Artwork, artwork, Chevron, Facts, Group } from './parts.js'
-import { ProfileSettings, type RenderFactory } from './profile.js'
 import { useInstall } from './install.js'
+import { Maintenance, type Props } from './maintenance.js'
+import { Exceptions, groupOf, isNotable, pressing, waiting } from './members.js'
+import { Artwork, artwork, Card, Facts, Group, Message } from './parts.js'
+import { ProfileSettings, type RenderFactory } from './profile.js'
+import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type Status as PluginStatus } from './search.js'
+import { Status } from './status.js'
 import { styles } from './styles.js'
+import { Toolbar, type Choice } from './toolbar.js'
 
 const self = '@miorin/dsh-atlas-universe'
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
-type Access = PropsRuntime<'plugins.tab'>['useRemoteAccess']
-type Status = 'on' | 'off' | 'missing' | 'notInstalled' | 'unknown'
-type Entry = DiscoveryEntry & { installed: boolean; status: Status; icon?: string }
-type View = 'installed' | 'discover' | 'more' | 'settings'
+type View = 'waiting' | 'series' | 'others' | 'settings'
 /** Native details unmount the tab. Keep its place for the way back. */
-export interface Session { query: string; view?: View; topic?: number }
-export interface SearchExtension {
-  Panel: FC<{
-    openPackage: Props['openPackage']; useRemoteAccess: Access; catalog: readonly Entry[]
-    openDiscovery: (name: string) => void; busy: boolean; children: ReactNode
-  }>
-}
+export interface Session { query: string; view?: View; topic?: number; state?: string }
 interface BrowserProps extends Omit<Props, 'about'> {
   ctx: Context
   search?: SearchExtension
   session: Session
-  useRemoteAccess: Access
+  useRemoteAccess: PropsRuntime<'plugins.tab'>['useRemoteAccess']
   canInstall: boolean
   /** Present only while Profile contributes a settings page that this DSH can render elsewhere. */
   profile?: RenderFactory
@@ -96,28 +87,15 @@ function useWide(root: RefObject<HTMLElement | null>) {
   return wide
 }
 
-const tones: Record<Status, TagTone> = { on: 'quiet', off: 'neutral', missing: 'danger', notInstalled: 'outline', unknown: 'quiet' }
-function Rows({ entries, open, t }: { entries: readonly Entry[]; open: (entry: Entry) => void; t: Props['t'] }) {
-  return <ul className="uv-list">{entries.map(entry => <li className="uv-row" key={entry.name}><div className="uv-card">
-    <button type="button" className="uv-open" data-package={entry.name} onClick={() => open(entry)}>
-      <Artwork src={entry.icon} />
-      <span className="uv-copy">
-        <span className="uv-title">{entry.title}</span>
-        {entry.description && <span className="uv-description">{entry.description}</span>}
-      </span>
-      <Tag tone={tones[entry.status]}>{t(entry.status)}</Tag>
-    </button>
-    <Chevron />
-  </div></li>)}</ul>
-}
+const tones: Record<PluginStatus, TagTone> = { on: 'quiet', off: 'neutral', missing: 'danger', notInstalled: 'outline', unknown: 'quiet' }
 
-function Preview({ entry, member, close, props }: {
-  entry: Entry; member?: Member; close: () => void; props: BrowserProps
+function Preview({ entry, member, lookup, close, props }: {
+  entry: Entry; member?: Member; lookup: boolean; close: () => void; props: BrowserProps
 }) {
   const { store, t, canInstall, locale, openPackage } = props
   const { snapshot, disconnected, sending } = store.read()
   const failure = disconnected ? 'offline' : snapshot?.error
-  const install = useInstall({ name: entry.name, store, locale, canInstall })
+  const install = useInstall({ name: entry.name, store, locale, canInstall, lookup })
   const ready = !failure && snapshot && (!member || snapshot.install?.name === entry.name)
   const actions = <>
     {member && !member.recovery && <Button variant="outline" onClick={() => { close(); openPackage(entry.name) }}>
@@ -131,112 +109,132 @@ function Preview({ entry, member, close, props }: {
       <p>{entry.description}</p><Tag>{entry.category}</Tag><Tag tone="neutral">{t(entry.status)}</Tag>
     </div></div>
     <Facts rows={[[t('package'), <code>{entry.name}</code>]]} />
-    {failure ? <p className="uv-message" role="alert"><StateDot state="warning" /><span>{t(failure === 'unavailable' ? 'offline' : failure)}</span></p>
-      : !snapshot ? <p className="uv-message" role="status"><StateDot state="ongoing" /><span>{t('loading')}</span></p>
+    {failure ? <Message state="warning" role="alert">{t(failure === 'unavailable' ? 'offline' : failure)}</Message>
+      : !snapshot ? <Message state="ongoing" role="status">{t('loading')}</Message>
       : ready && install.body}
   </Modal>
 }
 
+/** The heading keeps reporting an installation whose dialog was closed. */
 function Running({ entry, props }: { entry: Entry; props: BrowserProps }) {
   const { body } = useInstall({ name: entry.name, store: props.store, locale: props.locale, canInstall: props.canInstall })
-  return <section className="uv-summary"><div className="uv-summary-row">
-    <Artwork src={entry.icon} />
-    <span className="uv-copy"><span className="uv-title">{entry.title}</span>{body}</span>
-  </div></section>
+  return <div className="uv-sub uv-running"><span>{entry.title}</span>{body}</div>
 }
 
-function Discover({ catalog, session, open, t }: {
-  catalog: readonly Entry[]; session: Session; open: (entry: Entry) => void; t: Props['t']
+function Home({ props, catalog, wide, asked, answered }: {
+  props: TabProps; catalog: readonly Entry[]; wide: boolean
+  /** The user has just asked for a version check and expects to see what it finds. */
+  asked: boolean; answered: () => void
 }) {
-  const [topic, setTopic] = useState(session.topic)
-  const topics = useMemo(() => [...new Set(catalog.map(entry => entry.category))], [catalog])
-  function select(value?: number) {
-    session.topic = value
-    setTopic(value)
+  const { ctx, locale, t, search, session, openPackage, store, useRemoteAccess, profile, canInstall } = props
+  const { snapshot, sending, disconnected, destination } = useSyncExternalStore(store.subscribe, store.read)
+  // The session outlives this page. State only mirrors it, so that every change goes through one place.
+  const [{ query, view: chosen, topic, state }, mirror] = useState<Session>(() => ({ ...session }))
+  function update(patch: Partial<Session>) {
+    Object.assign(session, patch)
+    mirror({ ...session })
   }
-  return <>
-    <div className="uv-topics" role="group" aria-label={t('topics')}>
-      {[undefined, ...topics.keys()].map(value => <Button key={value ?? 'every'} variant="ghost" size="sm" className="uv-topic"
-        aria-pressed={topic === value} onClick={() => select(value)}>{value === undefined ? t('every') : topics[value]}</Button>)}
-    </div>
-    {topics.map((category, index) => {
-      if (topic !== undefined && topic !== index) return null
-      const entries = catalog.filter(entry => entry.category === category)
-      return <Group key={category} title={category} count={entries.length}><Rows entries={entries} open={open} t={t} /></Group>
-    })}
-  </>
-}
-
-function Home({ props, catalog, wide }: { props: TabProps; catalog: readonly Entry[]; wide: boolean }) {
-  const { ctx, locale, t, search, session, openPackage, store, useRemoteAccess, profile } = props
-  const { snapshot, sending, destination } = useSyncExternalStore(store.subscribe, store.read)
-  const [query, setQuery] = useState(session.query)
-  const [chosen, setView] = useState(session.view)
-  const id = useId()
   const field = useRef<HTMLInputElement>(null)
-  const home = useRef<HTMLDivElement>(null)
-  // Profile has its own column on a wide page and becomes one more view on a narrow one.
-  const views: View[] = ['installed', 'discover', 'more', ...!wide && profile ? ['settings' as const] : []]
-  // With nothing to maintain yet, start from what can be added.
-  const landing = snapshot && !snapshot.error && snapshot.members.every(member => member.name === self) ? 'discover' : 'installed'
-  const view = chosen && views.includes(chosen) ? chosen : landing
-  const filtering = !search && !!query.trim()
-  const { list, retry } = useBundles(ctx, filtering || view === 'more')
-  const others = useMemo(() => otherBundles(ctx, list ?? []), [ctx, list, locale])
-  const show = (value: View) => { session.view = value; setView(value) }
-  const change = (value: string) => { session.query = value; setQuery(value) }
-  const clear = () => { change(''); field.current?.focus() }
-  useEffect(() => store.attach(() => {
-    // Only the search plugin can leave its own results. Fall back to the package page while they cover the list.
-    if (home.current?.closest('[hidden]') && search) return false
-    change('')
-    return true
-  }), [store, search])
-  useEffect(() => { if (destination?.here) show('installed') }, [destination])
+  const topics = useMemo(() => [...new Set(catalog.map(entry => entry.category))], [catalog])
+  const installed = useMemo(() => new Map(snapshot?.members.map(member => [member.name, member])), [snapshot])
 
-  const openEntry = (entry: Entry) => entry.installed || !members.has(entry.name) ? openPackage(entry.name) : store.preview(entry.name)
+  const count = waiting(snapshot)
+  const maintaining = !!snapshot && !snapshot.install && (snapshot.phase === 'applying' || (snapshot.phase === 'checking' && chosen === 'waiting'))
+  const views: View[] = [
+    ...count || maintaining || snapshot?.steps.length ? ['waiting' as const] : [], 'series', 'others',
+    // Profile has its own column on a wide page and becomes one more view on a narrow one.
+    ...!wide && profile ? ['settings' as const] : [],
+  ]
+  const view = chosen && views.includes(chosen) ? chosen : 'series'
+  const category = topic === undefined ? undefined : topics[topic]
+  const { list, retry } = useBundles(ctx, !search || view === 'others')
+  const others = useMemo(() => otherBundles(ctx, list ?? []), [ctx, list, locale])
+
+  // Decide where to start only once. Later changes must not move the page under the user.
+  useLayoutEffect(() => {
+    if (!session.view && snapshot && !snapshot.error) update({ view: pressing(snapshot) || snapshot.steps.length ? 'waiting' : 'series' })
+  }, [snapshot])
+  useEffect(() => {
+    if (!asked || sending || snapshot?.phase === 'checking') return
+    answered()
+    // Someone who is searching stays there. The new view announces itself in the toolbar.
+    if (count && !query.trim() && !state) leave({ view: 'waiting' })
+  }, [asked, sending, snapshot])
+  /** Go to a view that search results would otherwise cover. */
+  const leave = (patch: Partial<Session>) => update({ query: '', state: undefined, topic: undefined, ...patch })
+  useEffect(() => store.attach(() => leave({})), [store])
+  useEffect(() => {
+    if (!destination?.here) return
+    const target = installed.get(destination.name)
+    leave({ view: target && isNotable(groupOf(target)) ? 'waiting' : 'series' })
+  }, [destination])
+  function show(next: View) {
+    store.closeDestination()
+    answered()
+    if (next === 'series') update({ view: next })
+    // Only series members have a purpose to filter by.
+    else if (next === 'others') update({ view: next, topic: undefined })
+    else leave({ view: next })
+  }
+
+  const openEntry = (entry: Entry) => entry.status === 'missing' ? store.service.open(entry.name)
+    : entry.installed || !members.has(entry.name) ? openPackage(entry.name) : store.preview(entry.name)
+  function trailing(entry: Entry, control: SearchAnswer['control']) {
+    if (entry.status === 'notInstalled' && members.has(entry.name) && canInstall && snapshot && !snapshot.error) {
+      return <Button variant="outline" size="sm" disabled={sending || snapshot.phase !== 'idle'} aria-label={`${t('install')} ${entry.title}`}
+        onClick={() => store.preview(entry.name, true)}>{t('install')}</Button>
+    }
+    const own = entry.status === 'missing' || entry.status === 'notInstalled' ? undefined : control?.(entry.name, entry.title)
+    return own === undefined ? <Tag tone={tones[entry.status]}>{t(entry.status)}</Tag> : own
+  }
+  const rows = (entries: readonly Entry[], control?: SearchAnswer['control']) => <ul className="uv-list">{entries.map(entry => {
+    const member = installed.get(entry.name)
+    return <Card key={entry.name} name={entry.name} icon={entry.icon} title={entry.title} description={entry.description}
+      tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry)} action={trailing(entry, control)}
+      focus={destination?.here && destination.name === entry.name ? destination : undefined} />
+  })}</ul>
   const feedback = list === null ? <div className="uv-alert" role="alert"><StateDot state="warning" /><span>{t('offline')}</span>
     <Button variant="outline" size="sm" onClick={retry}>{t('retry')}</Button></div>
-    : !list && <p className="uv-message" role="status"><StateDot state="ongoing" /><span>{t('loading')}</span></p>
-  const labels: Record<View, Key> = { installed: 'installed', discover: 'discover', more: 'more', settings: 'settings' }
-  const content = <div ref={home}><Page {...props} arrange={groups => <>
-    <div className="uv-views"><SegmentedControl id={id} label={t('views')} value={view} onChange={show}
-      options={views.map(value => ({ value, label: t(labels[value]) }))} /></div>
-    <div className="uv-view" role="tabpanel" id={`${id}-${view}-panel`} aria-labelledby={`${id}-${view}`}>
-      {view === 'installed' ? groups
-        : view === 'discover' ? <Discover catalog={catalog} session={session} open={openEntry} t={t} />
-        : view === 'more' ? feedback || (others.length ? <Group title={t('others')} count={others.length}><Rows entries={others} open={openEntry} t={t} /></Group>
-          : <p className="uv-note">{t('noMatches')}</p>)
-        : profile && <ProfileSettings render={profile} />}
-    </div>
-  </>} /></div>
+    : !list && <Message state="ongoing" role="status">{t('loading')}</Message>
 
+  function content(control: SearchAnswer['control']) {
+    if (view === 'waiting') return <Maintenance {...props} focus={destination?.here ? destination : undefined} />
+    if (view === 'settings') return profile && <ProfileSettings render={profile} />
+    if (view === 'others') return feedback || (others.length ? rows(others, control) : <p className="uv-note">{t('noMatches')}</p>)
+    // The heading already says that the inventory is being read.
+    if (!snapshot && !disconnected) return null
+    return topics.map(name => {
+      if (category !== undefined && category !== name) return null
+      const entries = catalog.filter(entry => entry.category === name)
+      return <Group key={name} title={name} count={entries.length}>{rows(entries, control)}</Group>
+    })
+  }
+  function page({ results, states, onKeyDown, control }: SearchAnswer) {
+    const answering = results !== undefined
+    // Only the number of open decisions is worth a place here. Hit counts would push the field around while typing.
+    const choices: Record<View, Omit<Choice, 'id'>> = {
+      waiting: { label: t('waiting'), count: count || undefined, urgent: true },
+      series: { label: t('installed') }, others: { label: t('others') }, settings: { label: t('settings') },
+    }
+    return <>
+      <Toolbar t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
+        views={views.map(id => ({ id, ...choices[id] }))} view={answering ? lead : view} onView={id => show(id as View)}
+        states={states} state={state} onState={value => update({ state: value })}
+        topics={topics} topic={topic} onTopic={value => update({ topic: value, ...value !== undefined && { view: 'series' } })} />
+      {/* Results cover the list without unmounting it: folds and drafts are still there afterwards. */}
+      {answering && <div className="uv-view" data-results="">{results}</div>}
+      <div className="uv-view" hidden={answering}>{content(control)}</div>
+    </>
+  }
+  const lead = view === 'others' ? 'others' : 'series'
   const enhanced = useMemo<readonly Entry[]>(() => [...catalog, { name: self, title: t('title'), description: t('maintenance'),
     status: 'on', installed: true, category: t('series'), keywords: [], icon: artwork(self) }], [catalog, t])
-  if (search) return <search.Panel catalog={enhanced} openDiscovery={store.preview} useRemoteAccess={useRemoteAccess}
-    busy={!!sending || snapshot?.phase !== 'idle'} openPackage={openPackage}>{content}</search.Panel>
-
-  const series = filtering ? enhanced.filter(entry => matches(entry, query)) : []
-  const external = filtering ? others.filter(entry => matches(entry, query)) : []
-  return <>
-    <div className="uv-search" role="search">
-      <Input ref={field} type="search" autoComplete="off" spellCheck={false} placeholder={t('search')} aria-label={t('search')}
-        className="uv-input" icon={<IconSearchOutlineRegular size={14} />}
-        value={query} onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229) return
-          if (event.key === 'Escape' && query) { event.preventDefault(); event.stopPropagation(); clear() }
-          const first = series[0] ?? external[0]
-          if (event.key === 'Enter' && first) { event.preventDefault(); openEntry(first) }
-        }} />
-      {query && <Button size="sm" className="uv-clear" aria-label={t('clearSearch')} onClick={clear} icon={<IconCloseFillRegular size={16} />} />}
-    </div>
-    {filtering && <div className="uv-results">
-      {!!series.length && <Group title={t('series')} count={series.length}><Rows entries={series} open={openEntry} t={t} /></Group>}
-      {feedback || (!!external.length && <Group title={t('others')} count={external.length}><Rows entries={external} open={openEntry} t={t} /></Group>)}
-      {list && !series.length && !external.length && <p className="uv-note" role="status">{t('noMatches')}</p>}
-    </div>}
-    <div hidden={filtering}>{content}</div>
-  </>
+  const request = { query, state, topic: category, lead, catalog: enhanced, children: page } as const
+  return search
+    ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={store.preview}
+      offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
+      openPackage={openPackage} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
+    : <BasicSearch {...request} others={others} feedback={feedback} rows={rows} open={openEntry} t={t} />
 }
 
 /** The pane starts below the page header. End it inside the window so that Profile's apply bar stays in view. */
@@ -258,10 +256,11 @@ function Aside({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function Browser(props: BrowserProps) {
-  const { store, detail, t, locale, profile } = props
-  const { snapshot, discovery, compare } = useSyncExternalStore(store.subscribe, store.read)
+  const { store, detail, t, locale, profile, canApply } = props
+  const { snapshot, discovery, compare, destination } = useSyncExternalStore(store.subscribe, store.read)
   const root = useRef<HTMLDivElement>(null)
   const wide = useWide(root)
+  const [asked, ask] = useState(false)
   useEffect(() => { void store.refresh() }, [store])
   const entries = useMemo(() => discover(locale), [locale])
   const about = useMemo(() => new Map(entries.map(entry => [entry.name, entry])), [entries])
@@ -274,26 +273,28 @@ export function Browser(props: BrowserProps) {
       return { ...entry, status, installed: !!member && !member.recovery, icon: artwork(entry.name, member?.icon) }
     })
   }, [entries, snapshot])
-  const preview = catalog.find(entry => entry.name === discovery)
+  const preview = catalog.find(entry => entry.name === discovery?.name)
   const pending = snapshot?.install
   const running = !preview && (pending?.status === 'checking' || pending?.status === 'installing')
     ? catalog.find(entry => entry.name === pending.name) : undefined
   const beside = !detail && wide && !!profile
   const shared = { ...props, about }
-  return <div className="dsh-universe" ref={root}>
+  const back = destination?.back
+  return <div className="dsh-universe" ref={root} data-beside={beside && compare ? '' : undefined}>
     <style>{styles}</style>
-    {!detail && <header className="uv-header"><h2>{t('title')}</h2></header>}
-    <div className="uv-columns" data-beside={beside && compare ? '' : undefined}>
-      <div className="uv-main">
-        {running && <Running entry={running} props={props} />}
-        {detail ? <Page {...shared} /> : <Home props={shared} catalog={catalog} wide={wide} />}
-      </div>
-      {/* Shown beside the title, but reached after the list: Tab from the page tabs goes straight to search. */}
-      {beside && <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
-        icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>}
-      {beside && compare && <Aside label={t('settings')}><ProfileSettings render={profile} /></Aside>}
+    <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
+      check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />} />
+    <div className="uv-main">
+      {detail ? <div className="uv-view">
+        {back && <div><Button variant="ghost" size="sm" onClick={() => { store.closeDestination(); back() }}>‹ {t('back')}</Button></div>}
+        <Maintenance {...shared} focus={destination} />
+      </div> : <Home props={shared} catalog={catalog} wide={wide} asked={asked} answered={() => ask(false)} />}
     </div>
+    {/* Shown beside the title, but the keyboard reaches it after the list, just before the column it opens. */}
+    {beside && <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
+      icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>}
+    {beside && compare && <Aside label={t('settings')}><ProfileSettings render={profile} /></Aside>}
     {preview && <Preview key={preview.name} entry={preview} member={snapshot?.members.find(m => m.name === preview.name)}
-      props={props} close={store.closeDiscovery} />}
+      lookup={!!discovery?.lookup} props={props} close={store.closeDiscovery} />}
   </div>
 }

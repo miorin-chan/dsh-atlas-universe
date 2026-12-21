@@ -1,4 +1,4 @@
-Suchen Sie nach einer Funktion oder öffnen Sie „Entdecken“.
+Suchen Sie nach einer Funktion oder wählen Sie unter „Filtern“ einen Zweck.
 Suche und Vorschau funktionieren offline. Die Versionsprüfung fragt die Registry ab.
 Prüfen Sie vor der Installation die Quelle.
 

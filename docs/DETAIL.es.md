@@ -1,4 +1,5 @@
-Busca una función o abre «Descubrir». La búsqueda y la vista previa funcionan sin conexión.
+Busca una función o elige una finalidad en «Filtrar».
+La búsqueda y la vista previa funcionan sin conexión.
 La comprobación de versiones consulta el registro.
 Revisa el origen antes de instalar.
 

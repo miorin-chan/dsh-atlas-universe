@@ -1,4 +1,4 @@
-Pesquise uma funcionalidade ou abra «Descobrir».
+Pesquise uma funcionalidade ou escolha uma finalidade em «Filtrar».
 A pesquisa e a pré-visualização funcionam offline.
 A verificação de versões consulta o registo.
 Confirme a origem antes de instalar.

@@ -1,5 +1,5 @@
-import { IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, PluginArtworkDefault } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { IconChevronDownOutlineRegular, PluginArtworkDefault, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { icons } from './discovery-icons.js'
 
 /** Prefer the installed icon. Uninstalled series members use the offline copy. Remote images are never loaded. */
@@ -16,11 +16,33 @@ export function Artwork({ src }: { src?: string }) {
   </span>
 }
 
-export function Chevron({ open }: { open?: boolean }) {
-  return <span className="uv-chevron" aria-hidden="true">
-    {open === undefined ? <IconChevronRightOutlineRegular size={14} />
-      : <IconChevronDownOutlineRegular size={14} className={open ? 'uv-turned' : undefined} />}
-  </span>
+/**
+ * One card for every list. The whole row opens details, and the trailing slot holds the one action that fits.
+ * A card without `open` has nowhere to go, but can still be the target of a jump.
+ */
+export function Card({ name, icon, title, note, tags, description, lead, action, open, focus }: {
+  name: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
+  lead?: ReactNode; action?: ReactNode; open?: () => void; focus?: object
+}) {
+  const head = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!focus) return
+    head.current?.focus({ preventScroll: true })
+    head.current?.scrollIntoView({ block: 'center' })
+  }, [focus])
+  const content = <>
+    <Artwork src={icon} />
+    <span className="uv-copy">
+      <span className="uv-heading"><span className="uv-title">{title}</span>{note}{tags}</span>
+      {description && <span className="uv-description">{description}</span>}
+    </span>
+  </>
+  return <li className="uv-row"><div className="uv-card">
+    {lead}
+    {open ? <button type="button" className="uv-open" data-package={name} ref={head as RefObject<HTMLButtonElement | null>} onClick={open}>{content}</button>
+      : <span className="uv-static" data-package={name} ref={head} tabIndex={focus && -1}>{content}</span>}
+    {action && <span className="uv-action">{action}</span>}
+  </div></li>
 }
 
 /**
@@ -48,7 +70,8 @@ export function Group({ title, count, open, still, toggle, children }: {
   const label = <>{title}{count !== undefined && <span className="uv-count">{count}</span>}</>
   return <section className="uv-group">
     <h3 className="uv-group-title">{toggle
-      ? <button type="button" className="uv-fold" aria-expanded={open} onClick={toggle}>{label}<Chevron open={!!open} /></button>
+      ? <button type="button" className="uv-fold" aria-expanded={open} onClick={toggle}>{label}
+        <span className="uv-chevron" aria-hidden="true"><IconChevronDownOutlineRegular size={14} className={open ? 'uv-turned' : undefined} /></span></button>
       : label}</h3>
     {toggle ? <Unfold open={!!open} still={still}>{children}</Unfold> : children}
   </section>
@@ -56,4 +79,11 @@ export function Group({ title, count, open, still, toggle, children }: {
 
 export function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode] | false | undefined | '')[] }) {
   return <dl className="uv-facts">{rows.map(row => row && <div key={row[0]}><dt>{row[0]}</dt><dd>{row[1]}</dd></div>)}</dl>
+}
+
+/** One line of text with the state it stands for. */
+export function Message({ state, role, children }: {
+  state?: 'ongoing' | 'done' | 'warning' | 'error'; role?: 'status' | 'alert'; children: ReactNode
+}) {
+  return <p className="uv-message" role={role}>{state && <StateDot state={state} />}<span>{children}</span></p>
 }

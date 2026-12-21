@@ -1,7 +1,7 @@
-import { Button, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { LABELS } from './labels.js'
-import { Facts } from './parts.js'
+import { Facts, Message } from './parts.js'
 import type { Store } from './store.js'
 
 const en = {
@@ -47,17 +47,29 @@ const messages: Record<keyof typeof LABELS, typeof en> = {
   },
 }
 
-interface Props { name: string, store: Store, locale: string, canInstall: boolean }
+interface Props {
+  name: string, store: Store, locale: string, canInstall: boolean
+  /** The user already asked to install, so look for a version without another click. Installing still needs a confirmation. */
+  lookup?: boolean
+}
 interface View { body?: ReactNode, actions?: ReactNode }
 
 function message(state: 'ongoing' | 'done' | 'warning' | undefined, text: string, role: 'status' | 'alert' = 'status') {
-  return <p className="uv-message" role={role}>{state && <StateDot state={state} />}<span>{text}</span></p>
+  return <Message state={state} role={role}>{text}</Message>
 }
 
 /** Review lives in this detail only. Reopening the detail requires a new query. */
-export function useInstall({ name, store, locale, canInstall }: Props): View {
+export function useInstall({ name, store, locale, canInstall, lookup }: Props): View {
   const { snapshot, sending } = useSyncExternalStore(store.subscribe, store.read)
   const [reviewing, review] = useState<string>()
+  async function query() {
+    review(undefined)
+    await store.request({ action: 'previewInstall', name })
+    const current = store.read().snapshot
+    const preview = current?.install
+    if (!current?.error && preview?.name === name && (preview.status === 'checking' || preview.status === 'ready')) review(preview.id)
+  }
+  useEffect(() => { if (lookup) void query() }, [])
   const language = locale.split('-')[0] as keyof typeof LABELS
   const text = messages[language] ?? en
   const common = LABELS[language] ?? LABELS.en
@@ -94,13 +106,6 @@ export function useInstall({ name, store, locale, canInstall }: Props): View {
         <Button variant="primary" disabled={disabled} onClick={() => respond('install', state.ticket)}>{text.confirm}</Button>
       </>,
     }
-  }
-  async function query() {
-    review(undefined)
-    await store.request({ action: 'previewInstall', name })
-    const current = store.read().snapshot
-    const preview = current?.install
-    if (!current?.error && preview?.name === name && (preview.status === 'checking' || preview.status === 'ready')) review(preview.id)
   }
   return {
     body: state && state.status !== 'ready' &&

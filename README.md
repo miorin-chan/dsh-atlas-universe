@@ -14,13 +14,15 @@ You can disable **Universe Modular Improvement Plan** in **Plugins**.
 
 ## Find features and manage plugins
 
-Search for `old title`, or open **Discover** and filter by task.
-Preview missing Atlas features offline.
-Open **Others** or a search result to manage a plugin in its native detail page.
-Atlas version checks exclude these other plugins.
+**Series** lists every Atlas feature by purpose, and you can read about missing ones offline.
+Search for `old title`, or choose a purpose under **Filter**.
+Click a row for its description or native detail page, or **Install** at the end of a missing one.
+**Other DSH plugins** lists everything else.
+Atlas version checks exclude these plugins.
 
-- Enable the updated **Plugin search** to search components and aliases, filter by status,
-  toggle plugins and confirm removals in place.
+- Enable the updated **Plugin search** for a switch on every installed row,
+  and a way to uninstall disabled third-party plugins there.
+  It also searches components and aliases, and adds statuses to **Filter**.
 - Enable the updated **Atlas Profile** to see its settings beside the plugin list.
   Each column scrolls on its own.
   **Show Profile** hides or restores the column, and this browser remembers the choice.
@@ -29,8 +31,8 @@ Atlas version checks exclude these other plugins.
   and **Open Universe** there leads back.
 - Profile lists up to three suggestions below its settings.
   Shuffle locally or open a preview.
-- Choose **Check install version** and review the package, compatible version,
-  primary registry and possible fallback registries.
+- **Install** looks up an available version right away.
+  Review the package, compatible version, primary registry and possible fallback registries.
   **Confirm installation** installs and enables this plugin.
   Unpublished plugins and unverified releases cannot be installed here.
   Review any required build script approvals separately in **Plugins → Add plugin**.
@@ -39,7 +41,8 @@ Atlas version checks exclude these other plugins.
 
 1. Open **Plugins → Universe** to see local compatibility information for installed packages in the bundled catalog.
 2. Select **Check versions** to query the registry for eligible packages.
-   Retry individual failed checks as needed.
+   Plugins with an update, a problem or a failed check appear under **To review**,
+   where you can retry failures one by one.
 3. Select upgrades and choose any rollbacks individually.
    Open **Review changes** to check versions and sources.
    Older versions may lack features you use.
@@ -47,8 +50,9 @@ Atlas version checks exclude these other plugins.
 4. Check each result. **Stop after current** leaves completed changes in place.
    If DSH requires a restart, finish any unsaved edits first.
 
-Universe skips local links, pinned versions, `~` ranges, protected enabled services
-and packages it cannot safely replace.
+Universe does not check local links, pinned versions, `~` ranges,
+protected enabled services or packages it cannot safely replace.
+Those that no longer fit this DSH still appear under **To review** for you to update.
 Version maintenance does not install missing catalog members or update Universe itself.
 Check results are cached locally for up to 24 hours.
 Universe checks the registry and installation again before applying changes.
@@ -61,8 +65,7 @@ If a package stays unavailable in the registry, it can block other changes.
 Check the source before retrying.
 If the installation definitively fails and the package is absent, Universe tries once to restore the previous version.
 Check the result in Plugins, as the restored version may be pinned.
-If the plugin is still missing, return to the list and choose **Check recovery version**
-under **Interrupted installation**.
+If the plugin is still missing, choose **Check recovery version** under **To review → Interrupted installation**.
 You can select and confirm reinstallation only if the target still matches.
 Reopening Universe never resumes a change automatically.
 

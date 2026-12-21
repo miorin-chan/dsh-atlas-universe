@@ -1,4 +1,5 @@
-Recherchez une fonction ou ouvrez « Découvrir ». La recherche et l’aperçu fonctionnent hors ligne.
+Recherchez une fonction ou choisissez un usage sous « Filtrer ».
+La recherche et l’aperçu fonctionnent hors ligne.
 La vérification des versions interroge le registre.
 Vérifiez la source avant l’installation.
 

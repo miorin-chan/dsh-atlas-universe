@@ -1,65 +1,66 @@
-// Native primitives bring their own look. This sheet only lays them out and repeats the metrics of the
-// Plugins page cards (DSH 0.3.0-rc.4), so rows here, in search results and in Installed line up.
+// Native primitives bring their own look. This sheet only lays them out.
+// The search plugin repeats the card metrics in its results, so change them together.
 const ring = `outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));`
 
 export const styles = `
-.dsh-universe { position: relative; min-width: 0; color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 20px; }
-.uv-header { display: flex; align-items: center; min-height: 28px; margin-bottom: 16px; }
-.uv-header h2 { margin: 0; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
-.uv-compare { position: absolute; top: 0; right: 0; }
+.dsh-universe {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 12px; min-width: 0;
+  color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 20px;
+}
+/* The button column belongs to the page and keeps its place while the heading text changes. */
+.uv-header { position: relative; grid-area: 1 / 1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 28px; }
+.uv-header:not(:has(~ .uv-compare)) { grid-column: 1 / -1; }
+.uv-header > button { flex: none; }
+.uv-headline { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.uv-headline h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.uv-sub {
+  display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12.5px; line-height: 18px;
+  color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.uv-sub > [data-state] { flex: none; margin-top: 4px; }
+.uv-sub > [data-state=ongoing] { margin-top: 2px; }
+.uv-sub[role=alert] { color: var(--dsw-alias-label-primary); }
+.uv-running { flex-wrap: wrap; }
+.uv-running .uv-message { gap: 6px; font-size: inherit; line-height: inherit; }
+.uv-progress { position: absolute; inset: auto 0 -9px; display: block; appearance: none; width: 100%; height: 2px; border: 0; background: var(--dsw-alias-bg-module-platform); }
+.uv-progress::-webkit-progress-bar { background: transparent; }
+.uv-progress::-webkit-progress-value { background: var(--dsw-alias-state-business-primary); }
+.uv-compare { grid-area: 1 / 2; justify-self: end; }
 .uv-compare[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-active); }
-.uv-columns[data-beside] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 32px;
-  --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px); min-height: var(--uv-pane); }
+.uv-main { grid-area: 2 / 1 / auto / -1; }
+.dsh-universe[data-beside] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px;
+  --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px); }
+.dsh-universe[data-beside] > .uv-main { grid-column: 1; min-height: var(--uv-pane); }
 .uv-main { min-width: 0; }
 /* The column scrolls on its own, so any setting can sit next to any plugin. */
 .uv-aside {
-  position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px); display: flex; box-sizing: border-box; min-width: 0;
+  grid-area: 2 / 2; position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px); display: flex; box-sizing: border-box; min-width: 0;
   max-height: clamp(240px, calc(var(--uv-fill, 100dvh) - 24px), var(--uv-pane)); overflow: hidden;
   border: .5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-panel); background: var(--dsw-alias-bg-layer-2);
 }
 .uv-aside > div { flex: 1; min-width: 0; padding: 20px 20px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .uv-aside > div::after { content: ''; display: block; height: 20px; }
-.uv-page { container: universe / inline-size; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-
-[data-mode=universe] + div .uv-page { padding-top: 8px; }
-
-.uv-search { position: relative; display: flex; align-items: center; margin-bottom: 16px; }
+.uv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.uv-views { display: flex; flex-wrap: wrap; order: -1; gap: 4px; margin-inline: -9px 4px; }
+.uv-choice { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }
+.uv-choice[aria-pressed=true] { color: var(--dsw-alias-label-primary); font-weight: 600; background: var(--dsw-alias-interactive-bg-active); }
+.uv-dot { flex: none; width: 6px; height: 6px; margin-inline-end: 6px; border-radius: 50%; corner-shape: round; background: var(--dsw-alias-state-warn-primary); }
+/* Search and its filter wrap together, never the filter alone. */
+.uv-find { display: flex; flex: 1 1 260px; align-items: center; gap: 8px; min-width: 0; }
+.uv-find > :last-child { flex: none; }
+.uv-search { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }
 .uv-input { flex: 1; min-width: 0; padding-inline-end: 34px; }
 .uv-input input::-webkit-search-cancel-button { display: none; }
 .uv-clear { position: absolute; inset-inline-end: 3px; width: 28px; padding: 0; color: var(--dsw-alias-label-secondary); }
-.uv-results, .uv-view { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.uv-views { overflow-x: auto; scrollbar-width: none; }
-.uv-topics { display: flex; flex-wrap: wrap; gap: 4px; }
-.uv-topic { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }
-.uv-topic[aria-pressed=true] {
-  color: var(--dsw-alias-label-primary); font-weight: 600; background: var(--dsw-alias-interactive-bg-active);
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2);
-}
-
-.uv-summary {
-  overflow: hidden; border: .5px solid var(--dsw-alias-settings-card-stroke); border-radius: var(--dsw-radius-xl);
-  background: var(--dsw-alias-settings-card-fill);
-}
-.uv-main > .uv-summary { margin-bottom: 16px; }
-.uv-summary-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 64px; box-sizing: border-box; padding: 12px 16px; }
-.uv-summary-row > .uv-copy { flex: 1 1 180px; gap: 2px; }
-.uv-summary-row > button { flex: none; }
-.uv-glyph {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%;
-  corner-shape: round; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary);
-}
-.uv-glyph[data-tone=info] { --uv-tone: var(--dsw-alias-state-business-primary); }
-.uv-glyph[data-tone=success] { --uv-tone: var(--dsw-alias-state-success-primary); }
-.uv-glyph[data-tone=warn] { --uv-tone: var(--dsw-alias-state-warn-primary); }
-.uv-glyph[data-tone=error] { --uv-tone: var(--dsw-alias-state-error-primary); }
-.uv-glyph:not([data-tone=neutral]) { color: var(--uv-tone); background: color-mix(in srgb, var(--uv-tone) 10%, transparent); }
-.uv-sub { font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.uv-progress { display: block; appearance: none; width: 100%; height: 3px; border: 0; background: var(--dsw-alias-bg-module-platform); }
-.uv-progress::-webkit-progress-bar { background: transparent; }
-.uv-progress::-webkit-progress-value { background: var(--dsw-alias-state-business-primary); }
+.uv-filter { gap: 6px; max-width: 200px; }
+.uv-filter[data-active] { background: var(--dsw-alias-interactive-bg-active); }
+.uv-filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uv-view { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.uv-view[hidden] { display: none; }
+/* Results from the search plugin show their Enter hint only while the field has focus. */
+.uv-tools:has(.uv-input input:focus) ~ .uv-view { --dsh-search-focus: visible; }
 .uv-alert { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .uv-alert > span:not([data-state]) { flex: 1; min-width: 0; }
-.uv-summary > .uv-alert { padding: 8px 16px; border-top: .5px solid var(--dsw-alias-border-l2); }
 
 .uv-group { min-width: 0; }
 .uv-group-title { display: flex; margin: 0 0 4px; font-size: 14px; line-height: 22px; font-weight: 500; }
@@ -76,14 +77,17 @@ export const styles = `
 .uv-list, .uv-changes { margin: 0; padding: 0; list-style: none; }
 .uv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .uv-row { min-width: 0; margin-inline: -8px; border-radius: var(--dsw-radius-xl); }
-.uv-card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px; border-radius: inherit; scroll-margin-block: 72px; }
-.uv-open, .uv-static { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 0; text-align: start; }
+.uv-card { position: relative; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px; border-radius: inherit; scroll-margin-block: 72px; }
+.uv-open, .uv-static { display: flex; flex: 1 1 200px; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 0; text-align: start; }
 .uv-open { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* The whole card opens the row. Sibling controls stay above it with their own targets. */
 .uv-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--dsw-radius-xl); }
-.uv-open:focus-visible { outline: none; }
+:is(.uv-open, .uv-static):focus-visible { outline: none; }
 .uv-open:focus-visible::after { ${ring} outline-offset: -2px; }
 .uv-card > :is(.uv-check, .uv-action) { position: relative; z-index: 1; flex: none; }
+/* A read-only state is part of the row. Only real controls take the pointer away from it. */
+.uv-action { display: inline-flex; align-items: center; gap: 8px; pointer-events: none; }
+.uv-action > :not([data-tone]) { pointer-events: auto; }
 .uv-check { padding: 8px 0 8px 4px; }
 .uv-check > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .uv-art {
@@ -97,11 +101,6 @@ export const styles = `
 .uv-version { font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
 .uv-version[data-change] { color: var(--dsw-alias-label-primary); }
 .uv-description { overflow: hidden; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-tertiary); text-overflow: ellipsis; white-space: nowrap; }
-.uv-row:has([aria-expanded=true]) { background: var(--dsw-alias-bg-module-platform); }
-.uv-row:has([aria-expanded=true]) .uv-description { white-space: normal; }
-.uv-detail { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px 62px; }
-.uv-row:has(.uv-check) .uv-detail { padding-inline-start: 94px; }
-.uv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .uv-facts { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; line-height: 18px; }
 .uv-facts > div { display: contents; }
 .uv-facts dt { color: var(--dsw-alias-label-tertiary); }
@@ -136,14 +135,10 @@ export const styles = `
 
 @media (hover: hover) {
   .uv-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
-  .uv-row:has([aria-expanded=true]):hover { background: var(--dsw-alias-bg-module-platform); }
 }
 .uv-card:has(> .uv-open:active) { background: var(--dsw-alias-interactive-bg-active); }
-@container universe (width < 400px) {
-  .uv-detail, .uv-row:has(.uv-check) .uv-detail { padding-inline-start: 16px; }
-}
 @media (pointer: coarse) {
-  .uv-topic { min-height: 36px; }
+  .uv-choice { min-height: 36px; }
   .uv-input input { font-size: 16px; }
 }
 /* Folds slide both ways and arriving content fades, at the pace of the native dialogs. Unfold waits for these to end. */
@@ -155,8 +150,7 @@ export const styles = `
   .uv-chevron svg { transition: transform .16s ease; }
   .uv-progress::-webkit-progress-value { transition: inline-size .2s ease; }
   .uv-row, .uv-card { transition: background-color .12s ease; }
-  .uv-glyph { transition: color var(--uv-motion), background-color var(--uv-motion); }
-  .uv-glyph > *, .uv-alert, .uv-results, .uv-view > *, .uv-main > .uv-summary { animation: uv-fade var(--uv-motion); }
+  .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
   .uv-view > .uv-bar { animation-name: uv-rise; }
   .uv-aside { animation: uv-aside var(--uv-motion); }
   .uv-unfold { interpolate-size: allow-keywords; overflow-y: clip; transition: height var(--uv-motion), opacity var(--uv-motion); }

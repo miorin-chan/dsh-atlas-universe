@@ -14,7 +14,11 @@
 正常安装、构建和搜索只用本仓保存的目录。
 推荐从中选取未安装且没有中断恢复记录的日常功能。
 
-万物通过可选客户端服务 `atlasPluginSearch.Panel` 嵌入增强搜索，传入目录和导航入口。
+万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。
+搜索框、「筛选」菜单、视图和它们的状态都由万物持有，因此有没有插件搜索，页面布局都相同。
+`Engine` 接收关键词、状态、用途、目录和导航入口，通过 `children` 返回结果、状态选项和单个插件的行尾开关。
+没有这个服务时，[基本搜索](../src/client/search.tsx)按同一约定返回名称和用途的匹配结果。
+行尾操作的卡片尺寸在[万物](../src/client/styles.ts)和插件搜索的样式中各写一份，需要一起修改。
 配置通过 `atlasUniverse` 订阅本机状态，调用 `suggestions` 和 `openDiscovery`。
 万物页通过 DSH 的 `settings.section.view` 显示配置登记的 `atlas-profile` 设置页，只传入标识和空的关闭回调。
 配置凭这个回调[认出自己在万物中](IMPLEMENTATION.md#与配置互相跳转)。
