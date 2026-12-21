@@ -44,7 +44,7 @@ const active = (phase, snapshot = base) => ({ ...snapshot, phase, progress: { to
 function text(node) { return typeof node === 'string' ? node : node.children?.map(text).join('') ?? '' }
 
 function mount(context, initial = base) {
-  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = [], sections = []
+  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = [], sections = [], pages = []
   const services = new Map()
   function listen(event, fn) {
     const previous = events.get(event)
@@ -69,9 +69,10 @@ function mount(context, initial = base) {
       inject(_name, fn) { return fn() },
       register(options, component) { slots.set(options.name, { options, component }); return () => slots.delete(options.name) },
       subscribe: (name, fn) => listen(`slot:${name}`, fn),
+      entriesOfSlot: name => name === 'main' ? pages : [],
       entries: name => name === 'settings.section' ? sections.map(id => ({ options: { id } })) : [],
     },
-    pluginNavigation: { openBundle: name => opened.push(name) },
+    pluginNavigation: { openBundle: name => opened.push(name), openList: () => opened.push('list') },
   }
   const transport = globalThis.__DSH_TRANSPORT__
   globalThis.__DSH_TRANSPORT__ = { async fetch(route, options) {
@@ -110,7 +111,7 @@ function mount(context, initial = base) {
     globalThis.__DSH_TRANSPORT__ = transport
   }
   context.after(dispose)
-  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, unmount,
+  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, pages, unmount,
     labels: () => labels, content: () => text(tree.root) }
 }
 
@@ -512,6 +513,41 @@ test('a wide page shows Profile beside the list, remembers the choice and follow
   await act(async () => ui.events.get('slot:settings.section')())
   assert.equal(ui.all('aside').length, 0)
   assert.ok(!ui.content().includes('对照配置'))
+})
+
+test('Universe recognizes only the settings page it embeds', async context => {
+  withBrowser(context)
+  const ui = mount(context, checked)
+  const closes = []
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(900), factory(_name, props) { closes.push(props.close); return null } })
+  assert.ok(closes.length && closes.every(close => ui.api.embeds(close)))
+  assert.equal(ui.api.embeds(() => {}), false)
+})
+
+test('opening Universe selects its tab and drops an earlier target, or shows its package page', async context => {
+  withBrowser(context)
+  const ui = mount(context, checked)
+  const page = { actions: { setTab: id => ui.opened.push(`tab:${id}`) } }
+  ui.pages.push({ options: { key: 'files' }, store: { create: () => assert.fail('another page') } },
+    { options: { key: 'plugins' }, store: { create: () => page } })
+  ui.api.open('list')
+  ui.api.openHome()
+  assert.deepEqual(ui.opened.splice(0), [pkg, 'list', 'tab:dsh-atlas-universe'])
+  await ui.render('plugins.bundle.config')
+  assert.ok(!ui.content().includes('查看插件详情'), 'the earlier target is gone')
+  for (const store of [undefined, {}, { create: () => ({ actions: {} }) }, { create: () => ({ actions: { setTab() {} } }) },
+    { create() { throw new Error('changed') } }]) {
+    ui.pages[1] = { options: { key: 'plugins' }, store }
+    ui.api.openHome()
+    assert.deepEqual(ui.opened.splice(0), [pkg])
+  }
+  ui.pages.length = 0
+  ui.api.openHome()
+  assert.deepEqual(ui.opened.splice(0), [pkg])
+  await ui.dispose()
+  ui.api.openHome()
+  assert.deepEqual(ui.opened, [], 'a disposed service does not navigate')
 })
 
 test('a narrow page turns Profile into one more view and drops it with the plugin', async context => {

@@ -25,6 +25,8 @@ Atlas version checks exclude these other plugins.
   Each column scrolls on its own.
   **Show Profile** hides or restores the column, and this browser remembers the choice.
   On a narrow page, open the **Profile** view instead.
+  **Open in Settings** beside the Profile heading leads to the same page in Settings,
+  and **Open Universe** there leads back.
 - Profile lists up to three suggestions below its settings.
   Shuffle locally or open a preview.
 - Choose **Check install version** and review the package, compatible version,

@@ -11,6 +11,7 @@ import { TAB } from '../lib/protocol.js'
 import { LABELS, type Key } from './labels.js'
 import { createStore, type Store } from './store.js'
 import { Browser, type SearchExtension, type Session } from './browser.js'
+import { tabSelector } from './open-tab.js'
 import { registerPluginTab } from './plugin-tab.js'
 import { createProfileSection, type RenderFactory } from './profile.js'
 
@@ -27,7 +28,13 @@ export const inject = ['locale', 'slots', 'pluginNavigation', 'remote', 'remote.
 export function apply(ctx: Context) {
   ctx.effect(() => ctx.locale.register(TAB, LABELS))
   const t = ctx.locale.bind(TAB)
-  const store = createStore(() => ctx.pluginNavigation.openBundle(PACKAGE))
+  const openPackagePage = () => ctx.pluginNavigation.openBundle(PACKAGE)
+  const store = createStore(openPackagePage, () => {
+    const select = tabSelector(ctx.slots)
+    if (!select) return openPackagePage()
+    ctx.pluginNavigation.openList()
+    select(TAB)
+  })
   const session: Session = { query: '' }
   const useProfileSection = createProfileSection(ctx)
   let extension: SearchExtension | undefined
@@ -74,8 +81,7 @@ export function apply(ctx: Context) {
     })
   }
   registerPluginTab(ctx, { id: TAB, label: () => t('tab'), Panel })
-  // Cross-plugin navigation can open a package but cannot select a contributed tab.
-  // Reuse the same store and panel on our own package page for Profile deep links.
+  // Profile deep links to one plugin use the public package navigation. Show the same store and panel there.
   ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
     name: 'plugins.bundle.config', key: PACKAGE,
   }, Panel)))

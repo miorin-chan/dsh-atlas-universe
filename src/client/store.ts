@@ -47,8 +47,11 @@ async function post(action: Action, signal: AbortSignal): Promise<Snapshot> {
   return data
 }
 
+/** Leaving Settings has no meaning inside this page. The function also identifies the embedded copy. */
+export const stay = () => {}
+
 /** One request at a time. Only active operations schedule another read, even after leaving the tab. */
-export function createStore(navigate: () => void) {
+export function createStore(navigate: () => void, home: () => void) {
   let state: State = { selection: new Set() }
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -131,6 +134,14 @@ export function createStore(navigate: () => void) {
         return discover(locale).flatMap(({ name, suggestion }) =>
           suggestion && !present.has(name) ? [{ name, text: suggestion }] : [])
       },
+      /** Show the whole page, as if its tab had been selected by hand. */
+      openHome() {
+        if (disposed) return
+        publish({ destination: undefined, discovery: undefined })
+        home()
+      },
+      /** A settings page knows its surroundings only by the `close` it receives. Tell whether that one is ours. */
+      embeds: (close: () => void) => close === stay,
       openDiscovery(name: string) {
         if (disposed || !members.has(name)) return
         publish({ discovery: name, destination: undefined })

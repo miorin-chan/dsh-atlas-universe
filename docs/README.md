@@ -2,6 +2,7 @@
 
 - [中文使用指南](../README.zh.md)与[英文使用指南](../README.md)说明源码安装、版本核对和使用限制。
 - [产品设计](../DESIGN.md)记录目标体验、维护边界与验收标准。
+- [实现说明](IMPLEMENTATION.md)记录与配置互相跳转的接口，以及依赖 DSH 内部细节的部分和失效时的回退。
 - [项目约定](../AGENTS.local.md)记录开发与验证规则。
 
 ## 维护离线目录
@@ -16,6 +17,7 @@
 万物通过可选客户端服务 `atlasPluginSearch.Panel` 嵌入增强搜索，传入目录和导航入口。
 配置通过 `atlasUniverse` 订阅本机状态，调用 `suggestions` 和 `openDiscovery`。
 万物页通过 DSH 的 `settings.section.view` 显示配置登记的 `atlas-profile` 设置页，只传入标识和空的关闭回调。
+配置凭这个回调[认出自己在万物中](IMPLEMENTATION.md#与配置互相跳转)。
 草稿、权限和应用都由配置处理。配置停用或当前 DSH 不提供该入口时，不显示右栏和开关。
 万物页打开期间，`open` 和 `openDiscovery` 在原页定位，其他位置调用时先导航到万物。
 三个入口都在服务退出时解除联动。安装确认只在当前预览有效，宿主再次核对清单、注册表和目标版本。

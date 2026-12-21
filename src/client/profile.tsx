@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PropsRenderFactories } from '@deepseek-ai/dsh-client-ui-slots'
 import { useSyncExternalStore } from 'react'
+import { stay } from './store.js'
 
 // DSH 0.3.0-rc.4, dsh-client-ui-settings. The native Plugins page shows settings pages through this Factory.
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -13,7 +14,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 
 const SECTION = 'atlas-profile'
-const stay = () => {}
 export type RenderFactory = PropsRenderFactories['renderFactorySlot']
 
 /** Follow whether Profile currently contributes its settings page. It can be disabled at any time. */
@@ -23,7 +23,7 @@ export function createProfileSection(ctx: Pick<Context, 'slots'>) {
   return () => useSyncExternalStore(subscribe, present)
 }
 
-/** Profile keeps its own drafts, permissions and apply bar. Leaving Settings has no meaning inside this page. */
+/** Profile keeps its own drafts, permissions and apply bar. */
 export function ProfileSettings({ render }: { render: RenderFactory }) {
   return <>{render('settings.section.view', { id: SECTION, close: stay })}</>
 }
