@@ -1,0 +1,262 @@
+import { createHash } from 'node:crypto'
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
+import type { BundleInfo, ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
+import semver from 'semver'
+import { members, protectedServices } from './catalog.js'
+import type { Member, Outcome, Skip } from './protocol.js'
+import { compatibility } from './registry.js'
+
+export interface Installed extends Member { fingerprint: string }
+
+function digest(value: string): string {
+  return createHash('sha256').update(value).digest('base64url')
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+async function readObject(path: string) {
+  const data: unknown = JSON.parse(await readFile(path, 'utf8'))
+  if (!record(data)) throw new Error('Invalid manifest')
+  return data
+}
+
+// On an incompatible-version error DSH may omit the entire display metadata.
+// Use only the fixed, package-local, passive resources shipped by Atlas members.
+async function offlineDetails(directory: string): Promise<Pick<Member, 'title' | 'icon'>> {
+  const root = await realpath(directory)
+  const resource = async (path: string) => {
+    const file = join(root, path)
+    if (await realpath(file) !== file) return
+    const info = await lstat(file)
+    if (info.isFile() && info.size <= 65536) return readFile(file)
+  }
+  const title: Record<string, string> = {}
+  await Promise.all(['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru'].map(async locale => {
+    try {
+      const value = await resource(`locale/${locale}.json`)
+      if (!value) return
+      const data: unknown = JSON.parse(value.toString())
+      if (record(data) && record(data.meta) && typeof data.meta.title === 'string') title[locale] = data.meta.title
+    } catch { /* Incomplete locales fall back to English or the canonical package name. */ }
+  }))
+  const svg = await resource('icon.svg').catch(() => undefined)
+  return { title, icon: svg && `data:image/svg+xml;base64,${svg.toString('base64')}` }
+}
+
+async function patchDigest(dir: string): Promise<string> {
+  try { return digest(await readFile(join(dir, 'cordis.patch.yml'), 'utf8')) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return digest('')
+    throw error
+  }
+}
+
+// Never return arbitrary dependency specs. Git, URL, alias and local path specs
+// can carry credentials or private filesystem information.
+function sourceOf(name: string, spec: unknown): string {
+  if (typeof spec !== 'string') return 'unknown'
+  if (/^(link|file):/.test(spec)) return 'local'
+  if (!spec.startsWith(`${name}@`)) return 'unknown'
+  const range = spec.slice(name.length + 1)
+  return range && (range === 'latest' || semver.validRange(range) !== null) ? spec : 'unknown'
+}
+
+function protectedReason(name: string, source: string, enabled: boolean): Skip | undefined {
+  if (!members.has(name)) return 'unverified'
+  if (source === 'local') return 'local'
+  if (source === 'unknown' || sourceOf(name, source) !== source) return 'unverified'
+  const range = source.slice(name.length + 1)
+  // A tag install can widen a user's ~ range to ^. DSH offers no option to
+  // keep the narrower prefix, so protect it just like an exact requirement.
+  if (range.startsWith('~') || semver.valid(semver.validRange(range))) return 'pinned'
+  if (range !== 'latest' && !(range.startsWith('^') && semver.valid(range.slice(1)))) return 'unverified'
+  if (enabled && protectedServices.has(name)) return 'service'
+}
+
+// The journal needs to compare selection after a version change and the patch
+// while the bundle is absent. Keep their digests separate from package identity.
+function fingerprint(item: Pick<Member, 'name' | 'version' | 'enabled' | 'source'>, runtime: string,
+  patch: string, switches: string): string {
+  const identity = [runtime, item.name, item.version, item.enabled, item.source, patch, switches]
+  return `${patch}.${switches}.${digest(JSON.stringify(identity))}`
+}
+
+function rowsOf(bundle: BundleInfo, plugins: Map<string, PluginInfo>) {
+  const rows: string[] = []
+  const ids = new Set<string>()
+  for (const row of bundle.rows) {
+    if (ids.has(row.rowId)) return undefined
+    ids.add(row.rowId)
+    const plugin = row.entryId && plugins.get(row.entryId)
+    if (bundle.enabled) {
+      if (!plugin || plugin.moduleName !== row.moduleName || plugin.patchId !== row.rowId
+        || plugin.fiberPhase === 'loading' || plugin.fiberPhase === 'unloading' || plugin.fiberPhase === 'failed') return undefined
+    } else if (row.entryId) return undefined
+    rows.push(JSON.stringify([row.rowId, row.moduleName, plugin ? plugin.enabled : null]))
+  }
+  return rows.length ? digest(JSON.stringify(rows.sort())) : '-'
+}
+
+function normalizedRegistry(raw: string | null): string {
+  const invalid = new Error('Unverified registry')
+  if (!raw || /[?#\s\\]/.test(raw)) throw invalid
+  let url: URL
+  try { url = new URL(raw) } catch { throw invalid }
+  const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
+  if (url.username || url.password || (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:'))) throw invalid
+  if (!url.pathname.endsWith('/')) url.pathname += '/'
+  return url.href
+}
+
+function accepted(result: ChangeResult) {
+  return result.application === 'applied' || result.application === 'restart-required'
+}
+
+export class DshDriver {
+  constructor(private readonly manager: Context['pluginManager'], private readonly profileDir: string,
+    private readonly runtime: string) {}
+
+  async registry(): Promise<string> {
+    const { registry, resolved } = await this.manager.registries()
+    return normalizedRegistry(registry ?? resolved)
+  }
+
+  private async dependencies() {
+    const data = await readObject(join(this.profileDir, 'package.json'))
+    if (data.dependencies === undefined) return {}
+    if (!record(data.dependencies)) throw new Error('Invalid dependencies')
+    return data.dependencies
+  }
+
+  async inventory(): Promise<Installed[]> {
+    return this.readInstalled(members)
+  }
+
+  private async readInstalled(names: ReadonlySet<string>): Promise<Installed[]> {
+    const [bundles, entries, dependencies, patch] = await Promise.all([
+      this.manager.listBundles(), this.manager.listPlugins(), this.dependencies(), patchDigest(this.profileDir),
+    ])
+    const plugins = new Map<string, PluginInfo>(entries.map(entry => [entry.entryId, entry]))
+    const byName = new Map(bundles.map(bundle => [bundle.name, bundle]))
+    const attached = new Set(bundles.flatMap(bundle => bundle.rows
+      .filter(row => row.moduleName !== bundle.name).map(row => row.moduleName)))
+    const present = [...names].filter(name => Object.hasOwn(dependencies, name) || attached.has(name)
+      || byName.get(name)?.installed || byName.get(name)?.enabled)
+    return Promise.all(present.map(async name => {
+      const bundle = byName.get(name)
+      const source = sourceOf(name, bundle?.source)
+      const enabled = bundle?.enabled ?? false
+      const version = bundle?.version ?? ''
+      const directory = join(this.profileDir, 'node_modules', name)
+      const manifest = await readObject(join(directory, 'package.json')).catch(() => undefined)
+      const known = manifest && manifest.name === name && manifest.version === version && semver.valid(version)
+        && record(manifest.dsh) && record(manifest.dsh.bundle)
+      const status = known ? compatibility(manifest, this.runtime) : { compatibility: 'unknown' as const }
+      const switches = bundle && rowsOf(bundle, plugins)
+      const denied = bundle?.error?.code === 'incompatible-version' && status.compatibility === 'incompatible'
+      const independent = bundle?.installed && bundle.availability === 'profile' && !bundle.official && !bundle.readOnlyReason
+        && bundle.removable && !attached.has(name) && bundle.update === 'registry' && bundle.overrides.length === 0
+        && (bundle.error === undefined || denied) && source === `${name}@${dependencies[name]}`
+        && switches && (switches !== '-' || denied) && status.compatibility !== 'unknown'
+      const skip = protectedReason(name, source, enabled) ?? (independent ? undefined : 'unverified')
+      const fallback: Pick<Member, 'title' | 'icon'> = denied && !bundle?.meta?.title
+        ? await offlineDetails(directory).catch(() => ({})) : {}
+      const icon = bundle?.meta?.icon ?? fallback.icon
+      return {
+        name, version, enabled, source, ...status, skip, title: bundle?.meta?.title ?? fallback.title,
+        icon: icon?.startsWith('data:image/') ? icon : undefined,
+        fingerprint: fingerprint({ name, version, enabled, source }, this.runtime, patch, switches ?? '?'),
+      }
+    }))
+  }
+
+  // listBundles can omit a disabled, unreadable or non-bundle dependency. Only
+  // an absent dependency AND absent package directory permit a recovery install.
+  private async absent(name: string): Promise<boolean> {
+    if (Object.hasOwn(await this.dependencies(), name)) return false
+    try {
+      await lstat(join(this.profileDir, 'node_modules', name))
+      return false
+    }
+    catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' }
+  }
+
+  async replace(before: Installed, target: string, registry: string, recovery: boolean, tag: string): Promise<Outcome> {
+    const { name, enabled } = before
+    if (before.skip || protectedReason(name, before.source, enabled) || !semver.valid(before.version)
+      || semver.valid(target) !== target || semver.eq(before.version, target)
+      || !/^(?:latest|dsh-(?:0\.\d+\.\d+|[1-9]\d*\.\d+))$/.test(tag)) return 'stale'
+    const [patch, switches] = before.fingerprint.split('.')
+    if (fingerprint(before, this.runtime, patch, switches) !== before.fingerprint) return 'stale'
+    const read = async () => (await this.readInstalled(new Set([name])))[0]
+    const install = (spec: string, version: string) => this.manager.installBundle(spec, {
+      enabled, expected: { name, version }, registry, saveExact: false,
+    })
+    const range = before.source.slice(name.length + 1)
+    let changing = false
+    let restart = false
+    try {
+      if (registry !== await this.registry() || patch !== await patchDigest(this.profileDir)) return 'stale'
+      const current = await read()
+      if (recovery) {
+        if (current || !await this.absent(name)) return 'stale'
+      } else {
+        if (!current || current.skip || current.fingerprint !== before.fingerprint) return 'stale'
+        // DSH 0.3.0-rc.4 updateBundle pins the dependency via saveExact. Use
+        // the same reviewed replacement for both directions to avoid pinning.
+        changing = true
+        const removal = await this.manager.removeBundle(name)
+        const remaining = await read()
+        if (removal.error?.code === 'stop-profile' && !removal.changed && remaining?.fingerprint === before.fingerprint
+          && !remaining.skip) {
+          // Startup-only profiles cannot remove live bundles but can install
+          // the target over the running version. Activation waits for restart.
+          restart = true
+        } else {
+          if (remaining) return remaining.fingerprint === before.fingerprint && !accepted(removal) ? 'failed' : 'verify'
+          if (!await this.absent(name)) return 'verify'
+          if (!accepted(removal)) return 'missing'
+          restart = removal.application === 'restart-required'
+        }
+      }
+      if (patch !== await patchDigest(this.profileDir)) return changing ? 'verify' : 'stale'
+      changing = true
+      // Even saveExact:false pins a literal version in pnpm. Installing the
+      // reviewed tag retains a range. expected rejects a tag that moved.
+      const result = await install(`${name}@${tag}`, target)
+      const after = await read()
+      if (!after) {
+        if (!await this.absent(name)) return 'verify'
+        // Only a definite failure following our own removal permits a single
+        // repair attempt. A lost response or a new selection never does.
+        if (recovery || (result.application !== 'failed' && result.application !== 'cancelled')
+          || result.stage !== 'install' || result.changed
+          || patch !== await patchDigest(this.profileDir)) return 'missing'
+        const restored = await install(`${name}@${before.version}`, before.version)
+        const original = await read()
+        if (!original) return await this.absent(name) ? 'missing' : 'verify'
+        if (restored.application === 'applied' && restored.registries?.at(-1) === registry
+          && original.fingerprint === before.fingerprint) return 'failed'
+        return 'verify'
+      }
+      if (!accepted(result)) return after.fingerprint === before.fingerprint ? 'failed' : 'verify'
+      const [nextPatch, nextSwitches] = after.fingerprint.split('.')
+      const used = result.registries?.at(-1)
+      if (result.bundle !== name || result.version !== target || after.version !== target || after.enabled !== enabled
+        || after.skip || after.compatibility !== 'compatible' || nextPatch !== patch
+        || (range !== 'latest' && after.source !== `${name}@^${target}`)
+        || (switches !== '-' && nextSwitches !== switches) || used !== registry) return 'verify'
+      return restart || result.application === 'restart-required' ? 'restart' : 'done'
+    } catch {
+      if (!changing) return 'verify'
+      try {
+        if (!await read() && await this.absent(name)) return 'missing'
+      } catch { /* A lost reply cannot establish that the package is absent. */ }
+      return 'verify'
+    }
+  }
+}

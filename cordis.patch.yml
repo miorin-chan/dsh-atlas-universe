@@ -1,0 +1,4 @@
+# One independently selectable maintenance page and its Host service.
+- insert:
+    - id: dsh-atlas-universe
+      name: '@miorin/dsh-atlas-universe'

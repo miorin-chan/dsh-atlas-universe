@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="universe-planet" x1="15" y1="8" x2="19" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93A9F6"/>
+      <stop offset="1" stop-color="#5252CE"/>
+    </linearGradient>
+    <mask id="universe-orbit" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <circle cx="18" cy="18" r="10.5" fill="white"/>
+      <path d="M3 18a15 4.5 0 0 0 30 0" stroke="black" stroke-width="4.6"/>
+    </mask>
+  </defs>
+  <g transform="rotate(-30 18 18)">
+    <path d="M3 18a15 4.5 0 0 1 30 0" stroke="#5571DA" stroke-width="2.2"/>
+    <circle cx="18" cy="18" r="10.5" fill="url(#universe-planet)" mask="url(#universe-orbit)"/>
+    <path d="M3 18a15 4.5 0 0 0 30 0" stroke="#57ACDE" stroke-width="2.2"/>
+  </g>
+  <circle cx="8" cy="8" r="2" fill="#57ACDE"/>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Universum des modularen Verbesserungsplans",
+    "description": "Unter „Plugins → Universum“ prüfen Sie die DSH-Kompatibilität installierter Atlas-Plugins und wählen neuere oder ältere Versionen aus.",
+    "detail": "docs/DETAIL.de.md"
+  }
+}

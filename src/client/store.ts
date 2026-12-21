@@ -1,0 +1,128 @@
+import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.js'
+
+export type Destination = { name: string; back?: () => void }
+interface State {
+  snapshot?: Snapshot
+  destination?: Destination
+  sending?: boolean
+  disconnected?: boolean
+  selection: ReadonlySet<string>
+}
+
+export function selectable(m: Member): boolean {
+  return !m.skip && !!m.ticket && !!m.target && m.check === 'change' &&
+    (m.recovery ? m.direction === 'restore' : m.direction === 'upgrade' || m.direction === 'rollback')
+}
+
+// Keep explicit choices (including deselection) only for the same Host-issued plan.
+function reconcile(before: State, next: Snapshot) {
+  const previous = new Set(before.snapshot?.members.filter(selectable).map(m => m.ticket))
+  const selected = new Set<string>()
+  for (const m of next.members) {
+    if (!selectable(m) || !m.ticket) continue
+    if (previous.has(m.ticket) ? before.selection.has(m.ticket) :
+      (!before.destination || before.destination.name === m.name) &&
+      m.compatibility === 'incompatible' && m.direction === 'upgrade' && !m.recovery) selected.add(m.ticket)
+  }
+  return selected
+}
+
+async function post(action: Action, signal: AbortSignal): Promise<Snapshot> {
+  const host = globalThis as typeof globalThis & { __DSH_TRANSPORT__?: { fetch?: typeof fetch } }
+  const send = host.__DSH_TRANSPORT__?.fetch ?? globalThis.fetch.bind(globalThis)
+  const response = await send(ROUTE, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action), signal,
+  })
+  if (!response.ok) throw new Error('HTTP')
+  const data: Snapshot = await response.json()
+  if (typeof data.runtime !== 'string' || !['checking', 'applying', 'idle'].includes(data.phase) ||
+    !Array.isArray(data.members) || !Array.isArray(data.steps) ||
+    !data.members.every(m => m && typeof m.name === 'string' && typeof m.version === 'string' &&
+      typeof m.source === 'string' && typeof m.enabled === 'boolean') ||
+    !data.steps.every(s => s && typeof s.name === 'string' && typeof s.outcome === 'string')) throw new Error('snapshot')
+  return data
+}
+
+/** One request at a time. Only active operations schedule another read, even after leaving the tab. */
+export function createStore(navigate: () => void) {
+  let state: State = { selection: new Set() }
+  const listeners = new Set<() => void>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let current: AbortController | undefined
+  let disposed = false
+  let stopRequested = false
+  let retries = 0
+  function publish(patch: Partial<State>) {
+    if (disposed) return
+    state = { ...state, ...patch }
+    for (const notify of listeners) notify()
+  }
+  async function request(action: Action): Promise<void> {
+    if (disposed) return
+    if (current) {
+      if (action.action === 'stop') stopRequested = true
+      if (action.action === 'snapshot' || state.sending || state.snapshot?.phase !== 'idle') return
+      // User actions take priority over an unrelated background refresh. The Host
+      // checks every reviewed ticket against the current inventory before a write.
+      current.abort()
+    }
+    clearTimeout(timer)
+    const controller = current = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    if (action.action !== 'snapshot') publish({ sending: true })
+    let polling = state.snapshot?.phase === 'checking' || state.snapshot?.phase === 'applying' ||
+      action.action === 'check' || action.action === 'apply'
+    try {
+      const snapshot = await post(action, controller.signal)
+      if (disposed || current !== controller) return
+      retries = 0
+      polling = snapshot.phase !== 'idle'
+      const selection = action.action === 'apply' || snapshot.phase === 'applying' || snapshot.error === 'stale'
+        ? new Set<string>() : reconcile(state, snapshot)
+      publish({ snapshot, disconnected: false, sending: false, selection })
+    } catch {
+      if (disposed || current !== controller) return
+      // Never retry a write on transport loss. Ask the Host for the actual result instead.
+      publish({ snapshot: undefined, disconnected: true, sending: false, selection: new Set() })
+      polling = (polling || retries > 0) && ++retries <= 3
+    } finally {
+      clearTimeout(timeout)
+      if (!disposed && current === controller) {
+        current = undefined
+        const stop = stopRequested && !!state.snapshot && polling
+        stopRequested = false
+        if (stop) void request({ action: 'stop' })
+        else if (polling) timer = setTimeout(refresh, retries ? 1000 * retries : 450)
+      }
+    }
+  }
+  const refresh = () => request({ action: 'snapshot' })
+  const subscribe = (notify: () => void) => {
+    listeners.add(notify)
+    return () => { listeners.delete(notify) }
+  }
+  return {
+    read: () => state, subscribe, refresh, request,
+    select(selection: ReadonlySet<string>) { publish({ selection }) },
+    closeDestination() { publish({ destination: undefined }) },
+    service: {
+      getSnapshot: () => state.snapshot,
+      subscribe, refresh,
+      open(name: string, back?: () => void) {
+        if (disposed) return
+        const m = state.snapshot?.members.find(row => row.name === name)
+        const select = m && selectable(m) && m.compatibility === 'incompatible' && m.direction === 'upgrade'
+        publish({ destination: { name, back }, selection: new Set(select ? [m.ticket!] : []) })
+        navigate()
+      },
+    },
+    dispose() {
+      disposed = true
+      clearTimeout(timer)
+      current?.abort()
+      state = { selection: new Set() }
+      listeners.clear()
+    },
+  }
+}
+export type Store = ReturnType<typeof createStore>

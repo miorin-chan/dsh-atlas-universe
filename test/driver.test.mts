@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { DshDriver } from '../lib/driver.js'
+
+const registry = 'https://registry.npmjs.org/'
+const runtime = '0.3.0-rc.4'
+const tag = 'dsh-0.3.0'
+const name = '@miorin/dsh-session-draft'
+
+async function fixture(t, enabled = true) {
+  const dir = await mkdtemp(join(tmpdir(), 'atlas-driver-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const manifest = join(dir, 'package.json')
+  const patch = join(dir, 'cordis.patch.yml')
+  const bundles = new Map()
+  const entries = new Map()
+  const deps = {}
+  const calls = []
+  const sync = async () => writeFile(manifest, JSON.stringify({ dependencies: deps }))
+  async function add(pkg, version, selected, source = `^${version}`, requirements = '>=0.3.0-rc.4') {
+    deps[pkg] = source
+    await sync()
+    const base = join(dir, 'node_modules', pkg)
+    await mkdir(base, { recursive: true })
+    await writeFile(join(base, 'package.json'), JSON.stringify({
+      name: pkg, version, engines: { dsh: requirements }, dsh: { bundle: { patch: './patch.yml' } },
+    }))
+    const rows = [true, false].map((on, i) => {
+      const rowId = `${pkg}-${i}`
+      const entryId = selected ? `include:${rowId}` : undefined
+      if (entryId) entries.set(entryId, { entryId, moduleName: pkg, patchId: rowId, enabled: on, fiberPhase: on ? 'active' : null })
+      return { rowId, moduleName: pkg, entryId }
+    })
+    const bundle = {
+      name: pkg, installed: true, enabled: selected, availability: 'profile', version, update: 'registry',
+      removable: true, source: `${pkg}@${source}`, rows, overrides: [],
+    }
+    bundles.set(pkg, bundle)
+    return bundle
+  }
+  await add(name, '0.2.0', enabled)
+  const manager = {
+    listBundles: async () => [...bundles.values()],
+    listPlugins: async () => [...entries.values()],
+    registries: async () => ({ registry: null, resolved: registry, fallbackRegistries: [] }),
+    async removeBundle(pkg) {
+      calls.push(['remove', pkg])
+      for (const row of bundles.get(pkg).rows) entries.delete(row.entryId)
+      bundles.delete(pkg)
+      delete deps[pkg]
+      await sync()
+      assert.equal(pkg, name)
+      await rm(join(dir, 'node_modules', name), { recursive: true })
+      return { stage: 'remove', application: 'applied', changed: true }
+    },
+    async installBundle(spec, options) {
+      calls.push(['install', spec, options])
+      const { expected, enabled, registry } = options
+      await add(expected.name, expected.version, enabled)
+      return { stage: 'enable', application: 'applied', bundle: expected.name, version: expected.version, registries: [registry] }
+    },
+  }
+  const driver = new DshDriver(manager, dir, runtime)
+  const current = async () => (await driver.inventory()).find(item => item.name === name)
+  const item = await current()
+  const replace = (saved = item, recovery = false) => driver.replace(saved, '0.2.1', registry, recovery, tag)
+  return { add, bundles, entries, deps, sync, manager, driver, current, item, calls, patch, dir, replace }
+}
+
+test('offline inventory includes guarded members without exposing paths, credentials or unrelated dependencies', async t => {
+  const { driver, add, manager, bundles, calls } = await fixture(t)
+  manager.registries = async () => assert.fail('offline')
+  const base = '@miorin/dsh-'
+  const local = await add(`${base}sidebar-brand`, '0.1.0', true, 'link:secret')
+  local.source = 'link:/private/secret'
+  const git = await add(`${base}session-sounds`, '0.1.0', true)
+  git.source = 'https://user:secret@git.example/a?token=secret'
+  await add(`${base}session-title-history`, '0.1.0', true, '=0.1.0')
+  await add(`${base}local-instruct-models`, '0.1.0', true)
+  await add(`${base}acp-agents`, '0.1.0', false)
+  await add(`${base}atlas-universe`, '0.1.0', true)
+  const unknown = await add(`${base}unlisted`, '0.1.0', true)
+  unknown.rows.push({ rowId: 'attached', moduleName: `${base}atlas-profile` })
+  await add(`${base}activity-hub`, '0.1.0', false)
+  bundles.delete(`${base}activity-hub`)
+  const list = await driver.inventory()
+  assert.deepEqual(Object.fromEntries(list.map(item => [item.name.slice(base.length), item.skip])), {
+    'session-draft': undefined, 'sidebar-brand': 'local', 'session-sounds': 'unverified',
+    'session-title-history': 'pinned', 'local-instruct-models': 'service', 'acp-agents': undefined,
+    'atlas-profile': 'unverified', 'activity-hub': 'unverified',
+  })
+  assert.doesNotMatch(JSON.stringify(list), /secret/)
+  assert.deepEqual(calls, [])
+})
+
+test('registry rejects unsafe or ambiguous sources without falling through to public mirrors', async t => {
+  const { driver, manager } = await fixture(t)
+  assert.equal(await driver.registry(), registry)
+  for (const source of [null, 'invalid', 'http://example.org', 'https://x:y@registry.org', 'https://registry.org/?key=secret']) {
+    manager.registries = async () => ({ registry: source, resolved: null, fallbackRegistries: [registry] })
+    await assert.rejects(driver.registry(), /^Error: Unverified registry$/)
+  }
+  manager.registries = async () => ({ registry: 'http://127.0.0.1:1111/npm', resolved: registry })
+  assert.equal(await driver.registry(), 'http://127.0.0.1:1111/npm/')
+})
+
+test('explicit pins and narrow ranges never get expanded by a tag install', async t => {
+  const { add, current, replace, calls } = await fixture(t)
+  for (const source of ['0.2.0', '=0.2.0', 'v0.2.0', '~0.2.0', '~0.2']) {
+    await add(name, '0.2.0', true, source)
+    const item = await current()
+    assert.equal(item.skip, 'pinned', source)
+    assert.equal(await replace(item), 'stale')
+    assert.equal(await replace({ ...item, skip: undefined }, true), 'stale')
+  }
+  assert.deepEqual(calls, [])
+})
+
+test('component order is immaterial, but switches, profile patches, tags or a changed source invalidate approval', async t => {
+  const { current, bundles, driver, calls, entries, item, patch, replace } = await fixture(t)
+  const bundle = bundles.get(name)
+  bundle.rows.reverse()
+  assert.equal((await current()).fingerprint, item.fingerprint)
+  for (const invalid of ['file:local', 'dsh-other', 'latest extra', '1.0.0', 'dsh-0.3.0&x']) {
+    assert.equal(await driver.replace(item, '0.3.0', registry, false, invalid), 'stale')
+  }
+  const entry = entries.get(bundle.rows[0].entryId)
+  entry.enabled = true
+  assert.equal(await replace(), 'stale')
+  entry.enabled = false
+  bundle.source = 'link:local'
+  assert.equal(await replace(), 'stale')
+  bundle.source = item.source
+  await writeFile(patch, 'changed: true')
+  assert.equal(await replace(), 'stale')
+  assert.deepEqual(calls, [])
+})
+
+for (const enabled of [true, false]) {
+  test(`upgrade and rollback keep the ${enabled ? 'selected' : 'disabled'} bundle and its component switches`, async t => {
+    const { driver, item, calls, current, replace } = await fixture(t, enabled)
+    assert.equal(await replace(), 'done')
+    const newer = await current()
+    assert.equal(newer.enabled, enabled)
+    assert.equal(await driver.replace(newer, item.version, registry, false, 'latest'), 'done')
+    assert.equal((await current()).fingerprint, item.fingerprint)
+    assert.deepEqual(calls, [
+      ['remove', name], ['install', `${name}@${tag}`, { enabled, expected: { name, version: '0.2.1' }, registry, saveExact: false }],
+      ['remove', name], ['install', `${name}@latest`, { enabled, expected: { name, version: '0.2.0' }, registry, saveExact: false }],
+    ])
+  })
+}
+
+test('incompatible packages retain their localized title without loading code or following asset links', async t => {
+  const { add, current, dir } = await fixture(t)
+  const { symlink } = await import('node:fs/promises')
+  const entry = await add(name, '0.1.0', true, '^0.1.0', '<0.2.0')
+  entry.error = { code: 'incompatible-version' }
+  entry.rows = []
+  const root = join(dir, 'node_modules', name)
+  await mkdir(join(root, 'locale'))
+  await writeFile(join(root, 'locale/zh.json'), JSON.stringify({ meta: { title: '会话草稿' } }))
+  await symlink(join(dir, 'package.json'), join(root, 'icon.svg'))
+  assert.deepEqual((await current()).title, { zh: '会话草稿' })
+  assert.equal((await current()).icon, undefined)
+})
+
+test('a known incompatible bundle can be repaired without live entries', async t => {
+  const { add, current, replace } = await fixture(t)
+  const broken = await add(name, '0.1.0', true, '^0.1.0', '<0.2.0')
+  broken.error = { code: 'incompatible-version' }
+  broken.rows = []
+  const old = await current()
+  assert.equal(old.compatibility, 'incompatible')
+  assert.equal(await replace(old), 'done')
+  assert.equal((await current()).compatibility, 'compatible')
+})
+
+test('recovery refuses existing dependencies, hidden packages, directory remnants and changed preferences', async t => {
+  const { replace, item, manager, bundles, deps, dir, sync, patch, calls } = await fixture(t)
+  assert.equal(await replace(item, true), 'stale')
+  await manager.removeBundle(name)
+  deps[name] = '^0.2.0'
+  await sync()
+  assert.equal(await replace(item, true), 'stale')
+  delete deps[name]
+  await sync()
+  assert.equal(bundles.size, 0)
+  const remnant = join(dir, 'node_modules', name)
+  await mkdir(remnant)
+  assert.equal(await replace(item, true), 'stale')
+  await rm(remnant, { recursive: true })
+  await writeFile(patch, 'new: true')
+  assert.equal(await replace(item, true), 'stale')
+  assert.deepEqual(calls, [['remove', name]])
+})
+
+test('a lost install response with a missing package waits for explicit recovery without a second removal', async t => {
+  const { item, manager, calls, replace } = await fixture(t, false)
+  const install = manager.installBundle
+  manager.installBundle = async () => { throw new Error('lost') }
+  assert.equal(await replace(), 'missing')
+  manager.installBundle = install
+  assert.equal(await replace(item, true), 'done')
+  assert.equal(await replace(item, true), 'stale')
+  assert.deepEqual(calls.map(call => call[0]), ['remove', 'install'])
+})
+
+test('a declined target attempts only the previous exact version without script approval', async t => {
+  const { item, manager, replace, calls } = await fixture(t)
+  manager.installBundle = async (spec, options) => {
+    calls.push(['attempt', spec, options])
+    return { stage: 'install', application: 'failed', changed: false, pendingBuilds: ['example'] }
+  }
+  assert.equal(await replace(), 'missing')
+  assert.deepEqual(calls[2], ['attempt', `${name}@${item.version}`, {
+    expected: { name, version: item.version }, enabled: true, registry, saveExact: false,
+  }])
+  assert.equal(calls.length, 3)
+})
+
+test('a failed replacement with an intact restored entry reports failure, never success', async t => {
+  const { item, manager, replace, current } = await fixture(t)
+  const install = manager.installBundle
+  manager.installBundle = async (spec, options) => spec === `${name}@${item.version}`
+    ? install(spec, options)
+    : { stage: 'install', changed: false, application: 'failed' }
+  assert.equal(await replace(), 'failed')
+  assert.equal((await current()).fingerprint, item.fingerprint)
+})
+
+test('no-HMR refusal allows an in-place install and reports the required restart', async t => {
+  const { manager, replace } = await fixture(t)
+  manager.removeBundle = async () => ({ changed: false, application: 'failed', error: { code: 'stop-profile' } })
+  const install = manager.installBundle
+  manager.installBundle = async (...args) => ({ ...await install(...args), application: 'restart-required' })
+  assert.equal(await replace(), 'restart')
+})
+
+for (const changed of ['component', 'bundle', 'registry', 'version', 'preferences', 'response']) {
+  test(`installation success needs readback when ${changed} changes`, async t => {
+    const { manager, replace, entries, bundles, patch } = await fixture(t)
+    const install = manager.installBundle
+    manager.installBundle = async (...args) => {
+      const result = await install(...args)
+      if (changed === 'component') entries.values().next().value.enabled = false
+      if (changed === 'bundle') bundles.get(name).enabled = false
+      if (changed === 'registry') result.registries.push('https://mirror.example/')
+      if (changed === 'version') bundles.get(name).version = '0.2.2'
+      if (changed === 'preferences') await writeFile(patch, 'new: true')
+      if (changed === 'response') throw new Error('lost reply after install')
+      return result
+    }
+    assert.equal(await replace(), 'verify')
+  })
+}
