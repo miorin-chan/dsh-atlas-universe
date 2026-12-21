@@ -8,7 +8,25 @@ let registration
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 globalThis.window = { __ModuleLoader__: { load(entry) { registration = entry } } }
 await import('../client.js')
-const plugin = registration.factory(createRequire(import.meta.url))
+const load = createRequire(import.meta.url)
+// Keep each native primitive's contract (labels, roles, callbacks) and drop only its styling.
+const primitives = new Proxy({
+  Button: ({ variant, size, icon, ...props }) => h('button', props),
+  Input: ({ icon, className, ...props }) => h('input', props),
+  Tag: ({ tone, ...props }) => h('span', props),
+  StateDot: () => null,
+  Checkbox: ({ checked, disabled, label, onChange }) => h('label', {},
+    h('input', { type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), label),
+  Modal: ({ title, children, footer, onClose }) => h('dialog', { onCancel: onClose }, title, children, footer),
+  SegmentedControl: ({ id, value, options, onChange }) => h('div', { role: 'tablist' }, options.map(option =>
+    h('button', { key: option.value, id: `${id}-${option.value}`, role: 'tab', 'aria-selected': option.value === value,
+      onClick: () => onChange(option.value) }, option.label))),
+}, { get: (known, name) => known[name] ?? 'svg' })
+const plugin = registration.factory(id => {
+  if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
+  assert.ok(['react', 'react/jsx-runtime'].includes(id), `unexpected external module ${id}`)
+  return load(id)
+})
 const pkg = '@miorin/dsh-atlas-universe'
 const row = (name, extra = {}) => ({ name, title: { en: name, zh: name }, source: 'npm', version: '1.0.0', enabled: true, compatibility: 'compatible', ...extra })
 const base = {
@@ -26,7 +44,7 @@ const active = (phase, snapshot = base) => ({ ...snapshot, phase, progress: { to
 function text(node) { return typeof node === 'string' ? node : node.children?.map(text).join('') ?? '' }
 
 function mount(context, initial = base) {
-  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = []
+  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = [], sections = []
   const services = new Map()
   function listen(event, fn) {
     const previous = events.get(event)
@@ -50,6 +68,8 @@ function mount(context, initial = base) {
     slots: {
       inject(_name, fn) { return fn() },
       register(options, component) { slots.set(options.name, { options, component }); return () => slots.delete(options.name) },
+      subscribe: (name, fn) => listen(`slot:${name}`, fn),
+      entries: name => name === 'settings.section' ? sections.map(id => ({ options: { id } })) : [],
     },
     pluginNavigation: { openBundle: name => opened.push(name) },
   }
@@ -76,17 +96,21 @@ function mount(context, initial = base) {
     const input = all('checkbox')[index]
     await act(async () => input.props.onChange({ target: { checked: !input.props.checked } }))
   }
-  async function render(mode = 'plugins.tab', allow = () => true) {
+  async function render(mode = 'plugins.tab', allow = () => true, { node = () => null, factory } = {}) {
     const Panel = slots.get(mode).component
-    await act(async () => { tree = create(h(Panel, { ...(mode === 'plugins.tab' ? { openPackage: ctx.pluginNavigation.openBundle } : { view: 'page' }), useRemoteAccess: allow })) })
+    await act(async () => { tree = create(h(Panel, {
+      ...(mode === 'plugins.tab' ? { openPackage: ctx.pluginNavigation.openBundle } : { view: 'page' }),
+      ...(factory && { renderFactorySlot: factory }), useRemoteAccess: allow,
+    }), { createNodeMock: node }) })
   }
+  const unmount = () => act(async () => { tree.unmount() })
   const dispose = async () => {
     await act(async () => { tree?.unmount() })
     while (effects.length) effects.pop()?.()
     globalThis.__DSH_TRANSPORT__ = transport
   }
   context.after(dispose)
-  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services,
+  return { render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, unmount,
     labels: () => labels, content: () => text(tree.root) }
 }
 
@@ -135,9 +159,9 @@ test('idle, check, stop and polling only until idle, no remote icon loads or ski
   assert.match(ui.content(), /已安装 6 个系列插件/)
   assert.equal(ui.all('img').length, 1)
   assert.deepEqual(ui.requests, [{ route: '/api/dsh-atlas-universe', action: 'snapshot' }])
-  await ui.click('已跳过')
-  assert.match(ui.content(), /已固定版本/)
-  assert.match(ui.content(), /本地链接/)
+  assert.match(ui.content(), /已跳过 · 本地链接1/)
+  assert.ok(!ui.content().includes('brand'))
+  await ui.click('已跳过 · 已固定版本')
   await ui.click('brand')
   assert.ok(!ui.content().includes('检查此插件'))
   ui.replies.push(active('checking'), active('checking'), { ...active('checking'), progress: { total: 4, completed: 3, stopping: true } }, checked)
@@ -304,10 +328,19 @@ test('offline search finds uninstalled experiences while folded and keeps other 
   await search(ui, 'unknown-nonexistent-plugin')
   assert.match(ui.content(), /没有找到匹配/)
   await search(ui, '')
-  const fold = ui.all('details').find(node => node.props.className === 'uv-discover')
-  await act(async () => fold.props.onToggle({ currentTarget: { open: true } }))
+  await ui.click('发现')
   assert.equal(new Set(visiblePackages()).size, 68)
-  assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
+  assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
+  await ui.click('输入与听写')
+  assert.equal(visiblePackages().length, 10)
+  await ui.unmount()
+  await ui.render()
+  assert.equal(visiblePackages().length, 10, 'returning from native details keeps the view and its filter')
+  await ui.click('全部')
+  assert.equal(visiblePackages().length, 68)
+  await ui.click('其他插件')
+  assert.deepEqual(visiblePackages(), ['@other/dsh-session-draft'])
+  assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
 test('Profile offers only missing experiences and opens a read-only preview without mutating the maintenance selection', async context => {
@@ -402,4 +435,129 @@ for (const mode of ['plugins.bundle.config', 'plugins.tab']) test(`only confirm 
   if (mode === 'plugins.tab') assert.doesNotMatch(ui.content(), /正在安装/)
   else assert.match(text(ui.all('dialog')[0]), /已安装并启用/)
   assert.deepEqual(ui.requests.filter(r => r.action === 'install').map(r => r.ticket), ['install-expired', 'install-final'])
+})
+
+const profileNode = width => element => element.props.className === 'dsh-universe' ? { clientWidth: width } : null
+const settingsPage = calls => (name, props) => { calls.push([name, props.id]); return h('form', { id: props.id, onReset: props.close }) }
+function withBrowser(context, store = {}) {
+  const previous = { ResizeObserver: globalThis.ResizeObserver, localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage') }
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
+    getItem: key => store[key] ?? null, setItem(key, value) { store[key] = value }, removeItem(key) { delete store[key] },
+  } })
+  context.after(() => {
+    globalThis.ResizeObserver = previous.ResizeObserver
+    if (previous.localStorage) Object.defineProperty(globalThis, 'localStorage', previous.localStorage)
+    else delete globalThis.localStorage
+  })
+  return store
+}
+
+test('a wide page shows Profile beside the list, remembers the choice and follows Profile leaving', async context => {
+  const store = withBrowser(context)
+  const ui = mount(context, checked)
+  const calls = []
+  ui.sections.push('general', 'atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage(calls) })
+  assert.deepEqual(ui.all('aside').map(node => node.findByType('form').props.id), ['atlas-profile'])
+  assert.ok(calls.every(call => call[0] === 'settings.section.view'))
+  assert.ok(!ui.all('button').some(node => node.props.role === 'tab' && text(node) === '配置'))
+  assert.equal(ui.all('checkbox').length, 3, 'the maintenance list stays usable next to it')
+  await act(async () => ui.all('form')[0].props.onReset())
+  assert.equal(ui.all('aside').length, 1)
+  await ui.click('对照配置')
+  assert.equal(ui.all('aside').length, 0)
+  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' })
+  await ui.unmount()
+  await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage(calls) })
+  assert.equal(ui.all('aside').length, 0)
+  await ui.click('对照配置')
+  assert.equal(ui.all('aside').length, 1)
+  assert.deepEqual(store, {})
+  ui.sections.pop()
+  await act(async () => ui.events.get('slot:settings.section')())
+  assert.equal(ui.all('aside').length, 0)
+  assert.ok(!ui.content().includes('对照配置'))
+})
+
+test('a narrow page turns Profile into one more view and drops it with the plugin', async context => {
+  withBrowser(context)
+  const ui = mount(context, checked)
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(500), factory: settingsPage([]) })
+  assert.equal(ui.all('form').length, 0)
+  assert.ok(!ui.content().includes('对照配置'))
+  await ui.click('配置')
+  assert.equal(ui.all('form').length, 1)
+  assert.equal(ui.all('checkbox').length, 0)
+  await act(async () => ui.api.open('list'))
+  assert.deepEqual(ui.opened, [], 'maintenance links from the embedded page stay in the tab')
+  assert.equal(ui.all('form').length, 0)
+  assert.match(ui.content(), /查看插件详情/)
+  await ui.click('配置')
+  ui.sections.pop()
+  await act(async () => ui.events.get('slot:settings.section')())
+  assert.equal(ui.all('form').length, 0)
+  assert.equal(ui.all('checkbox').length, 3)
+})
+
+test('Profile stays out of reach without its section, the native renderer or a tab', async context => {
+  withBrowser(context)
+  const factory = () => assert.fail('nothing to render')
+  const absent = ui => assert.ok(!/对照配置|^配置$/.test(ui.content()) && !ui.all('form').length && !ui.all('aside').length)
+  const other = mount(context, checked)
+  other.sections.push('general')
+  await other.render('plugins.tab', undefined, { node: profileNode(900), factory })
+  absent(other)
+  const old = mount(context, checked)
+  old.sections.push('atlas-profile')
+  await old.render('plugins.tab', undefined, { node: profileNode(900) })
+  absent(old)
+  const detail = mount(context, checked)
+  detail.sections.push('atlas-profile')
+  await detail.render('plugins.bundle.config', undefined, { node: profileNode(900), factory })
+  absent(detail)
+})
+
+test('an open tab answers Profile links in place unless search results cover the list', async context => {
+  withBrowser(context)
+  const ui = mount(context, checked)
+  await ui.render()
+  await act(async () => ui.api.openDiscovery(history))
+  assert.equal(ui.all('dialog').length, 1)
+  await search(ui, '草稿')
+  await act(async () => ui.api.open('list'))
+  assert.equal(ui.all('dialog').length, 0)
+  assert.equal(ui.all('input').find(node => node.props.type === 'search').props.value, '')
+  assert.match(ui.content(), /查看插件详情/)
+  assert.deepEqual(ui.opened, [])
+  await ui.unmount()
+  await ui.render()
+  assert.ok(!ui.content().includes('查看插件详情'), 'a visited target does not come back')
+  await ui.unmount()
+  const Panel = ({ children }) => h('div', {}, children)
+  await act(async () => { ui.services.get('atlasPluginSearch')({ Panel }) })
+  await ui.render('plugins.tab', undefined, { node: () => ({ closest: () => ({}), focus() {}, scrollIntoView() {} }) })
+  await act(async () => ui.api.open('list'))
+  assert.deepEqual(ui.opened, [pkg])
+  await ui.unmount()
+  await ui.render('plugins.bundle.config')
+  assert.match(ui.content(), /查看插件详情/)
+})
+
+test('a profile without series plugins starts from discovery, and any other state from maintenance', async context => {
+  const selected = ui => text(ui.all('button').find(node => node.props['aria-selected']))
+  const empty = mount(context, { ...base, members: [row(pkg, { skip: 'self' })] })
+  await empty.render()
+  assert.equal(selected(empty), '发现')
+  assert.match(empty.content(), /尚未发现其他系列插件/)
+  await empty.click('系列插件')
+  await empty.unmount()
+  await empty.render()
+  assert.equal(selected(empty), '系列插件', 'an explicit choice wins')
+  for (const snapshot of [base, { ...base, members: [], error: 'busy' }]) {
+    const ui = mount(context, snapshot)
+    await ui.render()
+    assert.equal(selected(ui), '系列插件')
+  }
 })

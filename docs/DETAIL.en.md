@@ -1,4 +1,4 @@
-Search for `old title` or expand **Discover**. Search and previews work offline.
+Search for `old title` or open **Discover**. Search and previews work offline.
 Check versions to query the registry and review the source before installing.
 
 Universe skips local links and pinned versions.

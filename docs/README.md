@@ -9,12 +9,16 @@
 在多仓工作区更新[成员清单](../src/lib/catalog.ts)后，同步[用途分类、别称和建议](../src/lib/discovery.ts)。
 运行 `node scripts/generate-discovery.mts` 从各成员的本地化资料更新目录，
 再用 `node scripts/generate-discovery.mts --check` 核对。
+脚本同时把各成员的 `icon.svg` 收进[离线图标](../src/client/discovery-icons.ts)，未安装的成员也能显示图标。
 正常安装、构建和搜索只用本仓保存的目录。
 推荐从中选取未安装且没有中断恢复记录的日常功能。
 
 万物通过可选客户端服务 `atlasPluginSearch.Panel` 嵌入增强搜索，传入目录和导航入口。
 配置通过 `atlasUniverse` 订阅本机状态，调用 `suggestions` 和 `openDiscovery`。
-两个入口都在服务退出时解除联动。安装确认只在当前预览有效，宿主再次核对清单、注册表和目标版本。
+万物页通过 DSH 的 `settings.section.view` 显示配置登记的 `atlas-profile` 设置页，只传入标识和空的关闭回调。
+草稿、权限和应用都由配置处理。配置停用或当前 DSH 不提供该入口时，不显示右栏和开关。
+万物页打开期间，`open` 和 `openDiscovery` 在原页定位，其他位置调用时先导航到万物。
+三个入口都在服务退出时解除联动。安装确认只在当前预览有效，宿主再次核对清单、注册表和目标版本。
 
 ## 插件详情
 

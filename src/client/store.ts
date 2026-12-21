@@ -2,7 +2,8 @@ import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 
-export type Destination = { name: string; back?: () => void }
+/** `here` marks a target the open tab shows itself. The package page handles every other one. */
+export type Destination = { name: string; back?: () => void; here?: boolean }
 interface State {
   snapshot?: Snapshot
   destination?: Destination
@@ -55,6 +56,7 @@ export function createStore(navigate: () => void) {
   let disposed = false
   let stopRequested = false
   let retries = 0
+  let reveal: (() => boolean) | undefined
   function publish(patch: Partial<State>) {
     if (disposed) return
     state = { ...state, ...patch }
@@ -109,6 +111,16 @@ export function createStore(navigate: () => void) {
     select(selection: ReadonlySet<string>) { publish({ selection }) },
     closeDestination() { publish({ destination: undefined }) },
     closeDiscovery() { publish({ discovery: undefined }) },
+    preview(name: string) { publish({ discovery: name }) },
+    /** An open tab shows previews and, when `show` agrees, maintenance targets without leaving the page. */
+    attach(show: () => boolean) {
+      reveal = show
+      return () => {
+        if (reveal !== show) return
+        reveal = undefined
+        publish({ discovery: undefined, ...(state.destination?.here && { destination: undefined }) })
+      }
+    },
     service: {
       getSnapshot: () => state.snapshot,
       subscribe, refresh,
@@ -122,20 +134,22 @@ export function createStore(navigate: () => void) {
       openDiscovery(name: string) {
         if (disposed || !members.has(name)) return
         publish({ discovery: name, destination: undefined })
-        navigate()
+        if (!reveal) navigate()
       },
       open(name: string, back?: () => void) {
         if (disposed) return
         const m = state.snapshot?.members.find(row => row.name === name)
         const select = m && selectable(m) && m.compatibility === 'incompatible' && m.direction === 'upgrade'
-        publish({ destination: { name, back }, discovery: undefined, selection: new Set(select ? [m.ticket!] : []) })
-        navigate()
+        const here = reveal?.() ?? false
+        publish({ destination: { name, back, here }, discovery: undefined, selection: new Set(select ? [m.ticket!] : []) })
+        if (!here) navigate()
       },
     },
     dispose() {
       disposed = true
       clearTimeout(timer)
       current?.abort()
+      reveal = undefined
       state = { selection: new Set() }
       listeners.clear()
     },

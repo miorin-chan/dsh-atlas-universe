@@ -38,6 +38,7 @@ const CLIENT_EXTERNAL = [
   'react/jsx-runtime',
   'react-dom',
   'react-dom/client',
+  '@deepseek-ai/dsh-client-ui-primitives',
   // Inline the public visibility sets. They are unavailable in the browser module table.
 ]
 

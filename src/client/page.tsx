@@ -1,6 +1,12 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
-import type { Member, Snapshot } from '../lib/protocol.js'
-import type { Text } from './labels.js'
+import {
+  Button, Checkbox, IconCheckCircleOutlineRegular, IconDownloadOutlineRegular, IconLayersOutlineRegular,
+  IconRightUpOutlineRegular, IconWarningOutlineRegular, Modal, StateDot, Tag, type TagTone,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { DiscoveryEntry } from '../lib/discovery.js'
+import type { Member, Outcome, Skip, Snapshot } from '../lib/protocol.js'
+import type { Key, Text } from './labels.js'
+import { Artwork, artwork, Chevron, Facts, Group } from './parts.js'
 import { selectable, type Store } from './store.js'
 
 export interface Props {
@@ -10,11 +16,17 @@ export interface Props {
   locale: string
   canApply: boolean
   openPackage: (name: string) => void
+  /** Localized purposes from the offline catalog. The inventory itself only carries titles. */
+  about: ReadonlyMap<string, DiscoveryEntry>
 }
-const groups = ['recovery', 'attention', 'updates', 'error', 'other', 'aligned', 'checking', 'skipped'] as const
-type Group = typeof groups[number]
-function groupOf(m: Member): Group {
-  if (m.skip) return 'skipped'
+
+const notable = ['recovery', 'attention', 'updates', 'error'] as const
+const groups = [
+  ...notable, 'other', 'aligned', 'checking', 'skipped:local', 'skipped:pinned', 'skipped:service', 'skipped:unverified',
+] as const
+type GroupKey = typeof groups[number]
+function groupOf(m: Member): GroupKey | undefined {
+  if (m.skip) return m.skip === 'self' ? undefined : `skipped:${m.skip}`
   if (m.check === 'checking') return 'checking'
   if (m.recovery) return 'recovery'
   if (m.restart || m.compatibility === 'incompatible') return 'attention'
@@ -23,22 +35,40 @@ function groupOf(m: Member): Group {
   if (selectable(m)) return 'updates'
   return m.check === 'aligned' ? 'aligned' : 'other'
 }
+const skipOf = (key: GroupKey) => key.startsWith('skipped:') ? key.slice(8) as Skip : undefined
+function groupTitle(key: GroupKey, t: Text) {
+  const skip = skipOf(key)
+  return skip ? `${t('skipped')} · ${t(skip)}` : t(key as Exclude<GroupKey, `skipped:${string}`>)
+}
+
 function title(m: Member, locale: string) {
   const localized = typeof m.title === 'string' ? m.title : m.title?.[locale] ?? m.title?.[locale.split('-')[0]] ?? m.title?.en
   return typeof localized === 'string' && localized ? localized : m.name
 }
 function versions(from: string, to?: string) {
-  return <bdi className="uv-version">{from || '—'}{to && to !== from ? ` → ${to}` : ''}</bdi>
+  return <bdi className="uv-version" data-change={to && to !== from ? '' : undefined}>{from || '—'}{to && to !== from ? ` → ${to}` : ''}</bdi>
 }
 function source(m: Member, t: Text) {
   return m.source === 'local' || m.source === 'unknown' ? t(m.source) : m.source
 }
-function status(m: Member, t: Text) {
-  const primary = m.skip ?? m.failure ?? (m.check === 'change' ? m.direction : m.check) ?? (m.recovery ? 'missing' : undefined)
-  return [primary && t(primary), !m.recovery && (!primary || m.compatibility !== 'compatible') && t(m.compatibility),
-    m.restart && t('restart'), !m.enabled && !m.recovery && t('off')].filter(Boolean).join(' · ')
+function condition(m: Member, t: Text) {
+  return [t(m.enabled ? 'on' : 'off'), t(m.compatibility)].join(' · ')
 }
-function MemberRow({ member: m, store, t, locale, openPackage, canApply, focus, readOnly }: Props & {
+
+/** Healthy members stay quiet. Every exception keeps its own words, never color alone. */
+function exceptions(m: Member): [TagTone, Key][] {
+  const tags: ([TagTone, Key] | false | undefined)[] = [
+    m.recovery && ['danger', 'missing'],
+    !m.recovery && m.compatibility === 'incompatible' && ['warning', 'incompatible'],
+    m.failure ? ['danger', m.failure] : m.check === 'unavailable' && ['neutral', 'unavailable'],
+    m.check === 'change' && m.direction && [m.direction === 'upgrade' ? 'info' : 'warning', m.direction],
+    m.restart && ['warning', 'restart'],
+    !m.enabled && !m.recovery && ['neutral', 'off'],
+  ]
+  return tags.filter(tag => !!tag)
+}
+
+function MemberRow({ member: m, store, t, locale, about, openPackage, canApply, focus, readOnly }: Props & {
   member: Member; focus?: object; readOnly: boolean
 }) {
   const [expanded, expand] = useState(false)
@@ -62,34 +92,45 @@ function MemberRow({ member: m, store, t, locale, openPackage, canApply, focus, 
   }
   const check = () => void store.request({ action: 'check', name: m.name })
   const inlineCheck = snapshot?.phase === 'idle' && !m.skip && (m.check === 'error' || (!readOnly && m.recovery && !m.ticket))
-  const warning = m.direction === 'rollback' || m.compatibility === 'incompatible' || m.restart || !!m.recovery
-  return <div className="uv-member">
-    <div className="uv-row">
-      {allowed && <input type="checkbox" aria-label={`${t(checked ? 'deselect' : 'select')} ${label}`} disabled={sending} checked={checked} onChange={toggle} />}
-      <button type="button" className="uv-head" ref={head} aria-expanded={expanded} onClick={() => expand(!expanded)}>
-        {m.icon?.startsWith('data:image/') && <img width="32" height="32" alt="" src={m.icon} />}
-        <span className="uv-line">
-          <span className="uv-grow">{label}<small className={warning ? 'uv-warning' : undefined}>{status(m, t)}</small></span>
-          {versions(m.recovery ? '' : m.version, m.target)}
+  const description = about.get(m.name)?.description
+  return <li className="uv-row" data-member={m.name}>
+    <div className="uv-card">
+      {allowed && <Checkbox className="uv-check" label={`${t('select')} ${label}`}
+        disabled={sending} checked={checked} onChange={toggle} />}
+      <button type="button" className="uv-open" ref={head} aria-expanded={expanded} onClick={() => expand(!expanded)}>
+        <Artwork src={artwork(m.name, m.icon)} />
+        <span className="uv-copy">
+          <span className="uv-heading">
+            <span className="uv-title">{label}</span>
+            {versions(m.recovery ? '' : m.version, m.target)}
+            {exceptions(m).map(([tone, key]) => <Tag key={key} tone={tone}>{t(key)}</Tag>)}
+          </span>
+          {description && <span className="uv-description">{description}</span>}
         </span>
-        <span aria-hidden="true">{expanded ? '⌄' : '›'}</span>
       </button>
-      {inlineCheck && <button disabled={sending} onClick={check}>{t(m.recovery ? 'recover' : 'retry')}</button>}
+      {inlineCheck && <Button variant="outline" size="sm" className="uv-action" disabled={sending} onClick={check}>
+        {t(m.recovery ? 'recover' : 'retry')}</Button>}
+      <Chevron open={expanded} />
     </div>
     {expanded && <div className="uv-detail">
-      <code>{m.name}</code>
-      <div>{t('source')} · {source(m, t)}</div>
-      {m.registry && <div>{t('registry')} · {m.registry}</div>}
-      {m.requirements && <div>{t('requirements')} · {m.requirements}</div>}
-      {!m.recovery && <div>{t(m.enabled ? 'on' : 'off')} · {t(m.compatibility)}</div>}
-      {m.direction === 'rollback' && <div className="uv-warning">{t('caution')}</div>}
-      <div className="uv-row">
-        {!m.recovery && <button onClick={() => openPackage(m.name)}>{t('details')} ↗</button>}
-        {!readOnly && !m.skip && !inlineCheck && <button disabled={sending} onClick={check}>{t(m.recovery ? 'recover' : 'one')}</button>}
-        {allowed && <button disabled={sending} onClick={toggle}>{t(checked ? 'deselect' : 'select')} · {t(m.direction!)}</button>}
+      <Facts rows={[
+        [t('package'), <code>{m.name}</code>],
+        !m.recovery && [t('state'), condition(m, t)],
+        [t('source'), source(m, t)],
+        m.registry && [t('registry'), m.registry],
+        m.requirements && [t('requirements'), m.requirements],
+      ]} />
+      {m.direction === 'rollback' && <p className="uv-message"><StateDot state="warning" /><span>{t('caution')}</span></p>}
+      <div className="uv-actions">
+        {!m.recovery && <Button variant="outline" size="sm" onClick={() => openPackage(m.name)}>
+          {t('details')}<IconRightUpOutlineRegular size={14} /></Button>}
+        {!readOnly && !m.skip && !inlineCheck && <Button variant="outline" size="sm" disabled={sending} onClick={check}>
+          {t(m.recovery ? 'recover' : 'one')}</Button>}
+        {allowed && <Button variant="outline" size="sm" disabled={sending} onClick={toggle}>
+          {t(checked ? 'deselect' : 'select')} · {t(m.direction!)}</Button>}
       </div>
     </div>}
-  </div>
+  </li>
 }
 
 interface Review {
@@ -112,89 +153,118 @@ function Confirm({ review, close, t, locale, store }: Pick<Props, 'store' | 't' 
   const registry = members.every(m => m.registry === members[0]?.registry) ? members[0]?.registry : undefined
   const [rolled, setRolled] = useState(false)
   const [restored, setRestored] = useState(false)
+  const [listing, setListing] = useState(false)
   const permitted = (!rollback || rolled) && (!restore || restored)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const id = useId()
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
   function apply() {
     if (!permitted || store.read().sending || !validReview(review, store.read().snapshot)) return
     close()
     void store.request({ action: 'apply', tickets: members.map(m => m.ticket!), confirmRollback: rolled || restored })
   }
-  return <dialog ref={dialog} aria-labelledby={id} onCancel={close}>
-    <div className="uv-row"><h3 id={id} className="uv-grow">{t('confirm')}</h3>
-      <button aria-label={t('cancel')} onClick={close}>×</button></div>
-    <div className="uv-scroll">
-      <small>DSH {snapshot.runtime}</small>
-      {registry && <small>{t('registry')} · {registry}</small>}
-      {(['upgrade', 'rollback', 'restore'] as const).map(direction => {
-        const list = members.filter(m => m.direction === direction)
-        return list.length ? <section key={direction}>
-          <h4>{t(direction)} · {list.length}</h4>
-          {list.map(m => <div key={m.name} className="uv-change">
-            <div className="uv-line"><span>{title(m, locale)}</span>{versions(m.recovery ? '' : m.version, m.target)}</div>
-            <small>{m.name} · {t(m.enabled ? 'on' : 'off')}</small>
-            {!registry && m.registry && <small>{t('registry')} · {m.registry}</small>}
-          </div>)}
-          {direction === 'rollback' && <><p className="uv-warning">{t('caution')}</p>
-            <label><input type="checkbox" checked={rolled} onChange={e => setRolled(e.target.checked)} />{t('consent')}</label></>}
-          {direction === 'restore' && <label><input type="checkbox" checked={restored} onChange={e => setRestored(e.target.checked)} />{t('consentRestore')}</label>}
-        </section> : null
-      })}
-      <p>{t('preserve')}</p>
-      {!!others.length && <details><summary>{t('unchanged')} · {others.length}</summary>
-        {others.map(m => <small key={m.name}>{title(m, locale)} · {status(m, t)}</small>)}
-      </details>}
-    </div>
-    <div className="uv-row uv-end"><button onClick={close}>{t('cancel')}</button>
-      <button className="uv-primary" disabled={!permitted} onClick={apply}>{t('apply', { n: members.length })}</button></div>
-  </dialog>
+  return <Modal open title={t('confirm')} closeLabel={t('cancel')} onClose={close} className="uv-dialog" contentClassName="uv-scroll"
+    {...(rollback && { tone: 'warning' as const })}
+    footer={<>
+      <Button variant="outline" onClick={close}>{t('cancel')}</Button>
+      <Button variant="primary" disabled={!permitted} onClick={apply}>{t('apply', { n: members.length })}</Button>
+    </>}>
+    <Facts rows={[['DSH', snapshot.runtime], registry && [t('registry'), registry]]} />
+    {(['upgrade', 'rollback', 'restore'] as const).map(direction => {
+      const list = members.filter(m => m.direction === direction)
+      return !!list.length && <Group key={direction} title={t(direction)} count={list.length}>
+        <ul className="uv-changes">{list.map(m => <li key={m.name}>
+          <span className="uv-title">{title(m, locale)}</span>{versions(m.recovery ? '' : m.version, m.target)}
+          <small>{m.name} · {t(m.enabled ? 'on' : 'off')}{!registry && m.registry && ` · ${m.registry}`}</small>
+        </li>)}</ul>
+        {direction === 'rollback' && <>
+          <p className="uv-message"><StateDot state="warning" /><span>{t('caution')}</span></p>
+          <Checkbox checked={rolled} onChange={setRolled} label={t('consent')} />
+        </>}
+        {direction === 'restore' && <Checkbox checked={restored} onChange={setRestored} label={t('consentRestore')} />}
+      </Group>
+    })}
+    <p className="uv-note">{t('preserve')}</p>
+    {!!others.length && <Group title={t('unchanged')} count={others.length} open={listing} toggle={() => setListing(!listing)}>
+      <ul className="uv-changes">{others.map(m => <li key={m.name}><span className="uv-title">{title(m, locale)}</span><small>{
+        [...m.skip ? [t(m.skip)] : [], ...exceptions(m).map(([, key]) => t(key))].join(' · ') || t(m.check === 'aligned' ? 'aligned' : 'other')
+      }</small></li>)}</ul>
+    </Group>}
+  </Modal>
 }
 
+const outcomes: Record<Outcome, TagTone> = {
+  done: 'success', restart: 'warning', failed: 'danger', stale: 'danger', missing: 'danger', verify: 'warning', pending: 'outline', running: 'info',
+}
 function Results({ snapshot, locale, t }: Pick<Props, 'locale' | 't'> & { snapshot: Snapshot }) {
-  const complete = snapshot.steps.filter(s => s.outcome === 'done' || s.outcome === 'restart').length
-  return <section>
-    <h3>{t('results')} · {t('completed', { n: complete })}</h3>
-    {snapshot.steps.map(s => {
+  return <Group title={t('results')} count={snapshot.steps.length}>
+    <ul className="uv-list">{snapshot.steps.map(s => {
       const member = snapshot.members.find(m => m.name === s.name)
-      return <div key={s.name} className="uv-change">
-        <div className="uv-line"><span>{member ? title(member, locale) : s.name}</span>{versions(s.from, s.to)}</div>
-        <small className={s.outcome === 'done' ? 'uv-success' : ['failed', 'stale', 'missing', 'verify'].includes(s.outcome) ? 'uv-error' : ''}>
-          {t(s.direction)} · {t(s.outcome)}{member && s.outcome === 'done' && ` · ${t(member.enabled ? 'on' : 'off')}`}
-        </small>
-      </div>
-    })}
-    {snapshot.phase === 'idle' && complete < snapshot.steps.length && <p role="status">{t('remaining')}</p>}
+      return <li key={s.name} className="uv-row"><div className="uv-card">
+        <span className="uv-static">
+          <Artwork src={artwork(s.name, member?.icon)} />
+          <span className="uv-copy">
+            <span className="uv-heading"><span className="uv-title">{member ? title(member, locale) : s.name}</span>{versions(s.from, s.to)}</span>
+            <span className="uv-description">{t(s.direction)}{member && s.outcome === 'done' && ` · ${t(member.enabled ? 'on' : 'off')}`}</span>
+          </span>
+        </span>
+        <Tag tone={outcomes[s.outcome]}>{t(s.outcome)}</Tag>
+      </div></li>
+    })}</ul>
+  </Group>
+}
+
+type Tone = 'neutral' | 'info' | 'success' | 'warn' | 'error'
+const glyphs: Record<Tone, typeof IconLayersOutlineRegular> = {
+  neutral: IconLayersOutlineRegular, info: IconDownloadOutlineRegular, success: IconCheckCircleOutlineRegular,
+  warn: IconWarningOutlineRegular, error: IconWarningOutlineRegular,
+}
+/** The same card the native Versions panel uses: one glyph, one conclusion, one next step. */
+function Summary({ tone, busy, headline, notes, action, progress, label, children }: {
+  tone: Tone; busy?: boolean; headline: string; notes: readonly (string | false | undefined)[]; action?: ReactNode
+  progress?: { completed: number; total: number }; label: string; children?: ReactNode
+}) {
+  const Glyph = glyphs[tone]
+  const sub = notes.filter(Boolean).join(' · ')
+  return <section className="uv-summary" aria-label={label}>
+    <div className="uv-summary-row">
+      <span className="uv-glyph" data-tone={tone}>{busy ? <StateDot state="ongoing" size={16} /> : <Glyph size={16} aria-hidden="true" />}</span>
+      <span className="uv-copy" role={tone === 'error' ? 'alert' : 'status'}>
+        <span className="uv-title">{headline}</span>
+        {sub && <span className="uv-sub">{sub}</span>}
+      </span>
+      {action}
+    </div>
+    {progress && <progress className="uv-progress" aria-label={headline} max={progress.total || 1} value={progress.completed} />}
+    {children}
   </section>
 }
 
-export function Page(props: Props) {
-  const { store, t, detail, locale, canApply } = props
+export function Page(props: Props & { arrange?: (groups: ReactNode) => ReactNode }) {
+  const { store, t, detail, locale, canApply, arrange = groups => groups } = props
   const { snapshot, sending, disconnected, destination, selection } = useSyncExternalStore(store.subscribe, store.read)
   const [review, setReview] = useState<Review>()
   const [invalidated, setInvalidated] = useState(false)
-  const [folded, setFolded] = useState<Partial<Record<Group, boolean>>>({})
+  const [folded, setFolded] = useState<Partial<Record<GroupKey, boolean>>>({})
   useEffect(() => {
     if (review && (!validReview(review, snapshot) || !canApply)) {
       setReview(undefined)
       setInvalidated(true)
     }
   }, [snapshot, review, canApply])
-  if (!snapshot) return <div className="dsh-universe">
-    {disconnected ? <div role="alert">{t('offline')} <button onClick={store.refresh}>{t('retry')}</button></div>
-      : <div role="status">{t('loading')}</div>}
+  const label = t('maintenance')
+  const retry = <Button variant="outline" size="sm" disabled={sending} onClick={store.refresh}>{t('retry')}</Button>
+  if (!snapshot) return <div className="uv-page">
+    {disconnected ? <Summary label={label} tone="error" headline={t('offline')} notes={[]} action={retry} />
+      : <Summary label={label} tone="neutral" busy headline={t('loading')} notes={[]} />}
+    {arrange(null)}
   </div>
+
   const { phase, progress, steps, error } = snapshot
   const active = phase !== 'idle'
+  const maintaining = active && !snapshot.install
   const results = steps.length > 0 && phase !== 'checking'
   const members = snapshot.members.filter(m => m.skip !== 'self')
   const installed = members.filter(m => !m.recovery)
   const last = Math.max(0, ...members.map(m => m.checkedAt ?? 0))
-  const target = detail ? destination : undefined
+  const target = detail || destination?.here ? destination : undefined
   const candidates = members.filter(selectable)
   const chosen = candidates.filter(m => selection.has(m.ticket!))
   const upgrades = candidates.filter(m => m.direction === 'upgrade')
@@ -202,51 +272,64 @@ export function Page(props: Props) {
   const checkable = installed.some(m => !m.skip)
   const healthy = checkable && members.every(m => !m.restart && !m.recovery && m.compatibility !== 'incompatible' && (m.skip || m.check === 'aligned'))
   const byGroup = groups.map(key => ({ key, rows: members.filter(m => groupOf(m) === key) })).filter(g => g.rows.length)
-  const statusLine = byGroup.map(({ key, rows }) => `${t(key)} ${rows.length}`).join(' · ')
-  return <div className="dsh-universe">
-    {target?.back && <button onClick={() => { store.closeDestination(); target.back?.() }}>‹ {t('back')}</button>}
-    <div className="uv-row">
-      <h3 className="uv-grow">{t(active && !snapshot.install ? phase : 'maintenance')}</h3>
-      {active ? !snapshot.install && <button disabled={sending || progress?.stopping} onClick={() => void store.request({ action: 'stop' })}>
-        {t(progress?.stopping ? 'stopping' : phase === 'checking' ? 'stopCheck' : 'stop')}
-      </button> : !results && checkable && <button disabled={sending} className="uv-primary" onClick={() => void store.request({ action: 'check' })}>
-        {t(last || members.some(m => m.check) ? 'recheck' : 'check')}</button>}
-    </div>
-    <small>DSH {snapshot.runtime} · {t('count', { n: installed.length })} · {last ? t('last', { time: new Date(last).toLocaleString(locale) }) : t('unchecked')}</small>
-    {active && !snapshot.install && <div className="uv-row" role="status"><progress aria-label={t(phase)} className="uv-grow" max={progress?.total || 1} value={progress?.completed} />
-      {progress && `${progress.completed} / ${progress.total}`}</div>}
-    {error && <div className="uv-error" role="alert">{t(error === 'unavailable' ? 'offline' : error)} <button onClick={store.refresh}>{t('retry')}</button></div>}
-    {!error && invalidated && <div className="uv-warning" role="alert">{t('stale')} <button onClick={() => setInvalidated(false)}>{t('finish')}</button></div>}
-    {!members.length && !error && <p>{t('empty')}</p>}
-    {!canApply && !!members.length && <p>{t('denied')}</p>}
-    {results ? <Results snapshot={snapshot} t={t} locale={locale} /> : !active && <div role="status">
-      {healthy && !error && <p className="uv-success">{t('healthy')}</p>}
-      <small>{statusLine}</small>
-    </div>}
+  const urgent = notable.flatMap(key => {
+    const count = byGroup.find(group => group.key === key)?.rows.length
+    return count ? [{ key, text: `${t(key)} ${count}` }] : []
+  })
+  const complete = steps.filter(s => s.outcome === 'done' || s.outcome === 'restart').length
+  const finished = complete === steps.length
+  const count = t('count', { n: installed.length })
+  const checked = last ? t('last', { time: new Date(last).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) }) : ''
+  const [tone, headline]: [Tone, string] = error ? ['error', t(error === 'unavailable' ? 'offline' : error)]
+    : maintaining ? ['neutral', t(phase)]
+    : results ? [finished ? 'success' : 'warn', `${t('results')} · ${t('completed', { n: complete })}`]
+    : !members.length ? ['neutral', t('empty')]
+    : healthy ? ['success', t('healthy')]
+    : urgent.length ? [{ recovery: 'warn', attention: 'warn', updates: 'info', error: 'error' }[urgent[0].key] as Tone, urgent.map(g => g.text).join(' · ')]
+    : checkable && !last ? ['neutral', t('unchecked')] : ['neutral', count]
+  const action = error ? retry
+    : maintaining ? <Button variant="outline" size="sm" disabled={sending || progress?.stopping} onClick={() => void store.request({ action: 'stop' })}>
+      {t(progress?.stopping ? 'stopping' : phase === 'checking' ? 'stopCheck' : 'stop')}</Button>
+    : active ? undefined
+    : results ? <Button variant="primary" size="sm" disabled={sending} onClick={() => void store.request({ action: 'dismiss' })}>
+      {t(finished ? 'finish' : 'reviewRemaining')}</Button>
+    : checkable && <Button variant="outline" size="sm" disabled={sending} onClick={() => void store.request({ action: 'check' })}>
+      {t(last || members.some(m => m.check) ? 'recheck' : 'check')}</Button>
+
+  const list = <>
+    {results && <Results snapshot={snapshot} t={t} locale={locale} />}
     {byGroup.map(({ key, rows }) => {
       const visible = results ? rows.filter(m => target?.name === m.name || !steps.some(s => s.name === m.name)) : rows
       if (!visible.length) return null
       const focus = target && visible.some(m => m.name === target.name) ? target : undefined
-      const collapsed = !focus && (folded[key] ?? ((key === 'skipped' && checkable) || (key === 'aligned' && visible.length > 5)))
-      return <section key={key}>
-        <h4><button className="uv-group" aria-expanded={!collapsed} onClick={() => {
-          if (focus) store.closeDestination()
-          setFolded({ ...folded, [key]: !collapsed })
-        }}><span aria-hidden="true">{collapsed ? '›' : '⌄'}</span> {t(key)} <span>{visible.length}</span></button></h4>
-        {!collapsed && visible.map(m => <MemberRow key={m.name} {...props} member={m} focus={focus?.name === m.name ? focus : undefined} readOnly={active || results} />)}
-      </section>
+      const collapsed = !focus && (folded[key] ?? ((!!skipOf(key) && checkable) || (key === 'aligned' && visible.length > 5)))
+      return <Group key={key} title={groupTitle(key, t)} count={visible.length} open={!collapsed} toggle={() => {
+        if (focus) store.closeDestination()
+        setFolded({ ...folded, [key]: !collapsed })
+      }}>
+        <ul className="uv-list">{visible.map(m =>
+          <MemberRow key={m.name} {...props} member={m} focus={focus?.name === m.name ? focus : undefined} readOnly={active || results} />)}</ul>
+      </Group>
     })}
-    {!active && results && <div className="uv-footer uv-end">
-      <button className="uv-primary" disabled={sending} onClick={() => void store.request({ action: 'dismiss' })}>
-        {t(steps.every(step => step.outcome === 'done' || step.outcome === 'restart') ? 'finish' : 'reviewRemaining')}
-      </button>
+    {!active && !results && !error && canApply && (showAll || !!chosen.length) && <div className="uv-bar">
+      <span className="uv-selected">{t('selected', { n: chosen.length })}</span>
+      {showAll && <Button variant="ghost" size="sm" disabled={sending} onClick={() => store.select(new Set([...selection, ...upgrades.map(m => m.ticket!)]))}>{t('all')}</Button>}
+      {!!chosen.length && <><Button variant="ghost" size="sm" disabled={sending} onClick={() => store.select(new Set())}>{t('clear')}</Button>
+        <Button variant="primary" size="sm" disabled={sending} onClick={() => { setInvalidated(false); setReview({ snapshot, members: chosen }) }}>{t('review')}</Button></>}
     </div>}
-    {!active && !results && !error && canApply && (showAll || !!chosen.length) && <div className="uv-footer">
-      <span className="uv-grow">{t('selected', { n: chosen.length })}</span>
-      {showAll && <button disabled={sending} onClick={() => store.select(new Set([...selection, ...upgrades.map(m => m.ticket!)]))}>{t('all')}</button>}
-      {!!chosen.length && <><button disabled={sending} onClick={() => store.select(new Set())}>{t('clear')}</button>
-        <button className="uv-primary" disabled={sending} onClick={() => { setInvalidated(false); setReview({ snapshot, members: chosen }) }}>{t('review')}</button></>}
-    </div>}
+  </>
+  return <div className="uv-page">
+    {target?.back && <div><Button variant="ghost" size="sm" onClick={() => { store.closeDestination(); target.back?.() }}>‹ {t('back')}</Button></div>}
+    <Summary label={label} tone={tone} busy={maintaining && !error} headline={headline} action={action}
+      progress={maintaining ? progress ?? { completed: 0, total: 1 } : undefined}
+      notes={[
+        `DSH ${snapshot.runtime}`, !results && headline !== count && !!members.length && count,
+        maintaining ? progress && `${progress.completed} / ${progress.total}` : results ? !finished && t('remaining') : checked, !canApply && !!members.length && t('denied'),
+      ]}>
+      {!error && invalidated && <div className="uv-alert" role="alert"><StateDot state="warning" /><span>{t('stale')}</span>
+        <Button variant="ghost" size="sm" onClick={() => setInvalidated(false)}>{t('close')}</Button></div>}
+    </Summary>
+    {arrange(list)}
     {review && validReview(review, snapshot) && canApply && <Confirm review={review} t={t} locale={locale} store={store} close={() => setReview(undefined)} />}
   </div>
 }

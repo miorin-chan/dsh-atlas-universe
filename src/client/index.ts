@@ -10,8 +10,9 @@ import { createElement, useSyncExternalStore } from 'react'
 import { TAB } from '../lib/protocol.js'
 import { LABELS, type Key } from './labels.js'
 import { createStore, type Store } from './store.js'
-import { Browser, type SearchExtension } from './browser.js'
+import { Browser, type SearchExtension, type Session } from './browser.js'
 import { registerPluginTab } from './plugin-tab.js'
+import { createProfileSection, type RenderFactory } from './profile.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Context { atlasUniverse: Store['service'] }
@@ -27,7 +28,8 @@ export function apply(ctx: Context) {
   ctx.effect(() => ctx.locale.register(TAB, LABELS))
   const t = ctx.locale.bind(TAB)
   const store = createStore(() => ctx.pluginNavigation.openBundle(PACKAGE))
-  const view = { query: '' }
+  const session: Session = { query: '' }
+  const useProfileSection = createProfileSection(ctx)
   let extension: SearchExtension | undefined
   const listeners = new Set<() => void>()
   const subscribe = (listener: () => void) => {
@@ -52,7 +54,7 @@ export function apply(ctx: Context) {
   ctx.on('connection/reset', refresh)
   ctx.effect(() => ctx.remote.$on('plugin-manager/changed', refresh))
 
-  type Props = PropsRuntime<'plugins.tab'> | PropsRuntime<'plugins.bundle.config'>
+  type Props = (PropsRuntime<'plugins.tab'> | PropsRuntime<'plugins.bundle.config'>) & { renderFactorySlot?: RenderFactory }
   const subscribeLocale = (notify: () => void) => ctx.locale.subscribe(notify)
   const getLocale = () => ctx.locale.getSnapshot()
   function Panel(props: Props) {
@@ -61,10 +63,12 @@ export function apply(ctx: Context) {
     const list = props.useRemoteAccess('pluginManager/listBundles')
     const install = props.useRemoteAccess('pluginManager/installBundle')
     const remove = props.useRemoteAccess('pluginManager/removeBundle')
+    const profile = useProfileSection()
     const detail = 'view' in props
     if (!list || (detail && props.view !== 'page')) return null
     return createElement(Browser, {
-      ctx, search, view, useRemoteAccess: props.useRemoteAccess, canInstall: install,
+      ctx, search, session, useRemoteAccess: props.useRemoteAccess, canInstall: install,
+      profile: detail || !profile ? undefined : props.renderFactorySlot,
       t, store, detail, locale: locale.active, canApply: install && remove,
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,
     })

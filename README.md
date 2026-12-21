@@ -14,14 +14,18 @@ You can disable **Universe Modular Improvement Plan** in **Plugins**.
 
 ## Find features and manage plugins
 
-Search for `old title` or expand **Discover** to browse by task.
+Search for `old title`, or open **Discover** and filter by task.
 Preview missing Atlas features offline.
-Open **Other DSH plugins** or a search result to manage a plugin in its native detail page.
+Open **Others** or a search result to manage a plugin in its native detail page.
 Atlas version checks exclude these other plugins.
 
 - Enable the updated **Plugin search** to search components and aliases, filter by status,
   toggle plugins and confirm removals in place.
-- Enable the updated **Atlas Profile** for up to three suggestions at the bottom of settings.
+- Enable the updated **Atlas Profile** to see its settings beside the plugin list.
+  Each column scrolls on its own.
+  **Show Profile** hides or restores the column, and this browser remembers the choice.
+  On a narrow page, open the **Profile** view instead.
+- Profile lists up to three suggestions below its settings.
   Shuffle locally or open a preview.
 - Choose **Check install version** and review the package, compatible version,
   primary registry and possible fallback registries.

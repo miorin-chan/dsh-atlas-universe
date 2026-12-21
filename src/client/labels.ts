@@ -1,4 +1,5 @@
 const en = {
+  installed: 'Series', more: 'Others', settings: 'Profile', compare: 'Show Profile', views: 'Universe views', every: 'All', state: 'Status', package: 'Package', topics: 'Filter by purpose',
   discover: 'Discover', series: 'Modular Improvement Plan', others: 'Other DSH plugins', search: 'Search plugins and features',
   noMatches: 'No matching plugins or features.', notInstalled: 'Not installed', close: 'Close', clearSearch: 'Clear search',
   timeout: 'Registry timed out', registryError: 'Could not read registry metadata', reviewRemaining: 'Review unfinished items',
@@ -30,6 +31,7 @@ export type Text = (key: Key, args?: Record<string, string | number>) => string
 export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru', Record<Key, string>> = {
   en,
   zh: {
+    installed: '系列插件', more: '其他插件', settings: '配置', compare: '对照配置', views: '万物视图', every: '全部', state: '状态', package: '包名', topics: '按用途筛选',
     discover: '发现', series: '模块化改良计划', others: '其他 DSH 插件', search: '搜索插件或功能',
     noMatches: '没有找到匹配的插件或功能。', notInstalled: '未安装', close: '关闭', clearSearch: '清空搜索',
     timeout: '注册表查询超时', registryError: '无法读取注册表版本信息', reviewRemaining: '返回列表核对未完成项',
@@ -57,6 +59,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: '无法核实当前状态。', denied: '当前无法调整版本。',
   },
   ja: {
+    installed: 'シリーズ', more: 'その他', settings: 'プロファイル', compare: 'プロファイルを並べて表示', views: '万物の表示', every: 'すべて', state: '状態', package: 'パッケージ', topics: '用途で絞り込む',
     discover: '見つける', series: 'モジュール型改善計画', others: 'その他の DSH プラグイン', search: 'プラグインや機能を検索',
     noMatches: '一致するプラグインや機能はありません。', notInstalled: '未インストール', close: '閉じる', clearSearch: '検索をクリア',
     timeout: 'レジストリがタイムアウトしました', registryError: 'レジストリの情報を取得できません', reviewRemaining: '未完了の項目を確認',
@@ -84,6 +87,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: '現在の状態を確認できません。', denied: 'ここではバージョンを変更できません。',
   },
   de: {
+    installed: 'Reihe', more: 'Weitere', settings: 'Profil', compare: 'Profil anzeigen', views: 'Universum-Ansichten', every: 'Alle', state: 'Status', package: 'Paket', topics: 'Nach Zweck filtern',
     discover: 'Entdecken', series: 'Modularer Verbesserungsplan', others: 'Weitere DSH-Plugins', search: 'Plugins und Funktionen suchen',
     noMatches: 'Keine passenden Plugins oder Funktionen.', notInstalled: 'Nicht installiert', close: 'Schließen', clearSearch: 'Suche löschen',
     timeout: 'Zeitüberschreitung beim Abruf', registryError: 'Registrierungsdaten nicht lesbar', reviewRemaining: 'Offene Einträge prüfen',
@@ -111,6 +115,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'Aktueller Status nicht überprüfbar.', denied: 'Hier sind keine Versionsänderungen möglich.',
   },
   es: {
+    installed: 'Serie', more: 'Otros', settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas de Universo', every: 'Todos', state: 'Estado', package: 'Paquete', topics: 'Filtrar por uso',
     discover: 'Descubrir', series: 'Plan de mejora modular', others: 'Otros complementos de DSH', search: 'Buscar complementos y funciones',
     noMatches: 'No se encontraron complementos ni funciones.', notInstalled: 'Sin instalar', close: 'Cerrar', clearSearch: 'Borrar búsqueda',
     timeout: 'Tiempo de espera agotado', registryError: 'No se pudieron leer los datos del registro', reviewRemaining: 'Revisar elementos pendientes',
@@ -138,6 +143,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'No se pudo verificar el estado actual.', denied: 'No se pueden cambiar las versiones aquí.',
   },
   fr: {
+    installed: 'Série', more: 'Autres', settings: 'Profil', compare: 'Afficher le profil', views: 'Vues d’Univers', every: 'Toutes', state: 'État', package: 'Paquet', topics: 'Filtrer par usage',
     discover: 'Découvrir', series: 'Plan d’amélioration modulaire', others: 'Autres extensions DSH', search: 'Rechercher une extension ou une fonction',
     noMatches: 'Aucune extension ou fonction trouvée.', notInstalled: 'Non installée', close: 'Fermer', clearSearch: 'Effacer la recherche',
     timeout: 'Délai de réponse dépassé', registryError: 'Lecture du registre impossible', reviewRemaining: 'Vérifier les éléments en attente',
@@ -165,6 +171,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'Impossible de vérifier l’état actuel.', denied: 'Les versions ne peuvent pas être modifiées ici.',
   },
   pt: {
+    installed: 'Série', more: 'Outros', settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas do Universo', every: 'Todos', state: 'Estado', package: 'Pacote', topics: 'Filtrar por uso',
     discover: 'Descobrir', series: 'Plano de melhoria modular', others: 'Outros plugins do DSH', search: 'Pesquisar plugins e funcionalidades',
     noMatches: 'Nenhum plugin ou funcionalidade encontrado.', notInstalled: 'Não instalado', close: 'Fechar', clearSearch: 'Limpar pesquisa',
     timeout: 'Tempo de espera excedido', registryError: 'Não foi possível ler o registo', reviewRemaining: 'Rever itens pendentes',
@@ -192,6 +199,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     offline: 'Não foi possível verificar o estado atual.', denied: 'Não é possível alterar versões aqui.',
   },
   ru: {
+    installed: 'Серия', more: 'Другие', settings: 'Профиль', compare: 'Показать профиль', views: 'Разделы «Вселенной»', every: 'Все', state: 'Состояние', package: 'Пакет', topics: 'Фильтр по назначению',
     discover: 'Обзор', series: 'План модульных улучшений', others: 'Другие плагины DSH', search: 'Найти плагины и функции',
     noMatches: 'Подходящие плагины и функции не найдены.', notInstalled: 'Не установлен', close: 'Закрыть', clearSearch: 'Очистить поиск',
     timeout: 'Реестр не ответил вовремя', registryError: 'Не удалось прочитать данные реестра', reviewRemaining: 'Проверить незавершённые действия',
