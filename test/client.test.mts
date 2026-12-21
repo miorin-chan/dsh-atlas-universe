@@ -95,6 +95,10 @@ test('native tab, package navigation and all eight complete dictionaries dispose
   const ui = mount(context)
   const { options } = ui.slots.get('plugins.tab')
   assert.equal(options.id, 'dsh-atlas-universe')
+  assert.ok(options.order < -900, 'Universe precedes Modules')
+  const overlay = ui.slots.get('shell.overlay').options
+  assert.equal(overlay.id, 'miorin.plugin-tab-order')
+  assert.equal(overlay.priority, options.order)
   assert.equal(ui.slots.get('plugins.bundle.config').options.key, pkg)
   assert.equal(options.label(), '万物')
   ui.language.active = 'en'

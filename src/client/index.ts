@@ -11,6 +11,7 @@ import { TAB } from '../lib/protocol.js'
 import { LABELS, type Key } from './labels.js'
 import { createStore, type Store } from './store.js'
 import { Browser, type SearchExtension } from './browser.js'
+import { registerPluginTab } from './plugin-tab.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Context { atlasUniverse: Store['service'] }
@@ -68,9 +69,7 @@ export function apply(ctx: Context) {
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,
     })
   }
-  ctx.effect(() => ctx.slots.inject('plugins.tab', () => ctx.slots.register({
-    name: 'plugins.tab', id: TAB, label: () => t('tab'), order: -850,
-  }, Panel)))
+  registerPluginTab(ctx, { id: TAB, label: () => t('tab'), Panel })
   // Cross-plugin navigation can open a package but cannot select a contributed tab.
   // Reuse the same store and panel on our own package page for Profile deep links.
   ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
