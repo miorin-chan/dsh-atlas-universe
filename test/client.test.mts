@@ -177,6 +177,40 @@ test('idle, check, stop and polling only until idle, no remote icon loads or ski
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot', 'check', 'snapshot', 'stop', 'snapshot'])
 })
 
+test('folding keeps content out of reach until its motion ends, and a jump opens without any', async context => {
+  const ui = mount(context)
+  let motions = []
+  const folds = () => ui.all('div').filter(node => node.props.className === 'uv-unfold').map(node => node.props)
+  const start = () => { let end; motions = [{ finished: new Promise(resolve => { end = resolve }) }]; return () => act(async () => end()) }
+  await ui.render('plugins.tab', undefined, { node: element => element.props.className === 'uv-unfold' ? { getAnimations: () => motions } : null })
+  const initial = folds().length
+  assert.ok(folds().every(fold => !fold.inert && fold['data-opening'] === undefined), 'the first view is already unfolded')
+
+  const opened = start()
+  await ui.click('list')
+  assert.equal(folds().filter(fold => fold['data-opening'] === '').length, 1)
+  await opened()
+  assert.ok(folds().every(fold => fold['data-opening'] === undefined), 'returning from search must not replay the motion')
+
+  const closed = start()
+  await ui.click('list')
+  assert.equal(folds().filter(fold => fold.inert).length, 1)
+  assert.match(ui.content(), /查看插件详情/)
+  await closed()
+  assert.equal(folds().length, initial)
+  assert.ok(!ui.content().includes('查看插件详情'))
+
+  start()
+  await ui.click('list')
+  await ui.click('list')
+  assert.equal(folds().length, initial, 'reversing an unfinished opening leaves nothing behind')
+
+  await act(async () => ui.api.open('brand'))
+  const group = ui.all('section').find(node => node.props.className === 'uv-group' && text(node).includes('brand'))
+  assert.equal(group.findAllByType('div').find(node => node.props.className === 'uv-unfold').props['data-opening'], undefined,
+    'scrolling to a target needs the final height')
+})
+
 test('review preserves choices, upgrades exclude rollback, consent resets on cancel and apply polls to a partial result', async context => {
   context.mock.timers.enable({ apis: ['setTimeout'] })
   const ui = mount(context, checked)

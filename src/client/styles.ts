@@ -56,7 +56,7 @@ export const styles = `
 .uv-sub { font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .uv-progress { display: block; appearance: none; width: 100%; height: 3px; border: 0; background: var(--dsw-alias-bg-module-platform); }
 .uv-progress::-webkit-progress-bar { background: transparent; }
-.uv-progress::-webkit-progress-value { background: var(--dsw-alias-state-business-primary); transition: inline-size .2s ease; }
+.uv-progress::-webkit-progress-value { background: var(--dsw-alias-state-business-primary); }
 .uv-alert { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .uv-alert > span:not([data-state]) { flex: 1; min-width: 0; }
 .uv-summary > .uv-alert { padding: 8px 16px; border-top: .5px solid var(--dsw-alias-border-l2); }
@@ -71,7 +71,6 @@ export const styles = `
 .uv-fold .uv-chevron { margin-inline-start: 4px; }
 .uv-count { margin-inline-start: 6px; font-weight: 400; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
 .uv-chevron { display: inline-flex; flex: none; color: var(--dsw-alias-label-tertiary); }
-.uv-chevron svg { transition: transform .16s ease; }
 .uv-chevron .uv-turned { transform: rotate(180deg); }
 
 .uv-list, .uv-changes { margin: 0; padding: 0; list-style: none; }
@@ -147,7 +146,21 @@ export const styles = `
   .uv-topic { min-height: 36px; }
   .uv-input input { font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .uv-chevron svg, .uv-progress::-webkit-progress-value { transition: none; }
+/* Folds slide both ways and arriving content fades, at the pace of the native dialogs. Unfold waits for these to end. */
+@keyframes uv-fade { from { opacity: 0; } }
+@keyframes uv-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes uv-aside { from { opacity: 0; transform: translateX(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .dsh-universe, .uv-dialog { --uv-motion: var(--ds-transition-duration, .2s) var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1)); }
+  .uv-chevron svg { transition: transform .16s ease; }
+  .uv-progress::-webkit-progress-value { transition: inline-size .2s ease; }
+  .uv-row, .uv-card { transition: background-color .12s ease; }
+  .uv-glyph { transition: color var(--uv-motion), background-color var(--uv-motion); }
+  .uv-glyph > *, .uv-alert, .uv-results, .uv-view > *, .uv-main > .uv-summary { animation: uv-fade var(--uv-motion); }
+  .uv-view > .uv-bar { animation-name: uv-rise; }
+  .uv-aside { animation: uv-aside var(--uv-motion); }
+  .uv-unfold { interpolate-size: allow-keywords; overflow-y: clip; transition: height var(--uv-motion), opacity var(--uv-motion); }
+  .uv-unfold[inert] { height: 0; opacity: 0; }
+  @starting-style { .uv-unfold[data-opening] { height: 0; opacity: 0; } }
 }
 `

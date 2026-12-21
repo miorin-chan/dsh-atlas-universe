@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { DiscoveryEntry } from '../lib/discovery.js'
 import type { Member, Outcome, Skip, Snapshot } from '../lib/protocol.js'
 import type { Key, Text } from './labels.js'
-import { Artwork, artwork, Chevron, Facts, Group } from './parts.js'
+import { Artwork, artwork, Chevron, Facts, Group, Unfold } from './parts.js'
 import { selectable, type Store } from './store.js'
 
 export interface Props {
@@ -112,7 +112,7 @@ function MemberRow({ member: m, store, t, locale, about, openPackage, canApply, 
         {t(m.recovery ? 'recover' : 'retry')}</Button>}
       <Chevron open={expanded} />
     </div>
-    {expanded && <div className="uv-detail">
+    <Unfold open={expanded}><div className="uv-detail">
       <Facts rows={[
         [t('package'), <code>{m.name}</code>],
         !m.recovery && [t('state'), condition(m, t)],
@@ -129,7 +129,7 @@ function MemberRow({ member: m, store, t, locale, about, openPackage, canApply, 
         {allowed && <Button variant="outline" size="sm" disabled={sending} onClick={toggle}>
           {t(checked ? 'deselect' : 'select')} · {t(m.direction!)}</Button>}
       </div>
-    </div>}
+    </div></Unfold>
   </li>
 }
 
@@ -303,7 +303,7 @@ export function Page(props: Props & { arrange?: (groups: ReactNode) => ReactNode
       if (!visible.length) return null
       const focus = target && visible.some(m => m.name === target.name) ? target : undefined
       const collapsed = !focus && (folded[key] ?? ((!!skipOf(key) && checkable) || (key === 'aligned' && visible.length > 5)))
-      return <Group key={key} title={groupTitle(key, t)} count={visible.length} open={!collapsed} toggle={() => {
+      return <Group key={key} title={groupTitle(key, t)} count={visible.length} open={!collapsed} still={!!focus} toggle={() => {
         if (focus) store.closeDestination()
         setFolded({ ...folded, [key]: !collapsed })
       }}>
