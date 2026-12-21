@@ -515,6 +515,22 @@ test('a wide page shows Profile beside the list, remembers the choice and follow
   assert.ok(!ui.content().includes('对照配置'))
 })
 
+test('opening Universe from Profile unfolds the column without replacing the saved choice', async context => {
+  const store = withBrowser(context, { 'dsh.atlas-universe.compare.v1': 'off' })
+  const ui = mount(context, checked)
+  const page = { actions: { setTab() {} } }
+  ui.pages.push({ options: { key: 'plugins' }, store: { create: () => page } })
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage([]) })
+  assert.equal(ui.all('aside').length, 0)
+  await act(async () => ui.api.openHome())
+  assert.equal(ui.all('aside').length, 1)
+  assert.equal(ui.button('对照配置').props['aria-pressed'], true)
+  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' })
+  await ui.click('对照配置')
+  assert.equal(ui.all('aside').length, 0)
+})
+
 test('Universe recognizes only the settings page it embeds', async context => {
   withBrowser(context)
   const ui = mount(context, checked)

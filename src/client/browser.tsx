@@ -21,7 +21,6 @@ import { styles } from './styles.js'
 const self = '@miorin/dsh-atlas-universe'
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
-const COMPARE = 'dsh.atlas-universe.compare.v1'
 type Access = PropsRuntime<'plugins.tab'>['useRemoteAccess']
 type Status = 'on' | 'off' | 'missing' | 'notInstalled' | 'unknown'
 type Entry = DiscoveryEntry & { installed: boolean; status: Status; icon?: string }
@@ -95,21 +94,6 @@ function useWide(root: RefObject<HTMLElement | null>) {
     return () => observer.disconnect()
   }, [root])
   return wide
-}
-
-// Storage can be blocked. The choice then lasts for this visit only.
-function readCompare() {
-  try { return localStorage.getItem(COMPARE) !== 'off' } catch { return true }
-}
-function useCompare() {
-  const [compare, setCompare] = useState(readCompare)
-  return [compare, () => {
-    setCompare(!compare)
-    try {
-      if (compare) localStorage.setItem(COMPARE, 'off')
-      else localStorage.removeItem(COMPARE)
-    } catch { /* Keep the choice in memory. */ }
-  }] as const
 }
 
 const tones: Record<Status, TagTone> = { on: 'quiet', off: 'neutral', missing: 'danger', notInstalled: 'outline', unknown: 'quiet' }
@@ -275,10 +259,9 @@ function Aside({ label, children }: { label: string; children: ReactNode }) {
 
 export function Browser(props: BrowserProps) {
   const { store, detail, t, locale, profile } = props
-  const { snapshot, discovery } = useSyncExternalStore(store.subscribe, store.read)
+  const { snapshot, discovery, compare } = useSyncExternalStore(store.subscribe, store.read)
   const root = useRef<HTMLDivElement>(null)
   const wide = useWide(root)
-  const [compare, toggleCompare] = useCompare()
   useEffect(() => { void store.refresh() }, [store])
   const entries = useMemo(() => discover(locale), [locale])
   const about = useMemo(() => new Map(entries.map(entry => [entry.name, entry])), [entries])
@@ -306,7 +289,7 @@ export function Browser(props: BrowserProps) {
         {detail ? <Page {...shared} /> : <Home props={shared} catalog={catalog} wide={wide} />}
       </div>
       {/* Shown beside the title, but reached after the list: Tab from the page tabs goes straight to search. */}
-      {beside && <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={toggleCompare}
+      {beside && <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
         icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>}
       {beside && compare && <Aside label={t('settings')}><ProfileSettings render={profile} /></Aside>}
     </div>

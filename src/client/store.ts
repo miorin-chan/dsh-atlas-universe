@@ -11,6 +11,14 @@ interface State {
   sending?: boolean
   disconnected?: boolean
   selection: ReadonlySet<string>
+  /** Whether a wide page shows Profile beside the list. */
+  compare: boolean
+}
+
+const COMPARE = 'dsh.atlas-universe.compare.v1'
+// Storage can be blocked. The choice then lasts until the page reloads.
+function readCompare() {
+  try { return localStorage.getItem(COMPARE) !== 'off' } catch { return true }
 }
 
 export function selectable(m: Member): boolean {
@@ -52,7 +60,7 @@ export const stay = () => {}
 
 /** One request at a time. Only active operations schedule another read, even after leaving the tab. */
 export function createStore(navigate: () => void, home: () => void) {
-  let state: State = { selection: new Set() }
+  let state: State = { selection: new Set(), compare: readCompare() }
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let current: AbortController | undefined
@@ -112,6 +120,13 @@ export function createStore(navigate: () => void, home: () => void) {
   return {
     read: () => state, subscribe, refresh, request,
     select(selection: ReadonlySet<string>) { publish({ selection }) },
+    compare(compare: boolean) {
+      publish({ compare })
+      try {
+        if (compare) localStorage.removeItem(COMPARE)
+        else localStorage.setItem(COMPARE, 'off')
+      } catch { /* Keep the choice in memory. */ }
+    },
     closeDestination() { publish({ destination: undefined }) },
     closeDiscovery() { publish({ discovery: undefined }) },
     preview(name: string) { publish({ discovery: name }) },
@@ -134,10 +149,10 @@ export function createStore(navigate: () => void, home: () => void) {
         return discover(locale).flatMap(({ name, suggestion }) =>
           suggestion && !present.has(name) ? [{ name, text: suggestion }] : [])
       },
-      /** Show the whole page, as if its tab had been selected by hand. */
+      /** Show the whole page with Profile beside the list. A column folded by hand stays folded after a reload. */
       openHome() {
         if (disposed) return
-        publish({ destination: undefined, discovery: undefined })
+        publish({ destination: undefined, discovery: undefined, compare: true })
         home()
       },
       /** A settings page knows its surroundings only by the `close` it receives. Tell whether that one is ours. */
@@ -161,7 +176,7 @@ export function createStore(navigate: () => void, home: () => void) {
       clearTimeout(timer)
       current?.abort()
       reveal = undefined
-      state = { selection: new Set() }
+      state = { selection: new Set(), compare: state.compare }
       listeners.clear()
     },
   }
