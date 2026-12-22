@@ -219,7 +219,8 @@ test('idle, check, stop and polling only until idle, no remote icon loads or ski
   const ui = mount(context)
   await ui.render()
   assert.match(ui.content(), /已安装 6 个系列插件 · DSH 0\.3\.0-rc\.4/)
-  assert.equal(ui.all('img').length, 1)
+  assert.equal(ui.all('img').length, 2)
+  assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/')), 'no remote icon loads')
   assert.deepEqual(ui.requests, [{ route: '/api/dsh-atlas-universe', action: 'snapshot' }])
   assert.deepEqual(ui.names(), ['list', 'history'], 'only what needs a decision is unfolded')
   assert.match(ui.content(), /不检查版本 · 本地链接1/)
@@ -1138,4 +1139,43 @@ test('the page starts where a decision waits, then moves only on request', async
   const interrupted = mount(context, { ...base, members: [row(draft, { recovery: true })] })
   await interrupted.render()
   assert.equal(interrupted.view(), 'waiting')
+})
+
+test('Profile install banner appears at top when Profile is absent, triggers install preview, and hides once installed', async context => {
+  const profilePkg = '@miorin/dsh-atlas-profile'
+  const withoutProfile = { ...base, members: [row(pkg, { skip: 'self' })] }
+  const ui = mount(context, withoutProfile)
+  await ui.render()
+
+  // Prominent banner is visible at top; zero previewInstall requests on initial render.
+  const banners = (target = ui) => target.all('section').filter(n => n.props?.['data-atlas-companion-banner'] === 'profile')
+  assert.equal(banners().length, 1)
+  assert.match(ui.content(), /配置模块化改良计划.*体验预设/)
+  assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
+
+  // Clicking the banner CTA opens the preview modal and queries the install version immediately.
+  const ready = { ...withoutProfile, install: { id: 'p1', name: profilePkg, status: 'ready', version: '0.1.6', registry: 'https://registry.npmjs.org/', fallbacks: [], ticket: 't-profile' } }
+  ui.replies.push(ready)
+  const cta = ui.all('button').find(n => n.props?.['data-atlas-companion-install'] === 'profile')
+  assert.ok(cta)
+  await act(async () => cta.props.onClick())
+  assert.deepEqual(ui.requests.at(-1), { route: '/api/dsh-atlas-universe', action: 'previewInstall', name: profilePkg })
+  assert.equal(ui.all('dialog').length, 1)
+  assert.match(text(ui.all('dialog')[0]), /0\.1\.6/)
+
+  // Once Profile is installed (even if disabled), the banner disappears.
+  const disabledProfile = { ...base, members: [row(pkg, { skip: 'self' }), row(profilePkg, { enabled: false })] }
+  ui.replies.push(disabledProfile)
+  await act(async () => ui.api.refresh())
+  assert.equal(banners().length, 0)
+
+  // Detail view and read-only sessions behave cleanly.
+  const detailUi = mount(context, withoutProfile)
+  await detailUi.render('plugins.bundle.config')
+  assert.equal(banners(detailUi).length, 0)
+
+  const readOnly = mount(context, withoutProfile)
+  await readOnly.render('plugins.tab', name => name === 'pluginManager/listBundles')
+  const disabledCta = readOnly.all('button').find(n => n.props?.['data-atlas-companion-install'] === 'profile')
+  assert.equal(disabledCta?.props.disabled, true)
 })

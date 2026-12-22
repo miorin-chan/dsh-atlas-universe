@@ -33,7 +33,7 @@ export const styles = `
 /* Outside the flow, so that coming and going moves nothing. It shows once the heading has made room. */
 .uv-link { position: absolute; inset-inline-end: calc(100% + 8px); width: max-content; }
 .uv-beside > [aria-pressed=true] { background: var(--dsw-alias-interactive-bg-active); }
-.uv-main { grid-area: 2 / 1 / auto / -1; min-width: 0; }
+.uv-main { grid-area: 2 / 1 / auto / -1; display: flex; flex-direction: column; min-width: 0; }
 /* One value moves the heading, the list and the column, so they cannot drift apart. Two equal halves 32px apart when open.
    max-content keeps the buttons whole. An automatic minimum gives way when the track is almost closed. */
 .dsh-universe[data-beside] {
@@ -66,6 +66,30 @@ export const styles = `
   font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
 }
 .uv-linked > svg { flex: none; }
+.uv-banner {
+  --uv-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
+  order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; box-sizing: border-box;
+  margin-bottom: 16px; padding: 16px 18px;
+  border-radius: var(--dsw-radius-xl, 16px);
+  border: 1px solid color-mix(in srgb, var(--uv-accent) 30%, var(--dsw-alias-border-l2));
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--uv-accent) 11%, var(--dsw-alias-bg-module-platform)),
+    color-mix(in srgb, var(--uv-accent) 4%, var(--dsw-alias-bg-layer-2)));
+}
+.uv-banner .uv-art { width: 44px; height: 44px; background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2); }
+.uv-banner-copy { flex: 1 1 200px; min-width: 0; }
+.uv-banner-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.uv-banner-head strong { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.uv-banner-badge {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; line-height: 16px; font-weight: 500;
+  color: var(--uv-accent);
+  background: color-mix(in srgb, var(--uv-accent) 14%, transparent);
+  border: .5px solid color-mix(in srgb, var(--uv-accent) 28%, transparent);
+}
+.uv-banner-copy p { margin: 4px 0 0; font-size: 13px; line-height: 19px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.uv-banner-cta { flex: none; display: flex; align-items: center; }
+.uv-banner-cta button { min-height: 36px; height: auto; padding-inline: 16px; }
 .uv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .uv-views { display: flex; flex-wrap: wrap; order: -1; gap: 4px; margin-inline: -9px 4px; }
 .uv-choice { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }
@@ -169,6 +193,9 @@ export const styles = `
 }
 .uv-card:has(> .uv-open:active) { background: var(--dsw-alias-interactive-bg-active); }
 @media (max-width: 520px) {
+  .uv-banner { padding: 14px; gap: 10px 12px; }
+  .uv-banner-cta { flex-basis: 100%; }
+  .uv-banner-cta button { width: 100%; }
   .uv-inside { padding-inline-start: 8px; }
 }
 @media (pointer: coarse) {
@@ -184,7 +211,7 @@ export const styles = `
   .uv-chevron svg { transition: transform .16s ease; }
   .uv-progress::-webkit-progress-value { transition: inline-size .2s ease; }
   .uv-card { transition: background-color .12s ease; }
-  .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
+  .uv-banner, .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
   .uv-view > .uv-bar { animation-name: uv-rise; }
   .dsh-universe { transition: --uv-split var(--ds-transition-duration-slow, .3s) var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1)); }
   .uv-pane { transition: opacity var(--uv-motion); }

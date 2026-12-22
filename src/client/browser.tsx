@@ -279,6 +279,9 @@ function Home({ props, catalog, wide, asked, answered }: {
       waiting: { label: t('waiting'), count: count || undefined, urgent: true },
       series: { label: t('installed') }, others: { label: t('others') }, settings: { label: t('settings') },
     }
+    const offered = !profile && snapshot && !snapshot.error && !installed.has(PROFILE)
+      ? catalog.find(entry => entry.name === PROFILE) : undefined
+    const profileInstalling = snapshot?.install?.name === PROFILE && (snapshot.install.status === 'checking' || snapshot.install.status === 'installing')
     return <>
       <Toolbar t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
         views={views.map(id => ({ id, ...choices[id] }))} view={answering ? lead : view} onView={id => show(id as View)}
@@ -288,6 +291,25 @@ function Home({ props, catalog, wide, asked, answered }: {
           store.closeDestination()
           update({ topic: value, ...value !== undefined && { view: 'series' } })
         }} />
+      {/* Shown above the toolbar, while Tab from the tab strip still reaches search first. */}
+      {offered && <section className="uv-banner" data-atlas-companion-banner="profile" aria-label={offered.title}>
+        <Artwork src={offered.icon} />
+        <div className="uv-banner-copy">
+          <div className="uv-banner-head">
+            <strong>{offered.title}</strong>
+            <span className="uv-banner-badge">{t('profileBannerTag')}</span>
+          </div>
+          <p>{t('profileBannerDesc')}</p>
+        </div>
+        <div className="uv-banner-cta">
+          <Button variant="primary" data-atlas-companion-install="profile"
+            disabled={profileInstalling ? false : (!canInstall || sending || snapshot?.phase !== 'idle')}
+            title={!canInstall ? t('denied') : undefined}
+            onClick={() => store.preview(PROFILE, !profileInstalling)}>
+            {t(profileInstalling ? 'running' : 'profileBannerAction')}
+          </Button>
+        </div>
+      </section>}
       {/* Results cover the list without unmounting it: folds and drafts are still there afterwards. */}
       {answering && <div className="uv-view" data-results="">{results}</div>}
       <div className="uv-view" hidden={answering}>{content(control)}</div>
