@@ -1,6 +1,9 @@
 const en = {
   waiting: 'To review', filter: 'Filter', clearFilter: 'Clear filters', install: 'Install', exempt: 'No version checks ({reason})',
   installed: 'Series', settings: 'Profile', compare: 'Show Profile', views: 'Universe views', every: 'All', state: 'Status', package: 'Package', topics: 'Purpose',
+  link: 'Two-way locate', linkHint: 'Select an entry on either side to scroll the other side to its match.',
+  linkedTo: 'Showing “{title}”', linkedTurn: 'Showing “{title}”, {n} of {total}. Select again for the next one.',
+  linkedNone: '“{title}” has no settings in Profile.',
   series: 'Modular Improvement Plan', others: 'Other DSH plugins', search: 'Search plugins and features',
   noMatches: 'No matching plugins or features.', notInstalled: 'Not installed', close: 'Close', clearSearch: 'Clear search',
   timeout: 'Registry timed out', registryError: 'Could not read registry metadata', reviewRemaining: 'Review unfinished items',
@@ -34,6 +37,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   zh: {
     waiting: '需要处理', filter: '筛选', clearFilter: '清除筛选', install: '安装', exempt: '均不检查版本（{reason}）',
     installed: '系列', settings: '配置', compare: '对照配置', views: '万物视图', every: '全部', state: '状态', package: '包名', topics: '用途',
+    link: '双向定位', linkHint: '点任一侧的条目，另一侧会滚动到对应位置。',
+    linkedTo: '已定位到「{title}」', linkedTurn: '已定位到「{title}」，第 {n} / {total} 处。再点一次看下一处。',
+    linkedNone: '「{title}」在配置中没有对应的设置。',
     series: '模块化改良计划', others: '其他 DSH 插件', search: '搜索插件或功能',
     noMatches: '没有找到匹配的插件或功能。', notInstalled: '未安装', close: '关闭', clearSearch: '清空搜索',
     timeout: '注册表查询超时', registryError: '无法读取注册表版本信息', reviewRemaining: '返回列表核对未完成项',
@@ -63,6 +69,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   ja: {
     waiting: '要対応', filter: '絞り込み', clearFilter: '絞り込みを解除', install: 'インストール', exempt: 'バージョン確認の対象外（{reason}）',
     installed: 'シリーズ', settings: 'プロファイル', compare: 'プロファイルを並べて表示', views: '万物の表示', every: 'すべて', state: '状態', package: 'パッケージ', topics: '用途',
+    link: '双方向ジャンプ', linkHint: 'どちらかの項目を選ぶと、もう一方が対応する位置までスクロールします。',
+    linkedTo: '「{title}」を表示しています', linkedTurn: '「{title}」を表示しています（{n} / {total}）。もう一度選ぶと次に移ります。',
+    linkedNone: '「{title}」に対応する設定はプロファイルにありません。',
     series: 'モジュール型改善計画', others: 'その他の DSH プラグイン', search: 'プラグインや機能を検索',
     noMatches: '一致するプラグインや機能はありません。', notInstalled: '未インストール', close: '閉じる', clearSearch: '検索をクリア',
     timeout: 'レジストリがタイムアウトしました', registryError: 'レジストリの情報を取得できません', reviewRemaining: '未完了の項目を確認',
@@ -92,6 +101,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   de: {
     waiting: 'Zu prüfen', filter: 'Filtern', clearFilter: 'Filter löschen', install: 'Installieren', exempt: 'Keine Versionsprüfung ({reason})',
     installed: 'Reihe', settings: 'Profil', compare: 'Profil anzeigen', views: 'Universum-Ansichten', every: 'Alle', state: 'Status', package: 'Paket', topics: 'Zweck',
+    link: 'Gegenstück finden', linkHint: 'Eintrag auf einer Seite auswählen, um auf der anderen zum Gegenstück zu scrollen.',
+    linkedTo: '„{title}“ wird angezeigt', linkedTurn: '„{title}“ wird angezeigt, {n} von {total}. Für das nächste erneut auswählen.',
+    linkedNone: 'Für „{title}“ gibt es im Profil keine Einstellungen.',
     series: 'Modularer Verbesserungsplan', others: 'Weitere DSH-Plugins', search: 'Plugins und Funktionen suchen',
     noMatches: 'Keine passenden Plugins oder Funktionen.', notInstalled: 'Nicht installiert', close: 'Schließen', clearSearch: 'Suche löschen',
     timeout: 'Zeitüberschreitung beim Abruf', registryError: 'Registrierungsdaten nicht lesbar', reviewRemaining: 'Offene Einträge prüfen',
@@ -121,6 +133,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   es: {
     waiting: 'Por revisar', filter: 'Filtrar', clearFilter: 'Borrar filtros', install: 'Instalar', exempt: 'Sin comprobación de versiones ({reason})',
     installed: 'Serie', settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas de Universo', every: 'Todos', state: 'Estado', package: 'Paquete', topics: 'Finalidad',
+    link: 'Localizar en ambos lados', linkHint: 'Selecciona un elemento en un lado para desplazar el otro hasta su equivalente.',
+    linkedTo: 'Mostrando «{title}»', linkedTurn: 'Mostrando «{title}», {n} de {total}. Selecciona otra vez para ver el siguiente.',
+    linkedNone: '«{title}» no tiene ajustes en Perfil.',
     series: 'Plan de mejora modular', others: 'Otros complementos de DSH', search: 'Buscar complementos y funciones',
     noMatches: 'No se encontraron complementos ni funciones.', notInstalled: 'Sin instalar', close: 'Cerrar', clearSearch: 'Borrar búsqueda',
     timeout: 'Tiempo de espera agotado', registryError: 'No se pudieron leer los datos del registro', reviewRemaining: 'Revisar elementos pendientes',
@@ -150,6 +165,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   fr: {
     waiting: 'À traiter', filter: 'Filtrer', clearFilter: 'Effacer les filtres', install: 'Installer', exempt: 'Versions non vérifiées ({reason})',
     installed: 'Série', settings: 'Profil', compare: 'Afficher le profil', views: 'Vues d’Univers', every: 'Toutes', state: 'État', package: 'Paquet', topics: 'Usage',
+    link: 'Repérage croisé', linkHint: 'Sélectionnez un élément d’un côté pour faire défiler l’autre jusqu’à son équivalent.',
+    linkedTo: '« {title} » affiché', linkedTurn: '« {title} » affiché, {n} sur {total}. Sélectionnez à nouveau pour passer au suivant.',
+    linkedNone: '« {title} » n’a aucun réglage dans Profil.',
     series: 'Plan d’amélioration modulaire', others: 'Autres extensions DSH', search: 'Rechercher une extension ou une fonction',
     noMatches: 'Aucune extension ou fonction trouvée.', notInstalled: 'Non installée', close: 'Fermer', clearSearch: 'Effacer la recherche',
     timeout: 'Délai de réponse dépassé', registryError: 'Lecture du registre impossible', reviewRemaining: 'Vérifier les éléments en attente',
@@ -179,6 +197,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   pt: {
     waiting: 'A resolver', filter: 'Filtrar', clearFilter: 'Limpar filtros', install: 'Instalar', exempt: 'Sem verificação de versões ({reason})',
     installed: 'Série', settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas do Universo', every: 'Todos', state: 'Estado', package: 'Pacote', topics: 'Finalidade',
+    link: 'Localizar nos dois lados', linkHint: 'Selecione um item em um lado para rolar o outro até o correspondente.',
+    linkedTo: 'Mostrando “{title}”', linkedTurn: 'Mostrando “{title}”, {n} de {total}. Selecione de novo para ver o próximo.',
+    linkedNone: '“{title}” não tem configurações no Perfil.',
     series: 'Plano de melhoria modular', others: 'Outros plugins do DSH', search: 'Pesquisar plugins e funcionalidades',
     noMatches: 'Nenhum plugin ou funcionalidade encontrado.', notInstalled: 'Não instalado', close: 'Fechar', clearSearch: 'Limpar pesquisa',
     timeout: 'Tempo de espera excedido', registryError: 'Não foi possível ler o registo', reviewRemaining: 'Rever itens pendentes',
@@ -208,6 +229,9 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   ru: {
     waiting: 'Требуют решения', filter: 'Фильтр', clearFilter: 'Сбросить фильтры', install: 'Установить', exempt: 'Версии не проверяются ({reason})',
     installed: 'Серия', settings: 'Профиль', compare: 'Показать профиль', views: 'Разделы «Вселенной»', every: 'Все', state: 'Состояние', package: 'Пакет', topics: 'Назначение',
+    link: 'Взаимный переход', linkHint: 'Выберите пункт на одной стороне, и другая прокрутится к соответствующему.',
+    linkedTo: 'Показано: «{title}»', linkedTurn: 'Показано: «{title}», {n} из {total}. Выберите ещё раз, чтобы перейти к следующему.',
+    linkedNone: 'Для «{title}» нет настроек в профиле.',
     series: 'План модульных улучшений', others: 'Другие плагины DSH', search: 'Найти плагины и функции',
     noMatches: 'Подходящие плагины и функции не найдены.', notInstalled: 'Не установлен', close: 'Закрыть', clearSearch: 'Очистить поиск',
     timeout: 'Реестр не ответил вовремя', registryError: 'Не удалось прочитать данные реестра', reviewRemaining: 'Проверить незавершённые действия',

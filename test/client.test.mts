@@ -696,6 +696,82 @@ test('opening Universe selects its tab and drops an earlier target, or shows its
   assert.deepEqual(ui.opened, [], 'a disposed service does not navigate')
 })
 
+test('linked columns lead to each other, take turns between several matches and keep the focus where the click was', async context => {
+  withBrowser(context)
+  const ui = mount(context, { ...checked, members: [...checked.members, row(draft)] })
+  const scrolled = [], focused = [], asked = []
+  const node = element => profileNode(900)(element) ?? (element.props['data-package'] ? {
+    focus: () => focused.push(element.props['data-package']),
+    closest: () => ({ scrollIntoView: options => scrolled.push([element.props['data-package'], options.block]), animate() {} }),
+  } : null)
+  const status = () => text(ui.all('p').find(item => item.props.className === 'uv-linked'))
+  const linked = () => ui.all('button').find(item => text(item) === '双向定位')?.props['aria-pressed']
+  ui.sections.push('atlas-profile')
+  ui.bundles.push({ name: '@other/tool', installed: true, enabled: true })
+  await ui.render('plugins.tab', undefined, { node, factory: settingsPage([]) })
+  assert.equal(linked(), undefined, 'an earlier Profile cannot take part')
+  let detach
+  await act(async () => { detach = ui.api.follow((name, turn) => {
+    asked.push([name, turn])
+    return name === draft ? { title: ['开关', '预设'][turn % 2], index: turn % 2, total: 2 } : undefined
+  }) })
+  assert.deepEqual([linked(), ui.api.linked()], [false, false])
+  await act(async () => ui.api.locate('preset', [draft]))
+  assert.deepEqual(scrolled, [], 'nothing moves before the mode is on')
+
+  await ui.show('series')
+  await ui.click('双向定位')
+  assert.deepEqual([linked(), ui.api.linked()], [true, true])
+  assert.match(status(), /点任一侧的条目/)
+  await ui.open(draft)
+  assert.equal(status(), '已定位到「开关」，第 1 / 2 处。再点一次看下一处。')
+  await ui.open(draft)
+  assert.match(status(), /「预设」，第 2 \/ 2 处/)
+  await ui.open(history)
+  assert.equal(status(), '「会话标题历史」在配置中没有对应的设置。')
+  await ui.open(draft)
+  assert.deepEqual(asked, [[draft, 0], [draft, 1], [history, 0], [draft, 0]], 'another entry starts over')
+  assert.deepEqual([ui.opened, ui.all('dialog').length], [[], 0], 'neither details nor an installation opens')
+
+  await search(ui, '草稿')
+  const from = (entry, names) => act(async () => ui.api.locate(entry, names))
+  await from('preset', [history, draft])
+  assert.equal(ui.all('input').find(item => item.props.type === 'search').props.value, '')
+  assert.equal(status(), '已定位到「会话标题历史」，第 1 / 2 处。再点一次看下一处。')
+  await from('preset', [history, draft])
+  await from('preset', [history, draft])
+  await from('setting', [draft])
+  assert.match(status(), /^已定位到「[^」]+」$/, 'a single match needs no count')
+  await from('setting', [draft])
+  assert.deepEqual(scrolled.splice(0), [history, draft, history, draft, draft].map(name => [name, 'center']))
+  await from('empty', [])
+  assert.deepEqual([scrolled, focused], [[], []])
+
+  await ui.choose('输入与听写')
+  await ui.choose('清除筛选')
+  assert.deepEqual(scrolled, [], 'rows that come back do not answer an earlier click')
+  await from('tool', ['@other/tool'])
+  assert.deepEqual([ui.view(), scrolled.splice(0)], ['others', [['@other/tool', 'center']]])
+  await ui.show('waiting')
+  await from('list', ['list'])
+  assert.deepEqual([ui.view(), scrolled.splice(0).length], ['waiting', 1], 'a match in the current view stays there')
+  await from('setting', [draft])
+  assert.deepEqual([ui.view(), scrolled.splice(0).length], ['series', 1])
+
+  await ui.click('双向定位')
+  assert.equal(ui.api.linked(), false)
+  await ui.open(draft)
+  assert.deepEqual([ui.opened, asked.length], [[draft], 4], 'rows open their details again')
+
+  for (const end of [() => ui.click('对照配置'), () => act(async () => detach())]) {
+    await ui.click('双向定位')
+    assert.equal(ui.api.linked(), true)
+    await end()
+    assert.deepEqual([linked(), ui.api.linked()], [undefined, false], 'the mode ends with either side')
+    if (!ui.all('aside').length) await ui.click('对照配置')
+  }
+})
+
 test('a narrow page turns Profile into one more view and drops it with the plugin', async context => {
   withBrowser(context)
   const ui = mount(context, checked)

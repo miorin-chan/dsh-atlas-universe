@@ -18,6 +18,25 @@
 `open` 和 `openDiscovery` 仍负责定位到某个插件。
 万物页未打开时，它们通过公开接口进入万物的插件详情。
 
+## 双向定位
+
+开关、轮换次序和提示都由万物持有，两栏只报告点击和显示结果。
+`atlasUniverse` 服务为此提供三个方法，配置未提供对应实现时，不显示「双向定位」按钮：
+
+- `linked()` 返回当前是否开启。
+- `follow(show)` 登记右栏的定位函数，返回取消登记的函数。
+  左栏点击插件时，万物调用 `show(name, turn)`，`turn` 是同一条目连续点击的次数。
+  配置滚动到对应位置，返回标题、序号和总数，没有对应条目时返回 `undefined`。
+- `locate(entry, names)` 由右栏调用，传入条目标识和它对应的包名，万物在左栏轮流定位这些包。
+
+被点击的一栏需要保持不动，下一次点击才能落在同一条目上。
+右栏平时随页面滚动到顶部后固定，定位期间则固定在开启时的位置。
+位置由 [browser.tsx](../src/client/browser.tsx) 量出后写入 `--uv-hold` 和 `--uv-hold-column`。
+
+依赖的内部细节：插件页的滚动容器带有 `data-plugin-body`，并在末尾留有内边距。
+网格末尾另加一行，伸进这段内边距，否则列表滚到底时右栏会被顶上去。
+找不到这个容器时，右栏按平时的方式固定，定位仍然可用。
+
 ## Hack：选中万物页签
 
 DSH 0.3.0-rc.4 的 `pluginNavigation` 能打开插件列表、插件详情和内置设置，但每个方法都会切到「已安装」。
@@ -41,6 +60,6 @@ DSH 0.3.0-rc.4 的 `pluginNavigation` 能打开插件列表、插件详情和内
 
 1. 先看 `pluginNavigation` 是否已能选中插件贡献的页签。
    能就改用它，并删除 `open-tab.ts` 和本节说明。
-2. 否则在工作区根目录运行 `node tools/atlas-leaf-pilot/universe-links.mts`，在一次性 DSH Web 中核对往返跳转。
+2. 否则在工作区根目录运行 `node tools/atlas-leaf-pilot/universe-links.mts`，在一次性 DSH Web 中核对往返跳转和双向定位。
 
 [客户端测试](../test/client.test.mts)覆盖页签选择、嵌入判断和各种失效情形的回退。

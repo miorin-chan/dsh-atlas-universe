@@ -2,8 +2,15 @@ import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 
-/** `here` marks a target the open tab shows itself. The package page handles every other one. */
-export type Destination = { name: string; back?: () => void; here?: boolean }
+/**
+ * `here` marks a target the open tab shows itself. The package page handles every other one.
+ * `linked` marks the counterpart of a click beside the list, which keeps the focus.
+ */
+export type Destination = { name: string; back?: () => void; here?: boolean; linked?: boolean }
+/** One of the entries that belong to a package. */
+export interface Place { title: string; index: number; total: number }
+/** Show the entry of a package that comes up on this turn. Turns count from zero and never wrap by themselves. */
+export type Follow = (name: string, turn: number) => Place | undefined
 interface State {
   snapshot?: Snapshot
   destination?: Destination
@@ -14,6 +21,12 @@ interface State {
   selection: ReadonlySet<string>
   /** Whether a wide page shows Profile beside the list. */
   compare: boolean
+  /** Contributed by a Profile page that can show the settings of one package. */
+  follow?: Follow
+  /** Whether a click on either side scrolls the other one to its counterpart. */
+  link: boolean
+  /** What the last such click led to. A `total` of zero means that nothing matched. */
+  located?: Omit<Place, 'title'> & { name: string; title?: string }
 }
 
 const COMPARE = 'dsh.atlas-universe.compare.v1'
@@ -61,7 +74,7 @@ export const stay = () => {}
 
 /** One request at a time. Only active operations schedule another read, even after leaving the tab. */
 export function createStore(navigate: () => void, home: () => void) {
-  let state: State = { selection: new Set(), compare: readCompare() }
+  let state: State = { selection: new Set(), compare: readCompare(), link: false }
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let current: AbortController | undefined
@@ -69,6 +82,12 @@ export function createStore(navigate: () => void, home: () => void) {
   let stopRequested = false
   let retries = 0
   let reveal: (() => void) | undefined
+  let turn: { from: string; count: number } | undefined
+  /** Clicking the same entry again moves on to its next counterpart. */
+  function next(from: string) {
+    turn = { from, count: turn?.from === from ? turn.count + 1 : 0 }
+    return turn.count
+  }
   function publish(patch: Partial<State>) {
     if (disposed) return
     state = { ...state, ...patch }
@@ -128,6 +147,15 @@ export function createStore(navigate: () => void, home: () => void) {
         else localStorage.setItem(COMPARE, 'off')
       } catch { /* Keep the choice in memory. */ }
     },
+    link(link: boolean) {
+      if (link === state.link) return
+      turn = undefined
+      publish({ link, ...(link && { located: undefined }) })
+    },
+    /** A linked click in the list. */
+    pick(name: string) {
+      publish({ located: { index: 0, total: 0, ...state.follow?.(name, next(`list ${name}`)), name } })
+    },
     closeDestination() { publish({ destination: undefined }) },
     closeDiscovery() { publish({ discovery: undefined }) },
     preview(name: string, lookup = false) { publish({ discovery: { name, lookup } }) },
@@ -158,6 +186,19 @@ export function createStore(navigate: () => void, home: () => void) {
       },
       /** A settings page knows its surroundings only by the `close` it receives. Tell whether that one is ours. */
       embeds: (close: () => void) => close === stay,
+      linked: () => state.link,
+      /** The settings page beside the list tells how to show the settings of one package. */
+      follow(show: Follow) {
+        publish({ follow: show })
+        return () => { if (state.follow === show) publish({ follow: undefined }) }
+      },
+      /** A linked click on a settings entry that stands for these packages. */
+      locate(entry: string, names: readonly string[]) {
+        if (disposed || !state.link || !names.length) return
+        const total = names.length, index = next(`settings ${entry}`) % total, name = names[index]
+        reveal?.()
+        publish({ destination: { name, here: true, linked: true }, discovery: undefined, located: { name, index, total } })
+      },
       openDiscovery(name: string) {
         if (disposed || !members.has(name)) return
         publish({ discovery: { name }, destination: undefined })
@@ -178,7 +219,7 @@ export function createStore(navigate: () => void, home: () => void) {
       clearTimeout(timer)
       current?.abort()
       reveal = undefined
-      state = { selection: new Set(), compare: state.compare }
+      state = { selection: new Set(), compare: state.compare, link: false }
       listeners.clear()
     },
   }

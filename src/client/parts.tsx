@@ -16,17 +16,29 @@ export function Artwork({ src }: { src?: string }) {
   </span>
 }
 
+let lit: Animation | undefined
+/** Bring a row to the middle and light it up. The focus stays on the entry that was clicked, ready for its next match. */
+function point(row?: Element | null) {
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  row?.scrollIntoView({ block: 'center', behavior: still ? 'instant' : 'smooth' })
+  const color = 'color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent)'
+  // Only the latest match is lit, however fast the clicks come.
+  lit?.cancel()
+  lit = row?.animate?.([{ backgroundColor: color }, { backgroundColor: color, offset: .6 }, {}], 1800)
+}
+
 /**
  * One card for every list. The whole row opens details, and the trailing slot holds the one action that fits.
  * A card without `open` has nowhere to go, but can still be the target of a jump.
  */
 export function Card({ name, icon, title, note, tags, description, lead, action, open, focus }: {
   name: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
-  lead?: ReactNode; action?: ReactNode; open?: () => void; focus?: object
+  lead?: ReactNode; action?: ReactNode; open?: () => void; focus?: { linked?: boolean }
 }) {
   const head = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!focus) return
+    if (focus.linked) return point(head.current?.closest('.uv-row'))
     head.current?.focus({ preventScroll: true })
     head.current?.scrollIntoView({ block: 'center' })
   }, [focus])

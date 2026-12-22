@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
-import { Button, IconCompareSplitOutlineRegular, IconRightUpOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCompareSplitOutlineRegular, IconLinkOutlineRegular, IconRightUpOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-plugin-manager/remote'
 import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
@@ -11,10 +11,11 @@ import type { Member } from '../lib/protocol.js'
 import { useInstall } from './install.js'
 import { Maintenance, type Props } from './maintenance.js'
 import { Exceptions, groupOf, isNotable, pressing, waiting } from './members.js'
-import { Artwork, artwork, Card, Facts, Group, Message, useSettled } from './parts.js'
+import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled } from './parts.js'
 import { ProfileSettings, type RenderFactory } from './profile.js'
 import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
+import type { Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
 
@@ -126,14 +127,16 @@ function Home({ props, catalog, wide, asked, answered }: {
   /** The user has just asked for a version check and expects to see what it finds. */
   asked: boolean; answered: () => void
 }) {
-  const { ctx, locale, t, search, session, openPackage, store, useRemoteAccess, profile, canInstall } = props
-  const { snapshot, sending, disconnected, destination } = useSyncExternalStore(store.subscribe, store.read)
+  const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall } = props
+  const { snapshot, sending, disconnected, destination, link } = useSyncExternalStore(store.subscribe, store.read)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
   const [{ query, view: chosen, topic, state }, mirror] = useState<Session>(() => ({ ...session }))
   function update(patch: Partial<Session>) {
     Object.assign(session, patch)
     mirror({ ...session })
   }
+  // While both sides are linked, every row leads to its settings instead of its details.
+  const openPackage = link ? store.pick : props.openPackage
   const field = useRef<HTMLInputElement>(null)
   const topics = useMemo(() => [...new Set(catalog.map(entry => entry.category))], [catalog])
   const installed = useMemo(() => new Map(snapshot?.members.map(member => [member.name, member])), [snapshot])
@@ -163,11 +166,15 @@ function Home({ props, catalog, wide, asked, answered }: {
   /** Go to a view that search results would otherwise cover. */
   const leave = (patch: Partial<Session>) => update({ query: '', state: undefined, topic: undefined, ...patch })
   useEffect(() => store.attach(() => leave({})), [store])
-  useEffect(() => {
-    if (!destination?.here) return
-    const target = installed.get(destination.name)
-    leave({ view: target && isNotable(groupOf(target)) ? 'waiting' : 'series' })
-  }, [destination])
+  /** The view that shows the target of a jump. A linked click keeps the current one if the target is in it. */
+  function landing({ name, linked }: Destination): View {
+    const target = installed.get(name)
+    if (target && isNotable(groupOf(target)) && (!linked || view === 'waiting')) return 'waiting'
+    return linked && !members.has(name) ? 'others' : 'series'
+  }
+  useEffect(() => { if (destination?.here) leave({ view: landing(destination) }) }, [destination])
+  // The view on its way out must not answer.
+  const target = destination?.here && view === landing(destination) ? destination : undefined
   function show(next: View) {
     store.closeDestination()
     answered()
@@ -177,7 +184,7 @@ function Home({ props, catalog, wide, asked, answered }: {
     else leave({ view: next })
   }
 
-  const openEntry = (entry: Entry) => entry.status === 'missing' ? store.service.open(entry.name)
+  const openEntry = (entry: Entry) => link ? store.pick(entry.name) : entry.status === 'missing' ? store.service.open(entry.name)
     : entry.installed || !members.has(entry.name) ? openPackage(entry.name) : store.preview(entry.name)
   function trailing(entry: Entry, control: SearchAnswer['control']) {
     if (entry.status === 'notInstalled' && members.has(entry.name) && canInstall && snapshot && !snapshot.error) {
@@ -191,14 +198,14 @@ function Home({ props, catalog, wide, asked, answered }: {
     const member = installed.get(entry.name)
     return <Card key={entry.name} name={entry.name} icon={entry.icon} title={entry.title} description={entry.description}
       tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry)} action={trailing(entry, control)}
-      focus={destination?.here && destination.name === entry.name ? destination : undefined} />
+      focus={target?.name === entry.name ? target : undefined} />
   })}</ul>
   const feedback = list === null ? <div className="uv-alert" role="alert"><StateDot state="warning" /><span>{t('offline')}</span>
     <Button variant="outline" size="sm" onClick={retry}>{t('retry')}</Button></div>
     : !list && <Message state="ongoing" role="status">{t('loading')}</Message>
 
   function content(control: SearchAnswer['control']) {
-    if (view === 'waiting') return <Maintenance {...props} focus={destination?.here ? destination : undefined} />
+    if (view === 'waiting') return <Maintenance {...props} openPackage={openPackage} focus={target} />
     if (view === 'settings') return profile && <ProfileSettings render={profile} />
     if (view === 'others') return feedback || (others.length ? rows(others, control) : <p className="uv-note">{t('noMatches')}</p>)
     // The heading already says that the inventory is being read.
@@ -219,8 +226,12 @@ function Home({ props, catalog, wide, asked, answered }: {
     return <>
       <Toolbar t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
         views={views.map(id => ({ id, ...choices[id] }))} view={answering ? lead : view} onView={id => show(id as View)}
-        states={states} state={state} onState={value => update({ state: value })}
-        topics={topics} topic={topic} onTopic={value => update({ topic: value, ...value !== undefined && { view: 'series' } })} />
+        states={states} state={state} onState={value => { store.closeDestination(); update({ state: value }) }}
+        topics={topics} topic={topic} onTopic={value => {
+          // Rows that come back later must not answer an earlier jump again.
+          store.closeDestination()
+          update({ topic: value, ...value !== undefined && { view: 'series' } })
+        }} />
       {/* Results cover the list without unmounting it: folds and drafts are still there afterwards. */}
       {answering && <div className="uv-view" data-results="">{results}</div>}
       <div className="uv-view" hidden={answering}>{content(control)}</div>
@@ -231,14 +242,22 @@ function Home({ props, catalog, wide, asked, answered }: {
     status: 'on', installed: true, category: t('series'), keywords: [], icon: artwork(self) }], [catalog, t])
   const request = { query, state, topic: category, lead, catalog: enhanced, children: page } as const
   return search
-    ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={store.preview}
+    ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
       openPackage={openPackage} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
     : <BasicSearch {...request} others={others} feedback={feedback} rows={rows} open={openEntry} t={t} />
 }
 
 /** The pane starts below the page header. End it inside the window so that Profile's apply bar stays in view. */
-function Aside({ label, pane, open, children }: { label: string; pane: RefObject<HTMLElement | null>; open: boolean; children: ReactNode }) {
+function Aside({ label, pane, open, note, children }: {
+  label: string; pane: RefObject<HTMLElement | null>; open: boolean
+  /** Shown above the page while both sides are linked. */
+  note?: string; children: ReactNode
+}) {
+  const linked = note !== undefined
+  // Keep the last words while they fold away.
+  const words = useRef(note)
+  if (linked) words.current = note
   useLayoutEffect(() => {
     const element = pane.current
     const body = element?.closest('[data-plugin-body]')
@@ -251,12 +270,23 @@ function Aside({ label, pane, open, children }: { label: string; pane: RefObject
     body.addEventListener('scroll', fit, { passive: true })
     return () => { observer.disconnect(); body.removeEventListener('scroll', fit) }
   }, [])
-  return <aside className="uv-aside" aria-label={label} ref={pane} inert={!open}><div>{children}</div></aside>
+  // A linked column holds its place while the list scrolls, so that the next click still finds the same entry.
+  useLayoutEffect(() => {
+    const page = pane.current?.parentElement, main = page?.querySelector('.uv-main'), body = page?.closest('[data-plugin-body]')
+    if (!linked || !page || !main || !body) return
+    const origin = body.getBoundingClientRect().top - body.scrollTop + parseFloat(getComputedStyle(body).paddingTop)
+    page.style.setProperty('--uv-hold', `${page.getBoundingClientRect().top - origin}px`)
+    page.style.setProperty('--uv-hold-column', `${main.getBoundingClientRect().top - origin}px`)
+  }, [linked])
+  return <aside className="uv-aside" aria-label={label} ref={pane} inert={!open}>
+    <Unfold open={linked}><p className="uv-linked" role="status"><IconLinkOutlineRegular size={14} aria-hidden="true" /><span>{words.current}</span></p></Unfold>
+    <div className="uv-pane">{children}</div>
+  </aside>
 }
 
 export function Browser(props: BrowserProps) {
   const { store, detail, t, locale, profile, canApply } = props
-  const { snapshot, discovery, compare, destination } = useSyncExternalStore(store.subscribe, store.read)
+  const { snapshot, discovery, compare, destination, follow, link, located } = useSyncExternalStore(store.subscribe, store.read)
   const root = useRef<HTMLDivElement>(null)
   const wide = useWide(root)
   const [asked, ask] = useState(false)
@@ -281,9 +311,19 @@ export function Browser(props: BrowserProps) {
   const settled = useSettled(compare, pane)
   // The list takes the full width only after the column has left.
   const split = beside && (compare || settled)
+  // Both sides have to be there. The mode ends with either of them.
+  const linkable = beside && compare && !!follow
+  const linked = linkable && link
+  useEffect(() => { if (!linkable) store.link(false) }, [linkable, store])
+  useEffect(() => () => store.link(false), [store])
+  function describe() {
+    if (!located) return t('linkHint')
+    const { name, index, total, title = catalog.find(entry => entry.name === name)?.title ?? name } = located
+    return total > 1 ? t('linkedTurn', { title, n: index + 1, total }) : t(total ? 'linkedTo' : 'linkedNone', { title })
+  }
   const shared = { ...props, about }
   const back = destination?.back
-  return <div className="dsh-universe" ref={root} data-beside={split ? '' : undefined}>
+  return <div className="dsh-universe" ref={root} data-beside={split ? '' : undefined} data-linked={linked ? '' : undefined}>
     <style>{styles}</style>
     <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
       check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />} />
@@ -294,9 +334,13 @@ export function Browser(props: BrowserProps) {
       </div> : <Home props={shared} catalog={catalog} wide={wide} asked={asked} answered={() => ask(false)} />}
     </div>
     {/* Shown beside the title, but the keyboard reaches it after the list, just before the column it opens. */}
-    {beside && <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
-      icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>}
-    {split && <Aside label={t('settings')} pane={pane} open={compare}><ProfileSettings render={profile} /></Aside>}
+    {beside && <div className="uv-beside">
+      {linkable && <Button variant="outline" size="sm" className="uv-link" aria-pressed={linked} onClick={() => store.link(!linked)}
+        icon={<IconLinkOutlineRegular size={14} />}>{t('link')}</Button>}
+      <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
+        icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>
+    </div>}
+    {split && <Aside label={t('settings')} pane={pane} open={compare} note={linked ? describe() : undefined}><ProfileSettings render={profile} /></Aside>}
     {preview && <Preview key={preview.name} entry={preview} member={snapshot?.members.find(m => m.name === preview.name)}
       lookup={!!discovery?.lookup} props={props} close={store.closeDiscovery} />}
   </div>

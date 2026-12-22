@@ -29,10 +29,10 @@ function reasonFor(m: Member, t: Text) {
 }
 
 function MemberCard({ member: m, store, t, locale, about, openPackage, canApply, focus, readOnly }: Props & {
-  member: Member; focus?: object; readOnly: boolean
+  member: Member; focus?: { linked?: boolean }; readOnly: boolean
 }) {
   const label = memberTitle(m, locale)
-  const { selection, sending, snapshot } = store.read()
+  const { selection, sending, snapshot, link } = store.read()
   const allowed = canApply && !readOnly && selectable(m)
   const checked = !!m.ticket && selection.has(m.ticket)
   function toggle() {
@@ -49,7 +49,7 @@ function MemberCard({ member: m, store, t, locale, about, openPackage, canApply,
   return <Card name={m.name} icon={artwork(m.name, m.icon)} title={label} focus={focus}
     note={versions(m.recovery ? '' : m.version, m.target)} description={reasonFor(m, t) || about.get(m.name)?.description}
     tags={<><Exceptions member={m} t={t} />{!m.enabled && !m.recovery && <Tag tone="neutral">{t('off')}</Tag>}</>}
-    open={m.recovery ? undefined : () => openPackage(m.name)}
+    open={m.recovery && !link ? undefined : () => openPackage(m.name)}
     lead={allowed && <Checkbox className="uv-check" label={`${t('select')} ${label}`} disabled={sending} checked={checked} onChange={toggle} />}
     action={lookup && <Button variant="outline" size="sm" disabled={sending} aria-label={`${t(lookup)} ${label}`}
       onClick={() => void store.request({ action: 'check', name: m.name })}>{t(lookup)}</Button>} />
@@ -127,7 +127,7 @@ function Results({ snapshot, locale, t }: Pick<Props, 'locale' | 't'> & { snapsh
 }
 
 /** Everything about versions: what needs a decision first, then a folded account of the rest. */
-export function Maintenance(props: Props & { focus?: { name: string } }) {
+export function Maintenance(props: Props & { focus?: { name: string; linked?: boolean } }) {
   const { store, t, detail, locale, canApply, focus: target } = props
   const { snapshot, sending, selection } = useSyncExternalStore(store.subscribe, store.read)
   const [review, setReview] = useState<Review>()

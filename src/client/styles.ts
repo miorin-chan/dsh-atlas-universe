@@ -9,7 +9,7 @@ export const styles = `
 }
 /* The button column belongs to the page and keeps its place while the heading text changes. */
 .uv-header { position: relative; grid-area: 1 / 1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 28px; }
-.uv-header:not(:has(~ .uv-compare)) { grid-column: 1 / -1; }
+.uv-header:not(:has(~ .uv-beside)) { grid-column: 1 / -1; }
 .uv-header > button { flex: none; }
 .uv-headline { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .uv-headline h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
@@ -25,8 +25,8 @@ export const styles = `
 .uv-progress { position: absolute; inset: auto 0 -9px; display: block; appearance: none; width: 100%; height: 2px; border: 0; background: var(--dsw-alias-bg-module-platform); }
 .uv-progress::-webkit-progress-bar { background: transparent; }
 .uv-progress::-webkit-progress-value { background: var(--dsw-alias-state-business-primary); }
-.uv-compare { grid-area: 1 / 2; justify-self: end; }
-.uv-compare[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-active); }
+.uv-beside { grid-area: 1 / 2; display: flex; gap: 8px; align-self: start; justify-self: end; }
+.uv-beside > [aria-pressed=true] { background: var(--dsw-alias-interactive-bg-active); }
 .uv-main { grid-area: 2 / 1 / auto / -1; }
 .dsh-universe[data-beside] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px;
   --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px); }
@@ -34,12 +34,25 @@ export const styles = `
 .uv-main { min-width: 0; }
 /* The column scrolls on its own, so any setting can sit next to any plugin. */
 .uv-aside {
-  grid-area: 2 / 2; position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px); display: flex; box-sizing: border-box; min-width: 0;
+  grid-area: 2 / 2; position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px);
+  display: flex; flex-direction: column; box-sizing: border-box; min-width: 0;
   max-height: clamp(240px, calc(var(--uv-fill, 100dvh) - 24px), var(--uv-pane)); overflow: hidden;
   border: .5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-panel); background: var(--dsw-alias-bg-layer-2);
 }
-.uv-aside > div { flex: 1; min-width: 0; padding: 20px 20px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.uv-aside > div::after { content: ''; display: block; height: 20px; }
+.uv-pane { flex: 1; min-width: 0; min-height: 0; padding: 20px 20px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.uv-pane::after { content: ''; display: block; height: 20px; }
+/* While linked, the buttons and the column stay on screen at the place where the page put them. An empty last row reaches into the
+   margin below the page: at the end of the list the column would otherwise be pushed up. It adds no height, so nothing moves. */
+.dsh-universe[data-linked] { grid-template-rows: auto 1fr 12px; margin-bottom: -28px; }
+.dsh-universe[data-linked] > .uv-beside { grid-row: 1 / 3; position: sticky; top: var(--uv-hold, 0px); }
+.dsh-universe[data-linked] > .uv-aside { grid-row: 2 / 4; top: var(--uv-hold-column, 0px); }
+.uv-aside > .uv-unfold { flex: none; }
+/* Two lines fit from the start, so a longer answer does not push the settings down. */
+.uv-linked {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; padding: 6px 20px; border-bottom: .5px solid var(--dsw-alias-border-l3);
+  font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
+}
+.uv-linked > svg { flex: none; }
 .uv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .uv-views { display: flex; flex-wrap: wrap; order: -1; gap: 4px; margin-inline: -9px 4px; }
 .uv-choice { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }

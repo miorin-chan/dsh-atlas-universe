@@ -26,6 +26,8 @@ Atlas version checks exclude these plugins.
 - Enable the updated **Atlas Profile** to see its settings beside the plugin list.
   Each column scrolls on its own.
   **Show Profile** hides or restores the column, and this browser remembers the choice.
+  Turn on **Two-way locate**, then click an entry in either column to scroll the other one to its counterpart.
+  Click again for the next match. Entries open their details again once you turn it off.
   On a narrow page, open the **Profile** view instead.
   **Open in Settings** beside the Profile heading leads to the same page in Settings,
   and **Open Universe** there leads back.
