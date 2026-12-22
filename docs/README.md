@@ -32,7 +32,4 @@
 
 ## 插件详情
 
-DSH 根据界面语言加载对应的标题、简介和简短说明。
-
-[简体中文](DETAIL.zh.md) · [English](DETAIL.en.md) · [日本語](DETAIL.ja.md) · [Deutsch](DETAIL.de.md) ·
-[Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Português](DETAIL.pt.md) · [Русский](DETAIL.ru.md)
+标题和简介随 DSH 界面语言切换。详情正文只有[中文](DETAIL.zh.md)和[英文](DETAIL.md)两份，其他语言回退到英文。

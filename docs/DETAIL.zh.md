@@ -1,4 +1,1 @@
-直接搜「旧标题」，或在「筛选」中按用途浏览。搜索和预览只读本地资料，主动查询版本才访问注册表。
-安装前请核对版本和来源。
-
-本地链接和固定版本不参与检查。回退可能失去新版功能，需要单独选择并确认。
+<!-- The feature is a full page of its own, one click away under Plugins → Universe. Add the guide link once this repository is public. -->

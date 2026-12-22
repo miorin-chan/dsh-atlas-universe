@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Univers du plan d’amélioration modulaire",
-    "description": "Dans « Univers », découvrez des fonctions, gérez les extensions DSH et vérifiez les versions compatibles d’Atlas.",
-    "detail": "docs/DETAIL.fr.md"
+    "description": "Dans Plugins → Univers, découvrez des fonctions selon leur usage, gérez les plugins installés et vérifiez les mises à jour compatibles."
   }
 }

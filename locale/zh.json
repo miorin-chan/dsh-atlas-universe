@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "万物模块化改良计划",
-    "description": "在「插件 → 万物」按用途发现功能、管理 DSH 插件，核对系列插件的兼容版本。",
+    "description": "在「插件 → 万物」按用途发现功能、管理已装插件，并检查兼容的更新。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

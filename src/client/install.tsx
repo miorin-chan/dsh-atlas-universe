@@ -27,18 +27,18 @@ const messages: Record<keyof typeof LABELS, typeof en> = {
   },
   es: {
     query: 'Consultar versión disponible', version: 'Versión', confirm: 'Confirmar instalación', installing: 'Instalando…', done: 'Instalado y activado',
-    fallbacks: 'Posibles registros alternativos', notice: 'DSH activará el complemento. Guarda los borradores antes de reiniciar.',
-    scripts: 'Los scripts de compilación requieren autorización. Revísalos en Complementos → Añadir complemento.', denied: 'No se puede instalar aquí.',
+    fallbacks: 'Posibles registros alternativos', notice: 'DSH activará el complemento. Guarde los borradores antes de reiniciar.',
+    scripts: 'Los scripts de compilación requieren autorización. Revíselos en Complementos → Añadir complemento.', denied: 'No se puede instalar aquí.',
   },
   fr: {
     query: 'Vérifier la version disponible', version: 'Version', confirm: 'Confirmer l’installation', installing: 'Installation…', done: 'Installé et activé',
-    fallbacks: 'Registres de secours possibles', notice: 'DSH activera cette extension. Enregistrez les brouillons avant de redémarrer.',
-    scripts: 'Les scripts de compilation nécessitent une autorisation. Vérifiez-les dans Extensions → Ajouter une extension.', denied: 'Installation impossible ici.',
+    fallbacks: 'Registres de secours possibles', notice: 'DSH activera ce plugin. Enregistrez les brouillons avant de redémarrer.',
+    scripts: 'Les scripts de compilation nécessitent une autorisation. Vérifiez-les dans Plugins → Ajouter un plugin.', denied: 'Installation impossible ici.',
   },
   pt: {
     query: 'Verificar versão disponível', version: 'Versão', confirm: 'Confirmar instalação', installing: 'Instalando…', done: 'Instalado e ativado',
-    fallbacks: 'Possíveis registros alternativos', notice: 'O DSH ativará o plugin. Salve os rascunhos antes de reiniciar.',
-    scripts: 'Os scripts de compilação exigem autorização. Confira em Plugins → Adicionar plugin.', denied: 'Não é possível instalar aqui.',
+    fallbacks: 'Possíveis registros alternativos', notice: 'O DSH ativará o plug-in. Salve os rascunhos antes de reiniciar.',
+    scripts: 'Os scripts de compilação exigem autorização. Confira em Plug-ins → Adicionar plug-in.', denied: 'Não é possível instalar aqui.',
   },
   ru: {
     query: 'Проверить доступную версию', version: 'Версия', confirm: 'Подтвердить установку', installing: 'Установка…', done: 'Установлено и включено',

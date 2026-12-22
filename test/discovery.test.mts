@@ -26,7 +26,7 @@ test('each language covers the exact reviewed catalog once with localized catego
   }
   assert.equal(get('zh-Hans-CN', 'session-title-history').title, '会话标题历史')
   assert.equal(get('PT_br', 'session-title-history').title, 'Histórico de títulos da sessão')
-  assert.equal(get('ja', 'claudelike-ui').title, 'Claude-like UI skin')
+  assert.equal(get('ja', 'claudelike-ui').title, 'Claude 風 UI スキン')
   assert.match(get('ja', 'claudelike-ui').description, /配色/)
   assert.deepEqual(discover('unknown'), discover('en'))
 })
