@@ -116,7 +116,7 @@ export const styles = `
 .uv-version[data-change] { color: var(--dsw-alias-label-primary); }
 .uv-description { overflow: hidden; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-tertiary); text-overflow: ellipsis; white-space: nowrap; }
 /* What a row unfolds lines up with its text. The search plugin leaves this part to Universe. */
-.uv-inside { padding: 4px 8px 20px 62px; }
+.uv-inside { padding: 16px 8px 20px 62px; }
 .uv-inside > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .uv-leave { align-self: flex-start; gap: 4px; }
 .uv-facts { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; line-height: 18px; }
