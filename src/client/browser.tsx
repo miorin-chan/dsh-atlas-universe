@@ -89,7 +89,11 @@ function useWide(root: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const element = root.current
     if (!element) return
-    const measure = () => setWide(element.clientWidth >= WIDE)
+    const measure = () => {
+      setWide(element.clientWidth >= WIDE)
+      // What the side column will measure once it is open. Its content is laid out for that from the start.
+      element.style?.setProperty('--uv-half', `${element.clientWidth / 2 - 16}px`)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
@@ -302,8 +306,8 @@ function Home({ props, catalog, wide, asked, answered }: {
 }
 
 /** The pane starts below the page header. End it inside the window so that Profile's apply bar stays in view. */
-function Aside({ label, pane, open, note, children }: {
-  label: string; pane: RefObject<HTMLElement | null>; open: boolean
+function Aside({ label, pane, open, settled, note, children }: {
+  label: string; pane: RefObject<HTMLElement | null>; open: boolean; settled: boolean
   /** Shown above the page while both sides are linked. */
   note?: string; children: ReactNode
 }) {
@@ -331,7 +335,7 @@ function Aside({ label, pane, open, note, children }: {
     page.style.setProperty('--uv-hold', `${page.getBoundingClientRect().top - origin}px`)
     page.style.setProperty('--uv-hold-column', `${main.getBoundingClientRect().top - origin}px`)
   }, [linked])
-  return <aside className="uv-aside" aria-label={label} ref={pane} inert={!open}>
+  return <aside className="uv-aside" aria-label={label} ref={pane} inert={!open} data-settled={settled ? '' : undefined}>
     <Unfold open={linked}><p className="uv-linked" role="status"><IconLinkOutlineRegular size={14} aria-hidden="true" /><span>{words.current}</span></p></Unfold>
     <div className="uv-pane">{children}</div>
   </aside>
@@ -361,8 +365,8 @@ export function Browser(props: BrowserProps) {
     ? catalog.find(entry => entry.name === pending.name) : undefined
   const beside = !detail && wide && !!profile
   const pane = useRef<HTMLElement>(null)
-  const settled = useSettled(compare, pane)
-  // The list takes the full width only after the column has left.
+  const settled = useSettled(compare, root)
+  // The column stays until the list has taken its place.
   const split = beside && (compare || settled)
   // Both sides have to be there. The mode ends with either of them.
   const linkable = beside && compare && !!follow
@@ -374,9 +378,13 @@ export function Browser(props: BrowserProps) {
     const { name, index, total, title = catalog.find(entry => entry.name === name)?.title ?? name } = located
     return total > 1 ? t('linkedTurn', { title, n: index + 1, total }) : t(total ? 'linkedTo' : 'linkedNone', { title })
   }
+  // A column on its way out keeps what it shows and where it stands.
+  const note = useRef<string>(undefined)
+  if (compare) note.current = linked ? describe() : undefined
+  const held = split && note.current !== undefined
   const shared = { ...props, about }
   const back = destination?.back
-  return <div className="dsh-universe" ref={root} data-beside={split ? '' : undefined} data-linked={linked ? '' : undefined}>
+  return <div className="dsh-universe" ref={root} data-compare={compare ? '' : undefined} data-beside={split ? '' : undefined} data-linked={held ? '' : undefined}>
     <style>{styles}</style>
     <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
       check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />} />
@@ -388,12 +396,12 @@ export function Browser(props: BrowserProps) {
     </div>
     {/* Shown beside the title, but the keyboard reaches it after the list, just before the column it opens. */}
     {beside && <div className="uv-beside">
-      {linkable && <Button variant="outline" size="sm" className="uv-link" aria-pressed={linked} onClick={() => store.link(!linked)}
+      {split && follow && <Button variant="outline" size="sm" className="uv-link" inert={!compare} aria-pressed={held} onClick={() => store.link(!linked)}
         icon={<IconLinkOutlineRegular size={14} />}>{t('link')}</Button>}
       <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
         icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>
     </div>}
-    {split && <Aside label={t('settings')} pane={pane} open={compare} note={linked ? describe() : undefined}><ProfileSettings render={profile} /></Aside>}
+    {split && <Aside label={t('settings')} pane={pane} open={compare} settled={settled} note={held ? note.current : undefined}><ProfileSettings render={profile} /></Aside>}
     {preview && <Preview key={preview.name} entry={preview} member={snapshot?.members.find(m => m.name === preview.name)}
       lookup={!!discovery?.lookup} props={props} close={store.closeDiscovery} />}
   </div>

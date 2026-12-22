@@ -3,6 +3,10 @@
 const ring = `outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));`
 
 export const styles = `
+/* How far the side column is open, from 0 to 1. The page and its direct children read it, and nothing below them does. */
+@property --uv-split { syntax: '<number>'; inherits: false; initial-value: 0; }
+.dsh-universe[data-compare] { --uv-split: 1; }
+.dsh-universe > * { --uv-split: inherit; }
 .dsh-universe {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 12px; min-width: 0;
   color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 20px;
@@ -25,21 +29,30 @@ export const styles = `
 .uv-progress { position: absolute; inset: auto 0 -9px; display: block; appearance: none; width: 100%; height: 2px; border: 0; background: var(--dsw-alias-bg-module-platform); }
 .uv-progress::-webkit-progress-bar { background: transparent; }
 .uv-progress::-webkit-progress-value { background: var(--dsw-alias-state-business-primary); }
-.uv-beside { grid-area: 1 / 2; display: flex; gap: 8px; align-self: start; justify-self: end; }
+.uv-beside { position: relative; grid-area: 1 / 2; display: flex; align-self: start; justify-self: end; }
+/* Outside the flow, so that coming and going moves nothing. It shows once the heading has made room. */
+.uv-link { position: absolute; inset-inline-end: calc(100% + 8px); width: max-content; }
 .uv-beside > [aria-pressed=true] { background: var(--dsw-alias-interactive-bg-active); }
-.uv-main { grid-area: 2 / 1 / auto / -1; }
-.dsh-universe[data-beside] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px;
-  --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px); }
-.dsh-universe[data-beside] > .uv-main { grid-column: 1; min-height: var(--uv-pane); }
-.uv-main { min-width: 0; }
+.uv-main { grid-area: 2 / 1 / auto / -1; min-width: 0; }
+/* One value moves the heading, the list and the column, so they cannot drift apart. Two equal halves 32px apart when open.
+   max-content keeps the buttons whole. An automatic minimum gives way when the track is almost closed. */
+.dsh-universe[data-beside] {
+  grid-template: auto 1fr / minmax(0, 1fr) minmax(max-content, calc(var(--uv-split) * (50% - 16px))); align-items: start; column-gap: calc(12px + var(--uv-split) * 20px);
+  --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px);
+}
+.dsh-universe[data-beside] > .uv-main { min-height: var(--uv-pane); margin-inline-end: calc(var(--uv-split) * (50% + 16px)); }
+.uv-beside { --uv-link: clamp(0, var(--uv-split) * 2 - 1, 1); }
+.uv-link { opacity: var(--uv-link); }
 /* The column scrolls on its own, so any setting can sit next to any plugin. */
 .uv-aside {
-  grid-area: 2 / 2; position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px);
+  grid-area: 2 / 1 / auto / -1; justify-self: end; width: calc(var(--uv-split) * (50% - 16px)); opacity: var(--uv-split); position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px);
   display: flex; flex-direction: column; box-sizing: border-box; min-width: 0;
   max-height: clamp(240px, calc(var(--uv-fill, 100dvh) - 24px), var(--uv-pane)); overflow: hidden;
   border: .5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-panel); background: var(--dsw-alias-bg-layer-2);
 }
-.uv-pane { flex: 1; min-width: 0; min-height: 0; padding: 20px 20px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* The settings keep their full width while the column slides over them. The 2px leave room for its border. */
+.uv-aside > * { min-width: calc(var(--uv-half, 0px) - 2px); }
+.uv-pane { box-sizing: border-box; flex: 1; min-height: 0; padding: 20px 20px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .uv-pane::after { content: ''; display: block; height: 20px; }
 /* While linked, the buttons and the column stay on screen at the place where the page put them. An empty last row reaches into the
    margin below the page: at the end of the list the column would otherwise be pushed up. It adds no height, so nothing moves. */
@@ -162,7 +175,8 @@ export const styles = `
   .uv-choice { min-height: 36px; }
   .uv-input input { font-size: 16px; }
 }
-/* Folds and the side column move both ways and arriving content fades, at the pace of the native dialogs. useSettled waits for the end. */
+/* Folds and the side column move both ways, at the pace of the native dialogs and the native sidebar. Arriving content fades.
+   useSettled waits for the end. */
 @keyframes uv-fade { from { opacity: 0; } }
 @keyframes uv-rise { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: no-preference) {
@@ -172,15 +186,16 @@ export const styles = `
   .uv-card { transition: background-color .12s ease; }
   .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
   .uv-view > .uv-bar { animation-name: uv-rise; }
-  .uv-aside { transition: opacity var(--uv-motion), transform var(--uv-motion); }
-  .uv-aside[inert] { opacity: 0; transform: translateX(8px); }
+  .dsh-universe { transition: --uv-split var(--ds-transition-duration-slow, .3s) var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1)); }
+  .uv-pane { transition: opacity var(--uv-motion); }
   .uv-unfold { interpolate-size: allow-keywords; transition: height var(--uv-motion), opacity var(--uv-motion); }
   /* At rest nothing clips the menus and focus rings of the settings inside. */
   .uv-unfold:is([inert], [data-opening]) { overflow-y: clip; }
   .uv-unfold[inert] { height: 0; opacity: 0; }
   @starting-style {
     .uv-unfold[data-opening] { height: 0; opacity: 0; }
-    .uv-aside { opacity: 0; transform: translateX(8px); }
+    /* A column that is there from the start fades in like the list. One that slides in is already moving. */
+    .uv-aside[data-settled] > .uv-pane { opacity: 0; }
   }
 }
 `

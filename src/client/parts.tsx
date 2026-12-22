@@ -73,7 +73,7 @@ export function useSettled(open: boolean, body: RefObject<Element | null>) {
   const [settled, settle] = useState(open)
   useLayoutEffect(() => {
     if (open === settled) return
-    const motions = body.current?.getAnimations() ?? []
+    const motions = body.current?.getAnimations?.() ?? []
     if (!motions.length) return settle(open)
     let current = true
     void Promise.allSettled(motions.map(motion => motion.finished)).then(() => { if (current) settle(open) })

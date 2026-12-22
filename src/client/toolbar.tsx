@@ -1,10 +1,37 @@
 import {
   Button, IconChevronDownOutlineRegular, IconCloseFillRegular, IconSearchOutlineRegular, Input, Menu, type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useState, type KeyboardEvent, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { Text } from './labels.js'
 
 export interface Choice { id: string; label: string; count?: number; urgent?: boolean }
+
+/**
+ * The search changes lines when the side column leaves too little room, or gives it back. While the column slides, take the
+ * list below along instead of letting it jump. Shifts add up, so that turning around halfway stays smooth.
+ */
+function useGlide() {
+  const tools = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = tools.current, page = element?.closest('.dsh-universe')
+    if (!element || !page) return
+    let height = element.offsetHeight
+    const observer = new ResizeObserver(() => {
+      const shift = height - element.offsetHeight
+      height = element.offsetHeight
+      if (!shift || !page.getAnimations().length) return
+      const pace = { duration: 200, easing: 'cubic-bezier(.4, 0, .2, 1)' }
+      for (const view of element.parentElement?.querySelectorAll(':scope > .uv-view') ?? []) {
+        view.animate({ transform: [`translateY(${shift}px)`, 'none'] }, { ...pace, composite: 'add' })
+      }
+      // The list still covers the new line at first.
+      element.querySelector('.uv-find')?.animate({ opacity: [0, 0, 1] }, pace)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return tools
+}
 
 /** Views, search and filters share one row that stays put while the list below changes. */
 export function Toolbar({ t, views, view, onView, query, onQuery, onKeyDown, field, states, state, onState, topics, topic, onTopic }: {
@@ -17,6 +44,7 @@ export function Toolbar({ t, views, view, onView, query, onQuery, onKeyDown, fie
   topics: readonly string[]; topic?: number; onTopic: (index?: number) => void
 }) {
   const [open, setOpen] = useState(false)
+  const tools = useGlide()
   const clear = () => { onQuery(''); field.current?.focus() }
   const current = states?.find(item => item.id === state) ?? states?.[0]
   const active = [current !== states?.[0] && current?.label, topic !== undefined && topics[topic]].filter(Boolean).join(' · ')
@@ -36,7 +64,7 @@ export function Toolbar({ t, views, view, onView, query, onQuery, onKeyDown, fie
     if (kind !== 'topic') onState(kind === 'state' && value !== states?.[0]?.id ? value : undefined)
     if (kind !== 'state') onTopic(value ? Number(value) : undefined)
   }
-  return <div className="uv-tools">
+  return <div className="uv-tools" ref={tools}>
     {/* The views stand first, but the keyboard reaches search before them. */}
     <div className="uv-find">
       <div className="uv-search" role="search">

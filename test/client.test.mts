@@ -849,29 +849,33 @@ test('a wide page shows Profile beside the list, remembers the choice and follow
   assert.ok(!ui.content().includes('对照配置'))
 })
 
-test('the Profile column leaves the way it came, and the list widens only after it is gone', async context => {
+test('the list and the Profile column move as one, both ways', async context => {
   const store = withBrowser(context)
   const ui = mount(context, checked)
   let motions = []
   const start = () => { let end; motions = [{ finished: new Promise(resolve => { end = resolve }) }]; return () => act(async () => end()) }
-  const node = element => profileNode(900)(element)
-    ?? (element.type === 'aside' ? { getAnimations: () => motions, closest: () => null } : null)
-  const split = () => ui.all('div').some(item => item.props.className === 'dsh-universe' && item.props['data-beside'] === '')
+  const node = element => element.props.className === 'dsh-universe' ? { clientWidth: 900, getAnimations: () => motions }
+    : element.type === 'aside' ? { getAnimations: () => motions, closest: () => null } : null
+  const page = () => ui.all('div').find(item => item.props.className === 'dsh-universe').props
+  const split = () => page()['data-beside'] === ''
+  // The stylesheet moves everything from this one attribute.
+  const target = () => page()['data-compare'] === ''
+  const settled = () => ui.all('aside')[0].props['data-settled'] === ''
   ui.sections.push('atlas-profile')
   await ui.render('plugins.tab', undefined, { node, factory: settingsPage([]) })
-  assert.equal(ui.all('aside')[0].props.inert, false)
+  assert.deepEqual([ui.all('aside')[0].props.inert, target(), settled()], [false, true, true], 'the column is there from the start')
 
   const closed = start()
   await ui.click('对照配置')
   assert.equal(ui.button('对照配置').props['aria-pressed'], false)
   assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' }, 'the choice does not wait for the motion')
-  assert.deepEqual([ui.all('aside')[0].props.inert, split()], [true, true])
+  assert.deepEqual([ui.all('aside')[0].props.inert, target(), split()], [true, false, true], 'the list sets off with the column')
   await closed()
   assert.deepEqual([ui.all('aside').length, split()], [0, false])
 
   const opened = start()
   await ui.click('对照配置')
-  assert.deepEqual([ui.all('aside')[0].props.inert, split()], [false, true])
+  assert.deepEqual([ui.all('aside')[0].props.inert, target(), split(), settled()], [false, true, true, false], 'a column that slides in does not fade in as well')
   await opened()
 
   const reversed = start()
