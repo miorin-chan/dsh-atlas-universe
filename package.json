@@ -1,7 +1,6 @@
 {
   "name": "@miorin/dsh-atlas-universe",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Find and manage DSH plugins, discover Atlas features and review compatible versions.",
   "type": "module",
@@ -88,5 +87,17 @@
     "esbuild": "0.28.2",
     "typescript": "5.7.3",
     "zod": "4.6.6"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-atlas-universe.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-atlas-universe#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-atlas-universe/issues"
   }
 }
