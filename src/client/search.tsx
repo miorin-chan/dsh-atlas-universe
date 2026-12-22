@@ -2,7 +2,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { FC, KeyboardEvent, ReactNode, RefObject } from 'react'
 import { matches, type DiscoveryEntry } from '../lib/discovery.js'
 import type { Text } from './labels.js'
-import { Group } from './parts.js'
+import { Group, type Unfolding } from './parts.js'
 
 export type Status = 'on' | 'off' | 'missing' | 'notInstalled' | 'unknown'
 export type Entry = DiscoveryEntry & { installed: boolean; status: Status; icon?: string }
@@ -34,6 +34,8 @@ export interface SearchExtension {
     field: RefObject<HTMLInputElement | null>
     clear: () => void
     openPackage: (name: string) => void
+    /** What a result unfolds beneath itself. Without it, the row opens the native details. */
+    unfold: (name: string) => Unfolding | undefined
     openDiscovery: (name: string) => void
     /** The end of a row for a series member that is not installed. */
     offer: (name: string) => ReactNode

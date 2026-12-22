@@ -16,9 +16,11 @@ You can disable **Universe Modular Improvement Plan** in **Plugins**.
 
 **Series** lists every Atlas feature by purpose, and you can read about missing ones offline.
 Search for `old title`, or choose a purpose under **Filter**.
-Click a row for its description or native detail page, or **Install** at the end of a missing one.
-**Other DSH plugins** lists everything else.
+Click an installed plugin to unfold its settings below the row, and again to fold them.
+Several can stay open at once. Click a missing one for its description, or **Install** at the end of its row.
+**Other DSH plugins** lists everything else and also unfolds the version, source and bundled documentation.
 Atlas version checks exclude these plugins.
+To uninstall a plugin or manage its components, choose **View plugin details** at the end of the unfolded part.
 
 - Enable the updated **Plugin search** for a switch on every installed row,
   and a way to uninstall disabled third-party plugins there.
@@ -27,7 +29,7 @@ Atlas version checks exclude these plugins.
   Each column scrolls on its own.
   **Show Profile** hides or restores the column, and this browser remembers the choice.
   Turn on **Two-way locate**, then click an entry in either column to scroll the other one to its counterpart.
-  Click again for the next match. Entries open their details again once you turn it off.
+  Click again for the next match. Entries unfold their settings again once you turn it off.
   On a narrow page, open the **Profile** view instead.
   **Open in Settings** beside the Profile heading leads to the same page in Settings,
   and **Open Universe** there leads back.

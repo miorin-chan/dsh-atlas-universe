@@ -37,6 +37,42 @@
 网格末尾另加一行，伸进这段内边距，否则列表滚到底时右栏会被顶上去。
 找不到这个容器时，右栏按平时的方式固定，定位仍然可用。
 
+## Hack：在列表中显示插件的设置面板
+
+插件把设置面板登记在 `plugins.bundle.config` 插槽，DSH 只允许原生插件页渲染这个插槽，也没有公开接口让别处显示。
+[panels.ts](../src/client/panels.ts) 因此把每个面板再登记一份，放进万物自己的私有插槽。
+面板仍由 DSH 渲染，翻译、注入、状态和错误隔离都与原生页相同，万物不复制也不改写面板代码。
+
+万物用 `registerFactory` 定义 `dsh-atlas-universe.plugin-panel`，
+它的子插槽 `dsh-atlas-universe.plugin-config` 存放这些副本。
+登记项变化时逐个对照，只替换变过的，其余面板不会重新挂载。
+卸载时随 factory 一起移除，不改动原来的登记。
+
+依赖的内部细节，均来自 `@deepseek-ai/dsh-client-ui-slots` 和插件页：
+
+- `slots.entriesOfSlot()` 返回每个包当前生效的登记项，其中的 `component`、`locale`、
+  `inject` 和 `store` 可以原样再登记一次。
+- 面板只接收 `view: 'page'`，不依赖插件页传入的其他内容。
+- `registerFactory` 接受 `children`，标签页的 `renderFactorySlot` 能渲染它。
+- `settings.section` 的登记项带有 `module`，万物据此找到插件自己的设置页，再用 `settings.section.view` 显示。
+
+同一个面板可能同时挂载两份，例如列表和搜索结果都展开了它，各自的未保存输入互不影响。
+`inject` 会为副本再执行一次。自己声明了子插槽的面板不能登记两次，因此不转接。
+
+以下情况点击整行会退回原生详情：
+
+- 面板声明了子插槽，或再次登记时抛错。
+  只影响这一个插件，抛错时在控制台留下警告。
+- `registerFactory` 不存在或拒绝定义。
+  所有插件都退回，并留下一条警告。
+
+面板在渲染时出错，由 DSH 的错误边界在原位提示，「查看插件详情」仍然可用。
+系列插件的面板靠容器上的 `data-dsh-aggregate-member` 切换到嵌套样式，省去重复的标题。
+
+生态外插件的说明文档用 `pluginManager.readBundleDetail` 读取，与原生详情相同，已安装的包只读本地文件。
+宿主要求传入第三个参数，尽管类型把它标为可选。
+文档旁的图片由宿主的 `api/plugin-manager/detail-file` 提供，这个地址没有公开说明，失效时只是图片不显示。
+
 ## Hack：选中万物页签
 
 DSH 0.3.0-rc.4 的 `pluginNavigation` 能打开插件列表、插件详情和内置设置，但每个方法都会切到「已安装」。
@@ -60,6 +96,10 @@ DSH 0.3.0-rc.4 的 `pluginNavigation` 能打开插件列表、插件详情和内
 
 1. 先看 `pluginNavigation` 是否已能选中插件贡献的页签。
    能就改用它，并删除 `open-tab.ts` 和本节说明。
-2. 否则在工作区根目录运行 `node tools/atlas-leaf-pilot/universe-links.mts`，在一次性 DSH Web 中核对往返跳转和双向定位。
+2. 看 DSH 是否已能在别处显示插件的设置面板。
+   能就改用它，并删除 `panels.ts` 中的转接和对应说明。
+3. 在工作区根目录运行以下脚本，在一次性 DSH Web 中核对：
+   - `node tools/atlas-leaf-pilot/universe-settings.mts` 检查展开、保存、启停、说明文档和退回。
+   - `node tools/atlas-leaf-pilot/universe-links.mts` 检查往返跳转和双向定位。
 
-[客户端测试](../test/client.test.mts)覆盖页签选择、嵌入判断和各种失效情形的回退。
+[客户端测试](../test/client.test.mts)覆盖页签选择、嵌入判断、面板转接和各种失效情形的回退。

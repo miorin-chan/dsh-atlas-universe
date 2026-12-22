@@ -12,6 +12,7 @@ import { LABELS, type Key } from './labels.js'
 import { createStore, type Store } from './store.js'
 import { Browser, type Session } from './browser.js'
 import { tabSelector } from './open-tab.js'
+import { createPanels } from './panels.js'
 import { registerPluginTab } from './plugin-tab.js'
 import { createProfileSection, type RenderFactory } from './profile.js'
 import type { SearchExtension } from './search.js'
@@ -38,6 +39,7 @@ export function apply(ctx: Context) {
   })
   const session: Session = { query: '' }
   const useProfileSection = createProfileSection(ctx)
+  const usePanels = createPanels(ctx, PACKAGE)
   let extension: SearchExtension | undefined
   const listeners = new Set<() => void>()
   const subscribe = (listener: () => void) => {
@@ -72,11 +74,12 @@ export function apply(ctx: Context) {
     const install = props.useRemoteAccess('pluginManager/installBundle')
     const remove = props.useRemoteAccess('pluginManager/removeBundle')
     const profile = useProfileSection()
+    const panels = usePanels()
     const detail = 'view' in props
     if (!list || (detail && props.view !== 'page')) return null
     return createElement(Browser, {
       ctx, search, session, useRemoteAccess: props.useRemoteAccess, canInstall: install,
-      profile: detail || !profile ? undefined : props.renderFactorySlot,
+      profile: detail || !profile ? undefined : props.renderFactorySlot, panels, render: props.renderFactorySlot,
       t, store, detail, locale: locale.active, canApply: install && remove,
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,
     })

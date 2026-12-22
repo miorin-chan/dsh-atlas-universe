@@ -13,7 +13,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-const SECTION = 'atlas-profile'
+/** The settings page of Profile. It has its own place on this page. */
+export const SECTION = 'atlas-profile'
 export type RenderFactory = PropsRenderFactories['renderFactorySlot']
 
 /** Follow whether Profile currently contributes its settings page. It can be disabled at any time. */

@@ -8,10 +8,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 import type { Member } from '../lib/protocol.js'
+import { Inside } from './inside.js'
 import { useInstall } from './install.js'
 import { Maintenance, type Props } from './maintenance.js'
 import { Exceptions, groupOf, isNotable, pressing, waiting } from './members.js'
-import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled } from './parts.js'
+import type { Panels } from './panels.js'
+import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled, type Unfolding } from './parts.js'
 import { ProfileSettings, type RenderFactory } from './profile.js'
 import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
@@ -20,11 +22,16 @@ import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
 
 const self = '@miorin/dsh-atlas-universe'
+const PROFILE = '@miorin/dsh-atlas-profile'
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
 type View = 'waiting' | 'series' | 'others' | 'settings'
 /** Native details unmount the tab. Keep its place for the way back. */
-export interface Session { query: string; view?: View; topic?: number; state?: string }
+export interface Session {
+  query: string; view?: View; topic?: number; state?: string
+  /** Rows that are open in the list, and in the results that cover it. */
+  unfolded?: readonly string[]; found?: readonly string[]
+}
 interface BrowserProps extends Omit<Props, 'about'> {
   ctx: Context
   search?: SearchExtension
@@ -33,6 +40,9 @@ interface BrowserProps extends Omit<Props, 'about'> {
   canInstall: boolean
   /** Present only while Profile contributes a settings page that this DSH can render elsewhere. */
   profile?: RenderFactory
+  /** Settings that rows can show beneath themselves. Missing when this DSH does not allow it. */
+  panels?: Panels
+  render?: RenderFactory
 }
 type TabProps = BrowserProps & Pick<Props, 'about'>
 
@@ -127,12 +137,15 @@ function Home({ props, catalog, wide, asked, answered }: {
   /** The user has just asked for a version check and expects to see what it finds. */
   asked: boolean; answered: () => void
 }) {
-  const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall } = props
-  const { snapshot, sending, disconnected, destination, link } = useSyncExternalStore(store.subscribe, store.read)
+  const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall, panels, render } = props
+  const { snapshot, sending, disconnected, destination, link, compare } = useSyncExternalStore(store.subscribe, store.read)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
-  const [{ query, view: chosen, topic, state }, mirror] = useState<Session>(() => ({ ...session }))
+  const [{ query, view: chosen, topic, state, unfolded = [], found = [] }, mirror] = useState<Session>(() => ({ ...session }))
+  const asking = (request: Session) => !!request.query.trim() || !!request.state
   function update(patch: Partial<Session>) {
     Object.assign(session, patch)
+    // The next question starts with folded results.
+    if (!asking(session)) session.found = undefined
     mirror({ ...session })
   }
   // While both sides are linked, every row leads to its settings instead of its details.
@@ -150,7 +163,7 @@ function Home({ props, catalog, wide, asked, answered }: {
   ]
   const view = chosen && views.includes(chosen) ? chosen : 'series'
   const category = topic === undefined ? undefined : topics[topic]
-  const { list, retry } = useBundles(ctx, !search || view === 'others')
+  const { list, retry } = useBundles(ctx, !search || view === 'others' || asking(session) || unfolded.some(name => !members.has(name)))
   const others = useMemo(() => otherBundles(ctx, list ?? []), [ctx, list, locale])
 
   // Decide where to start only once. Later changes must not move the page under the user.
@@ -184,8 +197,32 @@ function Home({ props, catalog, wide, asked, answered }: {
     else leave({ view: next })
   }
 
-  const openEntry = (entry: Entry) => link ? store.pick(entry.name) : entry.status === 'missing' ? store.service.open(entry.name)
-    : entry.installed || !members.has(entry.name) ? openPackage(entry.name) : store.preview(entry.name)
+  /** Installed plugins unfold in place. A row that cannot leads to the native details instead. */
+  function unfold(name: string, where: 'unfolded' | 'found' = 'unfolded'): Unfolding | undefined {
+    const member = installed.get(name), bundle = list?.find(item => item.name === name)
+    if (!panels || !render || name === self || panels.stuck.has(name)) return
+    if (members.has(name) ? !member || member.recovery : list && (!bundle || bundle.availability === 'missing')) return
+    const names = where === 'found' ? found : unfolded, open = names.includes(name)
+    return {
+      expanded: link ? undefined : open,
+      toggle: () => link ? store.pick(name) : update({ [where]: open ? names.filter(item => item !== name) : [...names, name] }),
+      body: <Unfold open={open} keep><Inside {...{ name, ctx, t, locale, panels, render, useRemoteAccess }} enabled={(member ?? bundle)?.enabled}
+        bundle={member ? undefined : bundle} elsewhere={name === PROFILE && profile ? beside() : undefined} openDetails={() => props.openPackage(name)} /></Unfold>,
+    }
+  }
+  /** Profile already has a place here, so its own row only leads there. */
+  const beside = () => <>
+    <p className="uv-note">{t('profileSettings')}</p>
+    {!(wide && compare) && <Button variant="outline" size="sm" className="uv-leave" onClick={() => wide ? store.compare(true) : show('settings')}>
+      {t(wide ? 'compare' : 'settings')}</Button>}
+  </>
+  function openEntry(entry: Entry, unfolding?: Unfolding) {
+    if (link) store.pick(entry.name)
+    else if (entry.status === 'missing') store.service.open(entry.name)
+    else if (unfolding) unfolding.toggle()
+    else if (entry.installed || !members.has(entry.name)) openPackage(entry.name)
+    else store.preview(entry.name)
+  }
   function trailing(entry: Entry, control: SearchAnswer['control']) {
     if (entry.status === 'notInstalled' && members.has(entry.name) && canInstall && snapshot && !snapshot.error) {
       return <Button variant="outline" size="sm" disabled={sending || snapshot.phase !== 'idle'} aria-label={`${t('install')} ${entry.title}`}
@@ -194,10 +231,10 @@ function Home({ props, catalog, wide, asked, answered }: {
     const own = entry.status === 'missing' || entry.status === 'notInstalled' ? undefined : control?.(entry.name, entry.title)
     return own === undefined ? <Tag tone={tones[entry.status]}>{t(entry.status)}</Tag> : own
   }
-  const rows = (entries: readonly Entry[], control?: SearchAnswer['control']) => <ul className="uv-list">{entries.map(entry => {
-    const member = installed.get(entry.name)
+  const rows = (entries: readonly Entry[], control?: SearchAnswer['control'], where?: 'found') => <ul className="uv-list">{entries.map(entry => {
+    const member = installed.get(entry.name), unfolding = unfold(entry.name, where)
     return <Card key={entry.name} name={entry.name} icon={entry.icon} title={entry.title} description={entry.description}
-      tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry)} action={trailing(entry, control)}
+      tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry, unfolding)} unfolding={unfolding} action={trailing(entry, control)}
       focus={target?.name === entry.name ? target : undefined} />
   })}</ul>
   const feedback = list === null ? <div className="uv-alert" role="alert"><StateDot state="warning" /><span>{t('offline')}</span>
@@ -244,8 +281,9 @@ function Home({ props, catalog, wide, asked, answered }: {
   return search
     ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
-      openPackage={openPackage} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
-    : <BasicSearch {...request} others={others} feedback={feedback} rows={rows} open={openEntry} t={t} />
+      openPackage={openPackage} unfold={name => unfold(name, 'found')} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
+    : <BasicSearch {...request} others={others} feedback={feedback} rows={entries => rows(entries, undefined, 'found')}
+        open={entry => openEntry(entry, unfold(entry.name, 'found'))} t={t} />
 }
 
 /** The pane starts below the page header. End it inside the window so that Profile's apply bar stays in view. */

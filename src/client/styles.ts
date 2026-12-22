@@ -86,11 +86,12 @@ export const styles = `
 .uv-count { margin-inline-start: 6px; font-weight: 400; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
 .uv-chevron { display: inline-flex; flex: none; color: var(--dsw-alias-label-tertiary); }
 .uv-chevron .uv-turned { transform: rotate(180deg); }
+.uv-chevron .uv-lowered { transform: rotate(90deg); }
 
 .uv-list, .uv-changes { margin: 0; padding: 0; list-style: none; }
 .uv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.uv-row { min-width: 0; margin-inline: -8px; border-radius: var(--dsw-radius-xl); }
-.uv-card { position: relative; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px; border-radius: inherit; scroll-margin-block: 72px; }
+.uv-row { min-width: 0; margin-inline: -8px; }
+.uv-card { position: relative; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px; border-radius: var(--dsw-radius-xl); scroll-margin-block: 72px; }
 .uv-open, .uv-static { display: flex; flex: 1 1 200px; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 0; text-align: start; }
 .uv-open { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* The whole card opens the row. Sibling controls stay above it with their own targets. */
@@ -114,6 +115,10 @@ export const styles = `
 .uv-version { font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
 .uv-version[data-change] { color: var(--dsw-alias-label-primary); }
 .uv-description { overflow: hidden; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-tertiary); text-overflow: ellipsis; white-space: nowrap; }
+/* What a row unfolds lines up with its text. The search plugin leaves this part to Universe. */
+.uv-inside { padding: 4px 8px 20px 62px; }
+.uv-inside > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.uv-leave { align-self: flex-start; gap: 4px; }
 .uv-facts { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; line-height: 18px; }
 .uv-facts > div { display: contents; }
 .uv-facts dt { color: var(--dsw-alias-label-tertiary); }
@@ -147,9 +152,12 @@ export const styles = `
 .uv-changes small { flex-basis: 100%; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
 
 @media (hover: hover) {
-  .uv-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .uv-card:has(> .uv-open):hover { background: var(--dsw-alias-interactive-bg-hover); }
 }
 .uv-card:has(> .uv-open:active) { background: var(--dsw-alias-interactive-bg-active); }
+@media (max-width: 520px) {
+  .uv-inside { padding-inline-start: 8px; }
+}
 @media (pointer: coarse) {
   .uv-choice { min-height: 36px; }
   .uv-input input { font-size: 16px; }
@@ -161,12 +169,14 @@ export const styles = `
   .dsh-universe, .uv-dialog { --uv-motion: var(--ds-transition-duration, .2s) var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1)); }
   .uv-chevron svg { transition: transform .16s ease; }
   .uv-progress::-webkit-progress-value { transition: inline-size .2s ease; }
-  .uv-row, .uv-card { transition: background-color .12s ease; }
+  .uv-card { transition: background-color .12s ease; }
   .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
   .uv-view > .uv-bar { animation-name: uv-rise; }
   .uv-aside { transition: opacity var(--uv-motion), transform var(--uv-motion); }
   .uv-aside[inert] { opacity: 0; transform: translateX(8px); }
-  .uv-unfold { interpolate-size: allow-keywords; overflow-y: clip; transition: height var(--uv-motion), opacity var(--uv-motion); }
+  .uv-unfold { interpolate-size: allow-keywords; transition: height var(--uv-motion), opacity var(--uv-motion); }
+  /* At rest nothing clips the menus and focus rings of the settings inside. */
+  .uv-unfold:is([inert], [data-opening]) { overflow-y: clip; }
   .uv-unfold[inert] { height: 0; opacity: 0; }
   @starting-style {
     .uv-unfold[data-opening] { height: 0; opacity: 0; }

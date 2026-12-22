@@ -6,6 +6,7 @@ import { act, create } from 'react-test-renderer'
 
 let registration
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+globalThis.document ??= { baseURI: 'http://dsh.test/' }
 globalThis.window = { __ModuleLoader__: { load(entry) { registration = entry } } }
 await import('../client.js')
 const load = createRequire(import.meta.url)
@@ -21,6 +22,10 @@ const primitives = new Proxy({
   Menu: ({ open, anchor, items, footer = [], selectedIds, onSelect }) => h('div', {}, anchor, open && h('div', { role: 'menu' },
     [...items, ...footer].map(({ id, type, label, text }) => type ? h('span', { key: id }, text)
       : h('button', { key: id, role: 'menuitemradio', 'aria-checked': selectedIds.includes(id), onClick: () => onSelect(id) }, label)))),
+  DetailDocument: ({ state, images, onRetry }) => h('article', { onReset: onRetry, 'data-image': images?.resolve('a b.png'), 'data-remote': images?.resolve('https://x.test/a.png') },
+    state.status, state.status === 'ready' ? state.markdown : state.message),
+  detailDocumentState: read => read ?? { status: 'loading' },
+  useDetailDocumentLabels: labels => labels,
 }, { get: (known, name) => known[name] ?? 'svg' })
 const plugin = registration.factory(id => {
   if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
@@ -45,9 +50,10 @@ const checked = { ...base, members: base.members.map((m, index) => index < 3 ? {
 const active = (phase, snapshot = base) => ({ ...snapshot, phase, progress: { total: 4, completed: 1, stopping: false } })
 function text(node) { return typeof node === 'string' ? node : node.children?.map(text).join('') ?? '' }
 
-function mount(context, initial = base) {
-  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = [], sections = [], pages = []
-  const services = new Map()
+const PANEL = 'dsh-atlas-universe.plugin-panel', COPY = 'dsh-atlas-universe.plugin-config'
+function mount(context, initial = base, { factoryless = false } = {}) {
+  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = [], sections = [], pages = [], documents = []
+  const services = new Map(), panels = [], parts = [], factories = new Map(), copies = new Map()
   function listen(event, fn) {
     const previous = events.get(event)
     events.set(event, () => { previous?.(); fn() })
@@ -60,19 +66,39 @@ function mount(context, initial = base) {
     on: listen,
     inject([key], fn) { services.set(key, value => fn({ get: () => value })) },
     provide(key, value) { assert.equal(key, 'atlasUniverse'); api = value },
-    remote: { $on: listen, pluginManager: { async listBundles() { return { ok: true, value: bundles } } } },
+    remote: { $on: listen, pluginManager: { async listBundles() { return { ok: true, value: bundles } },
+      async readBundleDetail(name, _locale, options) {
+        assert.deepEqual(options, { npmFileSources: [] }, 'the host refuses a request without this argument')
+        return documents.shift() ?? { ok: true, value: { status: 'found', path: 'docs/README.md', markdown: `关于 ${name}` } }
+      } } },
     locale: {
       register(_key, value) { labels = value; return () => { labels = undefined } },
-      bind() { return (key, args = {}) => labels[language.active][key].replace(/\{(\w+)\}/g, (_, name) => args[name]) },
+      bind(namespace) { return (key, args = {}) => namespace === 'pluginManager' ? key : labels[language.active][key].replace(/\{(\w+)\}/g, (_, name) => args[name]) },
       getSnapshot: () => language, subscribe: () => () => {},
       resolveText: value => typeof value === 'string' ? value : value[language.active],
     },
     slots: {
       inject(_name, fn) { return fn() },
-      register(options, component) { slots.set(options.name, { options, component }); return () => slots.delete(options.name) },
+      register(options, component) {
+        if (options.name === COPY) {
+          assert.ok(factories.has(PANEL), 'the slot exists only while its factory does')
+          assert.ok(!copies.has(options.key))
+          if (component === 'refused') throw new Error('refused')
+          copies.set(options.key, { options, component })
+          return () => copies.delete(options.key)
+        }
+        slots.set(options.name, { options, component })
+        return () => slots.delete(options.name)
+      },
+      ...(factoryless ? {} : { registerFactory(options, component) {
+        assert.deepEqual(options, { name: PANEL, scope: 'root', children: { [COPY]: { kind: 'keyed', scope: 'root' } } })
+        factories.set(PANEL, component)
+        return () => { factories.delete(PANEL); copies.clear() }
+      } }),
       subscribe: (name, fn) => listen(`slot:${name}`, fn),
-      entriesOfSlot: name => name === 'main' ? pages : [],
-      entries: name => name === 'settings.section' ? sections.map(id => ({ options: { id } })) : [],
+      entriesOfSlot: name => name === 'main' ? pages : name === 'plugins.bundle.config' ? panels : [],
+      entries: name => name === 'settings.section' ? sections.map(item => typeof item === 'string' ? { options: { id: item } } : item)
+        : name === 'plugins.row.config' ? parts.map(key => ({ options: { key } })) : [],
     },
     pluginNavigation: { openBundle: name => opened.push(name), openList: () => opened.push('list') },
   }
@@ -111,11 +137,11 @@ function mount(context, initial = base) {
   const show = view => act(async () => { views().find(node => node.props['data-view'] === view).props.onClick() })
   const view = () => views().find(node => node.props['aria-pressed'])?.props['data-view']
   /** Rows on screen. Results cover the list, which stays mounted underneath. */
-  const cards = () => {
+  const front = () => {
     const covering = all('div').filter(node => node.props['data-results'] !== undefined)
-    return (covering.length ? covering : [tree.root]).flatMap(node =>
-      node.findAll(item => typeof item.type === 'string' && item.props['data-package']))
+    return covering.length ? covering : [tree.root]
   }
+  const cards = () => front().flatMap(node => node.findAll(item => typeof item.type === 'string' && item.props['data-package']))
   const names = () => cards().map(node => node.props['data-package'])
   const open = name => act(async () => { cards().find(node => node.props['data-package'] === name).props.onClick() })
   const choose = async label => {
@@ -128,8 +154,26 @@ function mount(context, initial = base) {
     globalThis.__DSH_TRANSPORT__ = transport
   }
   context.after(dispose)
-  return { views, show, view, cards, names, open, choose, render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, pages, unmount,
+  /** What DSH draws for a factory slot: a copied panel, or a settings page by its id. */
+  const factory = (name, props) => {
+    if (name !== PANEL) return h('form', { id: props.id, onReset: props.close })
+    return h(factories.get(PANEL), { ...props, renderSlot(slot, owner, { entryKey }) {
+      assert.equal(slot, COPY)
+      return h(copies.get(entryKey).component, owner)
+    } })
+  }
+  /** Other plugins register before or after Universe. */
+  const contribute = (...entries) => { panels.push(...entries); return changed('plugins.bundle.config') }
+  const changed = slot => act(async () => ui.events.get(slot === 'bundles' ? 'plugin-manager/changed' : `slot:${slot}`)())
+  /** The part beneath a row, and whether the row says that it is open. */
+  const inside = name => {
+    const item = front().flatMap(node => node.findAllByProps({ className: 'uv-row' })).find(node => node.findAll(part => part.type === 'button' && part.props['data-package'] === name).length)
+    const [body] = item.findAllByProps({ className: 'uv-unfold' })
+    return { body, open: item.findAll(part => part.props['data-package'] === name && typeof part.type === 'string')[0].props['aria-expanded'], text: body && text(body) }
+  }
+  const ui = { factory, changed, contribute, inside, panels, parts, copies, factories, documents, views, show, view, cards, names, open, choose, render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, pages, unmount,
     labels: () => labels, content: () => text(tree.root) }
+  return ui
 }
 
 test('native tab, package navigation and all eight complete dictionaries dispose cleanly', async context => {
@@ -416,6 +460,135 @@ test('one list carries installed and missing members alike, and search or a purp
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
+const tool = '@other/tool'
+function panel(name, key = name, extra = {}) {
+  return { component: () => h('fieldset', { name }), options: { key }, locale: `${name}-locale`, inject: { from: name }, store: `${name}-store`, ...extra }
+}
+
+test('rows unfold the panel that each plugin registered, several at a time, and keep it while folded', async context => {
+  const ui = mount(context, { ...base, members: [row(draft), row(history), row('@miorin/dsh-atlas-profile')] })
+  await ui.contribute(panel(draft), panel(pkg))
+  await ui.render('plugins.tab', undefined, { factory: ui.factory })
+  assert.deepEqual([...ui.copies.keys()], [draft], 'Universe does not copy itself')
+  assert.deepEqual(ui.copies.get(draft).options, { name: COPY, key: draft, locale: `${draft}-locale`, inject: { from: draft }, store: `${draft}-store` })
+  assert.deepEqual([ui.inside(draft).open, ui.inside(draft).body], [false, undefined])
+  await ui.open(draft)
+  await ui.open(history)
+  assert.deepEqual([ui.inside(draft).open, ui.inside(history).open, ui.opened], [true, true, []])
+  assert.equal(ui.inside(draft).body.findByType('fieldset').props.name, draft)
+  assert.equal(ui.inside(draft).body.findAllByProps({ 'data-dsh-aggregate-member': draft }).length, 1)
+  assert.equal(ui.inside(draft).body.findAllByType('article').length, 0, 'the card already introduces a series member')
+  assert.match(ui.inside(history).text, /^没有可以在这里调整的设置/)
+  assert.equal(ui.inside('@miorin/dsh-session-unread').open, undefined, 'nothing to unfold before it is installed')
+
+  await ui.open(draft)
+  const folded = ui.inside(draft)
+  assert.deepEqual([folded.open, folded.body.props.hidden, folded.body.props.inert], [false, true, true])
+  assert.equal(folded.body.findAllByType('fieldset').length, 1, 'unsaved input survives')
+  await ui.open(draft)
+  await act(async () => ui.inside(draft).body.findAllByType('button').at(-1).props.onClick())
+  assert.deepEqual(ui.opened, [draft])
+  await ui.unmount()
+  await ui.render('plugins.tab', undefined, { factory: ui.factory })
+  assert.deepEqual([ui.inside(draft).open, ui.inside(history).open], [true, true], 'returning from the details finds them open')
+
+  await ui.open('@miorin/dsh-atlas-profile')
+  assert.match(ui.inside('@miorin/dsh-atlas-profile').text, /没有可以在这里调整的设置/)
+  ui.sections.push({ options: { id: 'atlas-profile' }, module: '@miorin/dsh-atlas-profile' })
+  await ui.changed('settings.section')
+  const profile = ui.inside('@miorin/dsh-atlas-profile')
+  assert.match(profile.text, /它的设置就在「配置」中/)
+  assert.equal(profile.body.findAllByType('form').length, 0, 'its page has one place only')
+  await act(async () => profile.body.findAllByType('button')[0].props.onClick())
+  assert.equal(ui.view(), 'settings')
+})
+
+test('an open row follows its plugin through disabling, enabling, replacing and removing the panel', async context => {
+  const ui = mount(context, { ...base, members: [row(draft, { enabled: false })] })
+  await ui.render('plugins.tab', undefined, { factory: ui.factory })
+  await ui.show('series')
+  await ui.open(draft)
+  assert.match(ui.inside(draft).text, /停用期间不加载设置/)
+  await ui.contribute(panel(draft))
+  assert.equal(ui.inside(draft).body.findAllByType('fieldset').length, 1)
+  const [, first] = [...ui.copies.entries()][0]
+  await ui.changed('plugins.bundle.config')
+  assert.equal(ui.copies.get(draft), first, 'an unrelated change keeps the panel in place')
+  ui.panels[0] = panel('replaced', draft)
+  await ui.changed('plugins.bundle.config')
+  assert.equal(ui.inside(draft).body.findByType('fieldset').props.name, 'replaced')
+  ui.panels.pop()
+  await ui.changed('plugins.bundle.config')
+  assert.equal(ui.copies.size, 0)
+  assert.match(ui.inside(draft).text, /停用期间不加载设置/)
+  await ui.contribute(panel(draft))
+  await ui.dispose()
+  assert.deepEqual([ui.copies.size, ui.factories.size], [0, 0])
+})
+
+test('a panel that cannot be shown here leads to the native details', async context => {
+  const warned = context.mock.method(console, 'warn', () => {})
+  const nested = panel(draft, draft, { children: { 'draft.parts': { kind: 'list' } } })
+  const refused = panel(history, history, { component: 'refused' })
+  for (const [entry, warnings] of [[nested, 0], [refused, 1]]) {
+    const name = entry.options.key, ui = mount(context, { ...base, members: [row(name), row('@miorin/dsh-session-unread')] })
+    await ui.contribute(entry, panel('@miorin/dsh-session-unread'))
+    await ui.render('plugins.tab', undefined, { factory: ui.factory })
+    assert.equal(warned.mock.callCount() > 0, warnings > 0)
+    assert.equal(ui.inside(name).open, undefined)
+    await ui.open(name)
+    assert.deepEqual(ui.opened, [name])
+    await ui.open('@miorin/dsh-session-unread')
+    assert.deepEqual([ui.opened.length, ui.inside('@miorin/dsh-session-unread').open], [1, true], 'the others still unfold')
+    await ui.dispose()
+    warned.mock.resetCalls()
+  }
+  const old = mount(context, { ...base, members: [row(draft)] }, { factoryless: true })
+  assert.equal(warned.mock.callCount(), 1)
+  await old.render('plugins.tab', undefined, { factory: old.factory })
+  assert.equal(old.inside(draft).open, undefined)
+  await old.open(draft)
+  assert.deepEqual(old.opened, [draft])
+})
+
+test('other plugins add their version, source and document, wherever they are found', async context => {
+  const ui = mount(context, { ...base, members: [row(draft)] })
+  const bundle = { name: tool, installed: true, enabled: true, version: '2.0.0', source: 'npm:tool', meta: { title: { zh: '工具' } }, rows: [{ rowId: 'one', moduleName: '@other/tool-page' }] }
+  ui.bundles.push(bundle, { ...bundle, name: '@other/absent', availability: 'missing', meta: { title: { zh: '缺失' } } })
+  ui.parts.push(`${tool}#one`)
+  ui.sections.push({ options: { id: 'tool-page' }, module: '@other/tool-page' }, { options: { id: 'unrelated' }, module: '@other/elsewhere' })
+  await ui.changed('plugins.row.config')
+  ui.documents.push({ ok: false })
+  await ui.render('plugins.tab', undefined, { factory: ui.factory })
+  await ui.show('others')
+  await ui.open(tool)
+  const seen = ui.inside(tool)
+  assert.deepEqual(seen.body.findAllByType('form').map(node => node.props.id), ['tool-page'], 'a settings page of one of its modules')
+  assert.match(seen.text, /部分组件的设置在插件详情中.*2\.0\.0.*npm:tool.*error/s)
+  assert.doesNotMatch(seen.text, /没有可以在这里调整/)
+  await act(async () => seen.body.findByType('article').props.onReset())
+  const article = ui.inside(tool).body.findByType('article')
+  assert.equal(text(article), `ready关于 ${tool}`)
+  const image = new URL(article.props['data-image'])
+  assert.deepEqual([image.origin, Object.fromEntries(image.searchParams)], ['http://dsh.test', { bundle: tool, document: 'docs/README.md', path: 'a b.png' }])
+  assert.equal(article.props['data-remote'], undefined)
+
+  await search(ui, '工具')
+  assert.equal(ui.inside(tool).open, false, 'results start folded')
+  await ui.open(tool)
+  assert.equal(ui.inside(tool).open, true)
+  await search(ui, '')
+  await search(ui, '工具')
+  assert.equal(ui.inside(tool).open, false)
+  await search(ui, '')
+  assert.equal(ui.inside(tool).open, true, 'the list is as it was left')
+  assert.deepEqual(ui.opened, [])
+  await ui.unmount()
+
+  await ui.render('plugins.tab', key => key !== 'pluginManager/readBundleDetail', { factory: ui.factory })
+  assert.equal(ui.inside(tool).body.findAllByType('article').length, 0, 'no document without access')
+})
+
 test('the trailing slot offers an installation only where it can be reviewed, and otherwise says how things stand', async context => {
   const missing = row('@miorin/dsh-session-unread', { recovery: true })
   const ui = mount(context, { ...base, members: [row(draft, { enabled: false }), missing] })
@@ -507,6 +680,37 @@ test('the search service answers the one field with its own results, statuses an
   assert.equal(fields()[0].props.value, '草稿', 'basic search takes over the same question')
   assert.ok(ui.names().includes(draft))
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
+})
+
+test('the search service unfolds a result, and follows clicks to Profile while both sides are linked', async context => {
+  withBrowser(context)
+  const ui = mount(context, { ...base, members: [row(draft), row(pkg)] })
+  let props
+  const Engine = value => {
+    props = value
+    const unfolding = value.unfold(draft)
+    return value.children({ results: value.query && h('main', { 'aria-expanded': unfolding.expanded }, unfolding.body) })
+  }
+  await ui.contribute(panel(draft))
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: ui.factory })
+  await act(async () => { ui.services.get('atlasPluginSearch')({ Engine }) })
+  await ui.show('series')
+  await search(ui, '草稿')
+  const main = () => ui.all('main')[0]
+  assert.deepEqual([props.unfold(pkg), props.unfold(history)], [undefined, undefined], 'neither Universe nor a missing plugin')
+  await act(async () => props.unfold(draft).toggle())
+  assert.deepEqual([main().props['aria-expanded'], main().findAllByType('fieldset').length], [true, 1])
+  props.openPackage(draft)
+  assert.deepEqual(ui.opened.splice(0), [draft], 'components still open the details')
+
+  await act(async () => { ui.api.follow(() => undefined) })
+  await ui.click('双向定位')
+  assert.equal(main().props['aria-expanded'], undefined)
+  await act(async () => props.unfold(draft).toggle())
+  assert.match(ui.content(), /在配置中没有对应的设置/)
+  assert.equal(main().findAllByType('fieldset').length, 1, 'locating leaves open settings alone')
+  assert.deepEqual(ui.opened, [])
 })
 
 for (const mode of ['plugins.bundle.config', 'plugins.tab']) test(`only confirm this preview in ${mode}`, async context => {
@@ -761,7 +965,7 @@ test('linked columns lead to each other, take turns between several matches and 
   await ui.click('双向定位')
   assert.equal(ui.api.linked(), false)
   await ui.open(draft)
-  assert.deepEqual([ui.opened, asked.length], [[draft], 4], 'rows open their details again')
+  assert.deepEqual([ui.opened, asked.length, ui.inside(draft).open], [[], 4, true], 'rows unfold again')
 
   for (const end of [() => ui.click('对照配置'), () => act(async () => detach())]) {
     await ui.click('双向定位')

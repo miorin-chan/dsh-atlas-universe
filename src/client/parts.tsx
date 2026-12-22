@@ -1,4 +1,4 @@
-import { IconChevronDownOutlineRegular, PluginArtworkDefault, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, PluginArtworkDefault, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { icons } from './discovery-icons.js'
 
@@ -27,35 +27,42 @@ function point(row?: Element | null) {
   lit = row?.animate?.([{ backgroundColor: color }, { backgroundColor: color, offset: .6 }, {}], 1800)
 }
 
+/** What a row holds beneath its card. `expanded` is missing while a click means something else. */
+export interface Unfolding { expanded?: boolean; toggle: () => void; body: ReactNode }
+
 /**
- * One card for every list. The whole row opens details, and the trailing slot holds the one action that fits.
+ * One card for every list. The whole row unfolds or opens details, and the trailing slot holds the one action that fits.
  * A card without `open` has nowhere to go, but can still be the target of a jump.
  */
-export function Card({ name, icon, title, note, tags, description, lead, action, open, focus }: {
+export function Card({ name, icon, title, note, tags, description, lead, action, open, unfolding, focus }: {
   name: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
-  lead?: ReactNode; action?: ReactNode; open?: () => void; focus?: { linked?: boolean }
+  lead?: ReactNode; action?: ReactNode; open?: () => void; unfolding?: Unfolding; focus?: { linked?: boolean }
 }) {
   const head = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!focus) return
-    if (focus.linked) return point(head.current?.closest('.uv-row'))
+    if (focus.linked) return point(head.current?.closest('.uv-card'))
     head.current?.focus({ preventScroll: true })
     head.current?.scrollIntoView({ block: 'center' })
   }, [focus])
   const content = <>
     <Artwork src={icon} />
     <span className="uv-copy">
-      <span className="uv-heading"><span className="uv-title">{title}</span>{note}{tags}</span>
+      <span className="uv-heading"><span className="uv-title">{title}</span>
+        {unfolding?.expanded !== undefined && <span className="uv-chevron" aria-hidden="true">
+          <IconChevronRightOutlineRegular size={12} className={unfolding.expanded ? 'uv-lowered' : undefined} /></span>}{note}{tags}</span>
       {description && <span className="uv-description">{description}</span>}
     </span>
   </>
   return <li className="uv-row"><div className="uv-card">
     {lead}
-    {open ? <button type="button" className="uv-open" data-package={name} ref={head as RefObject<HTMLButtonElement | null>} onClick={open}>{content}</button>
+    {open ? <button type="button" className="uv-open" data-package={name} ref={head as RefObject<HTMLButtonElement | null>}
+      aria-expanded={unfolding?.expanded} onClick={open}>{content}</button>
       : <span className="uv-static" data-package={name} ref={head} tabIndex={focus && -1}>{content}</span>}
     {action && <span className="uv-action">{action}</span>}
-  </div></li>
+  </div>{unfolding?.body}</li>
 }
+
 
 /** Follow `open` once the motion it starts on this element has ended. Keep closing content mounted until then. */
 export function useSettled(open: boolean, body: RefObject<Element | null>) {
@@ -72,13 +79,16 @@ export function useSettled(open: boolean, body: RefObject<Element | null>) {
 }
 
 /**
- * Fold content without keeping it mounted. The stylesheet owns the motion.
+ * Fold content. The stylesheet owns the motion. Closed content is unmounted, unless `keep` holds on to what was typed there.
  * Content that is open from the start, or opened with `still` for a jump, takes its full height at once.
  */
-export function Unfold({ open, still, children }: { open: boolean; still?: boolean; children: ReactNode }) {
+export function Unfold({ open, still, keep, children }: { open: boolean; still?: boolean; keep?: boolean; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null)
   const settled = useSettled(open, body)
-  return (open || settled) && <div className="uv-unfold" ref={body} inert={!open}
+  const seen = useRef(open)
+  if (open) seen.current = true
+  const shown = open || settled
+  return (shown || (keep && seen.current)) && <div className="uv-unfold" ref={body} hidden={!shown} inert={!open}
     data-opening={open && !settled && !still ? '' : undefined}>{children}</div>
 }
 
