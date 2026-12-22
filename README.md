@@ -7,7 +7,7 @@ Universe works on its own.
 
 ## Install from source
 
-Requires DSH 0.3.0-rc.4 or later. Run `pnpm install --frozen-lockfile` in this checkout to build the plugin.
+Run `pnpm install --frozen-lockfile` in this checkout to build the plugin.
 Select this directory in **Plugins → Add plugin**.
 Keep the directory in place while linked.
 You can disable **Universe Modular Improvement Plan** in **Plugins**.

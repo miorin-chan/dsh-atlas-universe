@@ -92,7 +92,7 @@
 
 ## Hack：选中万物页签
 
-DSH 0.3.0-rc.4 的 `pluginNavigation` 能打开插件列表、插件详情和内置设置，但每个方法都会切到「已安装」。
+当前 DSH 的 `pluginNavigation` 能打开插件列表、插件详情和内置设置，但每个方法都会切到「已安装」。
 插件贡献的页签只能在页面内部选中，因此 [open-tab.ts](../src/client/open-tab.ts) 改为读取插件页登记的状态。
 
 依赖的内部细节，均来自 `@deepseek-ai/dsh-client-ui-plugin-manager` 的客户端入口：
