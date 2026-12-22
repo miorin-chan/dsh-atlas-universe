@@ -45,12 +45,8 @@ export function Card({ name, icon, title, note, tags, description, lead, action,
   </div></li>
 }
 
-/**
- * Fold content without keeping it mounted. The stylesheet owns the motion, and closing content stays until it ends.
- * Content that is open from the start, or opened with `still` for a jump, takes its full height at once.
- */
-export function Unfold({ open, still, children }: { open: boolean; still?: boolean; children: ReactNode }) {
-  const body = useRef<HTMLDivElement>(null)
+/** Follow `open` once the motion it starts on this element has ended. Keep closing content mounted until then. */
+export function useSettled(open: boolean, body: RefObject<Element | null>) {
   const [settled, settle] = useState(open)
   useLayoutEffect(() => {
     if (open === settled) return
@@ -60,6 +56,16 @@ export function Unfold({ open, still, children }: { open: boolean; still?: boole
     void Promise.allSettled(motions.map(motion => motion.finished)).then(() => { if (current) settle(open) })
     return () => { current = false }
   }, [open, settled])
+  return settled
+}
+
+/**
+ * Fold content without keeping it mounted. The stylesheet owns the motion.
+ * Content that is open from the start, or opened with `still` for a jump, takes its full height at once.
+ */
+export function Unfold({ open, still, children }: { open: boolean; still?: boolean; children: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null)
+  const settled = useSettled(open, body)
   return (open || settled) && <div className="uv-unfold" ref={body} inert={!open}
     data-opening={open && !settled && !still ? '' : undefined}>{children}</div>
 }

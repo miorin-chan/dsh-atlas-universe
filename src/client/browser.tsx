@@ -11,7 +11,7 @@ import type { Member } from '../lib/protocol.js'
 import { useInstall } from './install.js'
 import { Maintenance, type Props } from './maintenance.js'
 import { Exceptions, groupOf, isNotable, pressing, waiting } from './members.js'
-import { Artwork, artwork, Card, Facts, Group, Message } from './parts.js'
+import { Artwork, artwork, Card, Facts, Group, Message, useSettled } from './parts.js'
 import { ProfileSettings, type RenderFactory } from './profile.js'
 import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
@@ -238,8 +238,7 @@ function Home({ props, catalog, wide, asked, answered }: {
 }
 
 /** The pane starts below the page header. End it inside the window so that Profile's apply bar stays in view. */
-function Aside({ label, children }: { label: string; children: ReactNode }) {
-  const pane = useRef<HTMLElement>(null)
+function Aside({ label, pane, open, children }: { label: string; pane: RefObject<HTMLElement | null>; open: boolean; children: ReactNode }) {
   useLayoutEffect(() => {
     const element = pane.current
     const body = element?.closest('[data-plugin-body]')
@@ -252,7 +251,7 @@ function Aside({ label, children }: { label: string; children: ReactNode }) {
     body.addEventListener('scroll', fit, { passive: true })
     return () => { observer.disconnect(); body.removeEventListener('scroll', fit) }
   }, [])
-  return <aside className="uv-aside" aria-label={label} ref={pane}><div>{children}</div></aside>
+  return <aside className="uv-aside" aria-label={label} ref={pane} inert={!open}><div>{children}</div></aside>
 }
 
 export function Browser(props: BrowserProps) {
@@ -278,9 +277,13 @@ export function Browser(props: BrowserProps) {
   const running = !preview && (pending?.status === 'checking' || pending?.status === 'installing')
     ? catalog.find(entry => entry.name === pending.name) : undefined
   const beside = !detail && wide && !!profile
+  const pane = useRef<HTMLElement>(null)
+  const settled = useSettled(compare, pane)
+  // The list takes the full width only after the column has left.
+  const split = beside && (compare || settled)
   const shared = { ...props, about }
   const back = destination?.back
-  return <div className="dsh-universe" ref={root} data-beside={beside && compare ? '' : undefined}>
+  return <div className="dsh-universe" ref={root} data-beside={split ? '' : undefined}>
     <style>{styles}</style>
     <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
       check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />} />
@@ -293,7 +296,7 @@ export function Browser(props: BrowserProps) {
     {/* Shown beside the title, but the keyboard reaches it after the list, just before the column it opens. */}
     {beside && <Button variant="outline" size="sm" className="uv-compare" aria-pressed={compare} onClick={() => store.compare(!compare)}
       icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>}
-    {beside && compare && <Aside label={t('settings')}><ProfileSettings render={profile} /></Aside>}
+    {split && <Aside label={t('settings')} pane={pane} open={compare}><ProfileSettings render={profile} /></Aside>}
     {preview && <Preview key={preview.name} entry={preview} member={snapshot?.members.find(m => m.name === preview.name)}
       lookup={!!discovery?.lookup} props={props} close={store.closeDiscovery} />}
   </div>

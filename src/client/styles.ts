@@ -141,10 +141,9 @@ export const styles = `
   .uv-choice { min-height: 36px; }
   .uv-input input { font-size: 16px; }
 }
-/* Folds slide both ways and arriving content fades, at the pace of the native dialogs. Unfold waits for these to end. */
+/* Folds and the side column move both ways and arriving content fades, at the pace of the native dialogs. useSettled waits for the end. */
 @keyframes uv-fade { from { opacity: 0; } }
 @keyframes uv-rise { from { opacity: 0; transform: translateY(8px); } }
-@keyframes uv-aside { from { opacity: 0; transform: translateX(8px); } }
 @media (prefers-reduced-motion: no-preference) {
   .dsh-universe, .uv-dialog { --uv-motion: var(--ds-transition-duration, .2s) var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1)); }
   .uv-chevron svg { transition: transform .16s ease; }
@@ -152,9 +151,13 @@ export const styles = `
   .uv-row, .uv-card { transition: background-color .12s ease; }
   .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
   .uv-view > .uv-bar { animation-name: uv-rise; }
-  .uv-aside { animation: uv-aside var(--uv-motion); }
+  .uv-aside { transition: opacity var(--uv-motion), transform var(--uv-motion); }
+  .uv-aside[inert] { opacity: 0; transform: translateX(8px); }
   .uv-unfold { interpolate-size: allow-keywords; overflow-y: clip; transition: height var(--uv-motion), opacity var(--uv-motion); }
   .uv-unfold[inert] { height: 0; opacity: 0; }
-  @starting-style { .uv-unfold[data-opening] { height: 0; opacity: 0; } }
+  @starting-style {
+    .uv-unfold[data-opening] { height: 0; opacity: 0; }
+    .uv-aside { opacity: 0; transform: translateX(8px); }
+  }
 }
 `

@@ -607,6 +607,44 @@ test('a wide page shows Profile beside the list, remembers the choice and follow
   assert.ok(!ui.content().includes('对照配置'))
 })
 
+test('the Profile column leaves the way it came, and the list widens only after it is gone', async context => {
+  const store = withBrowser(context)
+  const ui = mount(context, checked)
+  let motions = []
+  const start = () => { let end; motions = [{ finished: new Promise(resolve => { end = resolve }) }]; return () => act(async () => end()) }
+  const node = element => profileNode(900)(element)
+    ?? (element.type === 'aside' ? { getAnimations: () => motions, closest: () => null } : null)
+  const split = () => ui.all('div').some(item => item.props.className === 'dsh-universe' && item.props['data-beside'] === '')
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node, factory: settingsPage([]) })
+  assert.equal(ui.all('aside')[0].props.inert, false)
+
+  const closed = start()
+  await ui.click('对照配置')
+  assert.equal(ui.button('对照配置').props['aria-pressed'], false)
+  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' }, 'the choice does not wait for the motion')
+  assert.deepEqual([ui.all('aside')[0].props.inert, split()], [true, true])
+  await closed()
+  assert.deepEqual([ui.all('aside').length, split()], [0, false])
+
+  const opened = start()
+  await ui.click('对照配置')
+  assert.deepEqual([ui.all('aside')[0].props.inert, split()], [false, true])
+  await opened()
+
+  const reversed = start()
+  await ui.click('对照配置')
+  await ui.click('对照配置')
+  await reversed()
+  assert.deepEqual([ui.all('aside').length, ui.all('aside')[0].props.inert], [1, false], 'reopening keeps the column')
+
+  start()
+  await ui.click('对照配置')
+  ui.sections.pop()
+  await act(async () => ui.events.get('slot:settings.section')())
+  assert.deepEqual([ui.all('aside').length, split()], [0, false], 'a disabled Profile does not linger')
+})
+
 test('opening Universe from Profile unfolds the column without replacing the saved choice', async context => {
   const store = withBrowser(context, { 'dsh.atlas-universe.compare.v1': 'off' })
   const ui = mount(context, checked)
