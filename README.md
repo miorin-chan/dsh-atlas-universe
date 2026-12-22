@@ -31,6 +31,7 @@ To uninstall a plugin or manage its components, choose **View plugin details** a
   Turn on **Two-way locate**, then click an entry in either column to scroll the other one to its counterpart.
   Click again for the next match. Entries unfold their settings again once you turn it off.
   On a narrow page, open the **Profile** view instead.
+  The list button beside a setting finds its plugin in the list and unfolds the settings there.
   **Open in Settings** beside the Profile heading leads to the same page in Settings,
   and **Open Universe** there leads back.
 - Profile lists up to three suggestions below its settings.

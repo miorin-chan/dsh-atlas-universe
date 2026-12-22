@@ -17,10 +17,10 @@ export function Artwork({ src }: { src?: string }) {
 }
 
 let lit: Animation | undefined
-/** Bring a row to the middle and light it up. The focus stays on the entry that was clicked, ready for its next match. */
-function point(row?: Element | null) {
+/** Bring a row into view and light it up. */
+function point(row: Element | null | undefined, block: ScrollLogicalPosition) {
   const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  row?.scrollIntoView({ block: 'center', behavior: still ? 'instant' : 'smooth' })
+  row?.scrollIntoView({ block, behavior: still ? 'instant' : 'smooth' })
   const color = 'color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent)'
   // Only the latest match is lit, however fast the clicks come.
   lit?.cancel()
@@ -36,13 +36,17 @@ export interface Unfolding { expanded?: boolean; toggle: () => void; body: React
  */
 export function Card({ name, icon, title, note, tags, description, lead, action, open, unfolding, focus }: {
   name: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
-  lead?: ReactNode; action?: ReactNode; open?: () => void; unfolding?: Unfolding; focus?: { linked?: boolean }
+  lead?: ReactNode; action?: ReactNode; open?: () => void; unfolding?: Unfolding; focus?: { linked?: boolean; unfold?: boolean }
 }) {
   const head = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!focus) return
-    if (focus.linked) return point(head.current?.closest('.uv-card'))
+    const card = () => head.current?.closest('.uv-card')
+    // The focus stays on the entry that was clicked, ready for its next match.
+    if (focus.linked) return point(card(), 'center')
     head.current?.focus({ preventScroll: true })
+    // Leave room for the settings beneath the row.
+    if (focus.unfold) return point(card(), 'start')
     head.current?.scrollIntoView({ block: 'center' })
   }, [focus])
   const content = <>

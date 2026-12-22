@@ -180,12 +180,22 @@ function Home({ props, catalog, wide, asked, answered }: {
   const leave = (patch: Partial<Session>) => update({ query: '', state: undefined, topic: undefined, ...patch })
   useEffect(() => store.attach(() => leave({})), [store])
   /** The view that shows the target of a jump. A linked click keeps the current one if the target is in it. */
-  function landing({ name, linked }: Destination): View {
+  function landing({ name, linked, unfold }: Destination): View {
+    if (unfold) return members.has(name) ? 'series' : 'others'
     const target = installed.get(name)
     if (target && isNotable(groupOf(target)) && (!linked || view === 'waiting')) return 'waiting'
     return linked && !members.has(name) ? 'others' : 'series'
   }
-  useEffect(() => { if (destination?.here) leave({ view: landing(destination) }) }, [destination])
+  useEffect(() => {
+    if (!destination?.here) return
+    const { name } = destination, open = session.unfolded ?? []
+    if (destination.unfold && !unfold(name)) {
+      store.closeDestination()
+      props.openPackage(name)
+      return
+    }
+    leave({ view: landing(destination), ...destination.unfold && !open.includes(name) && { unfolded: [...open, name] } })
+  }, [destination])
   // The view on its way out must not answer.
   const target = destination?.here && view === landing(destination) ? destination : undefined
   function show(next: View) {
@@ -205,8 +215,13 @@ function Home({ props, catalog, wide, asked, answered }: {
     const names = where === 'found' ? found : unfolded, open = names.includes(name)
     return {
       expanded: link ? undefined : open,
-      toggle: () => link ? store.pick(name) : update({ [where]: open ? names.filter(item => item !== name) : [...names, name] }),
-      body: <Unfold open={open} keep><Inside {...{ name, ctx, t, locale, panels, render, useRemoteAccess }} enabled={(member ?? bundle)?.enabled}
+      toggle() {
+        if (link) return store.pick(name)
+        // From here on the row follows its own clicks.
+        if (target) store.closeDestination()
+        update({ [where]: open ? names.filter(item => item !== name) : [...names, name] })
+      },
+      body: <Unfold open={open} still={target?.unfold && target.name === name} keep><Inside {...{ name, ctx, t, locale, panels, render, useRemoteAccess }} enabled={(member ?? bundle)?.enabled}
         bundle={member ? undefined : bundle} elsewhere={name === PROFILE && profile ? beside() : undefined} openDetails={() => props.openPackage(name)} /></Unfold>,
     }
   }

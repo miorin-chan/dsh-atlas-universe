@@ -5,8 +5,9 @@ import { members } from '../lib/catalog.js'
 /**
  * `here` marks a target the open tab shows itself. The package page handles every other one.
  * `linked` marks the counterpart of a click beside the list, which keeps the focus.
+ * `unfold` also opens the settings beneath the row.
  */
-export type Destination = { name: string; back?: () => void; here?: boolean; linked?: boolean }
+export type Destination = { name: string; back?: () => void; here?: boolean; linked?: boolean; unfold?: boolean }
 /** One of the entries that belong to a package. */
 export interface Place { title: string; index: number; total: number }
 /** Show the entry of a package that comes up on this turn. Turns count from zero and never wrap by themselves. */
@@ -198,6 +199,13 @@ export function createStore(navigate: () => void, home: () => void) {
         const total = names.length, index = next(`settings ${entry}`) % total, name = names[index]
         reveal?.()
         publish({ destination: { name, here: true, linked: true }, discovery: undefined, located: { name, index, total } })
+      },
+      /** Unfold the settings of an installed package in the list. Only an open tab can, and tells whether it does. */
+      unfold(name: string) {
+        if (disposed || !reveal) return false
+        reveal()
+        publish({ destination: { name, here: true, unfold: true }, discovery: undefined })
+        return true
       },
       openDiscovery(name: string) {
         if (disposed || !members.has(name)) return

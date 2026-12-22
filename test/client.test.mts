@@ -526,6 +526,44 @@ test('an open row follows its plugin through disabling, enabling, replacing and 
   assert.deepEqual([ui.copies.size, ui.factories.size], [0, 0])
 })
 
+test('Profile asks an open tab to unfold a plugin in the list, whatever covers it, without ever folding it', async context => {
+  context.mock.method(console, 'warn', () => {})
+  const scrolled = [], focused = []
+  const node = element => element.props['data-package'] ? {
+    focus: () => focused.push(element.props['data-package']),
+    closest: () => ({ scrollIntoView: options => scrolled.push([element.props['data-package'], options.block]), animate() {} }),
+  } : null
+  const ui = mount(context, { ...checked, members: [...checked.members, row(draft), row(history, { compatibility: 'incompatible' })] })
+  ui.bundles.push({ name: tool, installed: true, enabled: true, source: 'npm:tool', rows: [] })
+  await ui.contribute(panel(draft), panel(history, history, { children: { 'history.parts': { kind: 'list' } } }))
+  assert.equal(ui.api.unfold(draft), false, 'without the tab the caller has to open the details')
+  await ui.render('plugins.tab', undefined, { factory: ui.factory, node })
+  assert.equal(ui.view(), 'waiting')
+  await search(ui, '旧标题')
+  const ask = name => act(async () => assert.equal(ui.api.unfold(name), true))
+  await ask(draft)
+  assert.deepEqual([ui.view(), ui.all('input').find(item => item.props.type === 'search').props.value], ['series', ''])
+  assert.equal(ui.inside(draft).open, true)
+  assert.deepEqual([scrolled.splice(0), focused.splice(0)], [[[draft, 'start']], [draft]])
+  await ask(draft)
+  assert.equal(ui.inside(draft).open, true, 'asking again only leads there again')
+  assert.equal(scrolled.splice(0).length, 1)
+  await ui.open(draft)
+  assert.equal(ui.inside(draft).open, false, 'its own click still folds it')
+  await ask(tool)
+  assert.deepEqual([ui.view(), ui.inside(tool).open, ui.opened, scrolled.length], ['others', true, [], 1])
+
+  await ask(history)
+  assert.deepEqual(ui.opened.splice(0), [history], 'a panel with slots of its own opens the details')
+  await ask(pkg)
+  assert.deepEqual(ui.opened.splice(0), [pkg])
+  await ui.unmount()
+  assert.equal(ui.api.unfold(draft), false)
+  await ui.dispose()
+  assert.equal(ui.api.unfold(draft), false)
+  assert.deepEqual(ui.opened, [])
+})
+
 test('a panel that cannot be shown here leads to the native details', async context => {
   const warned = context.mock.method(console, 'warn', () => {})
   const nested = panel(draft, draft, { children: { 'draft.parts': { kind: 'list' } } })
