@@ -8,6 +8,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 import type { Member } from '../lib/protocol.js'
+import { starterRoutes, surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
+import { DshMap } from './dsh-map.js'
 import { Inside } from './inside.js'
 import { useInstall } from './install.js'
 import { Maintenance, type Props } from './maintenance.js'
@@ -23,14 +25,18 @@ import { Toolbar, type Choice } from './toolbar.js'
 
 const self = '@miorin/dsh-atlas-universe'
 const PROFILE = '@miorin/dsh-atlas-profile'
+const ROUTES_KEY = 'dsh.atlas-universe.routes.v1'
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
 type View = 'waiting' | 'series' | 'others' | 'settings'
 /** Native details unmount the tab. Keep its place for the way back. */
 export interface Session {
-  query: string; view?: View; topic?: number; state?: string
+  query: string; view?: View; topic?: number; surface?: SurfaceId; state?: string
   /** Rows that are open in the list, and in the results that cover it. */
   unfolded?: readonly string[]; found?: readonly string[]
+}
+function readRoutesOpen(): boolean {
+  try { return localStorage.getItem(ROUTES_KEY) !== 'folded' } catch { return true }
 }
 interface BrowserProps extends Omit<Props, 'about'> {
   ctx: Context
@@ -58,7 +64,7 @@ function otherBundles(ctx: Context, bundles: readonly BundleInfo[]): Entry[] {
     const description = meta?.description && ctx.locale.resolveText(meta.description) || bundle.description || ''
     const status = bundle.availability === 'missing' ? installed ? 'unknown' : 'notInstalled'
       : enabled === undefined ? 'unknown' : enabled ? 'on' : 'off'
-    return [{ name, title, description, category: '', keywords: [], status, installed, icon: artwork(name, meta?.icon) }]
+    return [{ name, title, description, category: '', surfaces: ['none'], keywords: [], status, installed, icon: artwork(name, meta?.icon) }]
   })
 }
 
@@ -144,7 +150,12 @@ function Home({ props, catalog, wide, asked, answered }: {
   const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall, panels, render } = props
   const { snapshot, sending, disconnected, destination, link, compare } = useSyncExternalStore(store.subscribe, store.read)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
-  const [{ query, view: chosen, topic, state, unfolded = [], found = [] }, mirror] = useState<Session>(() => ({ ...session }))
+  const [{ query, view: chosen, topic, surface, state, unfolded = [], found = [] }, mirror] = useState<Session>(() => ({ ...session }))
+  const [routesOpen, setRoutesOpen] = useState<boolean>(readRoutesOpen)
+  const toggleRoutes = (next: boolean) => {
+    setRoutesOpen(next)
+    try { if (next) localStorage.removeItem(ROUTES_KEY); else localStorage.setItem(ROUTES_KEY, 'folded') } catch { /* memory only */ }
+  }
   const asking = (request: Session) => !!request.query.trim() || !!request.state
   function update(patch: Partial<Session>) {
     Object.assign(session, patch)
@@ -156,6 +167,8 @@ function Home({ props, catalog, wide, asked, answered }: {
   const openPackage = link ? store.pick : props.openPackage
   const field = useRef<HTMLInputElement>(null)
   const topics = useMemo(() => [...new Set(catalog.map(entry => entry.category))], [catalog])
+  const sLabels = useMemo(() => surfaceLabels(locale), [locale])
+  const routes = useMemo(() => starterRoutes(locale), [locale])
   const installed = useMemo(() => new Map(snapshot?.members.map(member => [member.name, member])), [snapshot])
 
   const count = waiting(snapshot)
@@ -181,7 +194,7 @@ function Home({ props, catalog, wide, asked, answered }: {
     if (count && !query.trim() && !state) leave({ view: 'waiting' })
   }, [asked, sending, snapshot])
   /** Go to a view that search results would otherwise cover. */
-  const leave = (patch: Partial<Session>) => update({ query: '', state: undefined, topic: undefined, ...patch })
+  const leave = (patch: Partial<Session>) => update({ query: '', state: undefined, topic: undefined, surface: undefined, ...patch })
   useEffect(() => store.attach(() => leave({})), [store])
   /** The view that shows the target of a jump. A linked click keeps the current one if the target is in it. */
   function landing({ name, linked, unfold }: Destination): View {
@@ -252,7 +265,9 @@ function Home({ props, catalog, wide, asked, answered }: {
   }
   const rows = (entries: readonly Entry[], control?: SearchAnswer['control'], where?: 'found') => <ul className="uv-list">{entries.map(entry => {
     const member = installed.get(entry.name), unfolding = unfold(entry.name, where)
+    const primary = members.has(entry.name) ? entry.surfaces.find(s => s !== 'none') : undefined
     return <Card key={entry.name} name={entry.name} icon={entry.icon} title={entry.title} description={entry.description}
+      note={primary && <span className="uv-where">{sLabels[primary]}</span>}
       tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry, unfolding)} unfolding={unfolding} action={trailing(entry, control)}
       focus={target?.name === entry.name ? target : undefined} />
   })}</ul>
@@ -260,17 +275,29 @@ function Home({ props, catalog, wide, asked, answered }: {
     <Button variant="outline" size="sm" onClick={retry}>{t('retry')}</Button></div>
     : !list && <Message state="ongoing" role="status">{t('loading')}</Message>
 
+  const surfaceCounts = useMemo(() => {
+    const counts: Partial<Record<SurfaceId, number>> = {}
+    for (const entry of catalog) {
+      if (category !== undefined && entry.category !== category) continue
+      for (const s of entry.surfaces) counts[s] = (counts[s] ?? 0) + 1
+    }
+    return counts
+  }, [catalog, category])
+
   function content(control: SearchAnswer['control']) {
     if (view === 'waiting') return <Maintenance {...props} openPackage={openPackage} focus={target} />
     if (view === 'settings') return profile && <ProfileSettings render={profile} />
     if (view === 'others') return feedback || (others.length ? rows(others, control) : <p className="uv-note">{t('noMatches')}</p>)
     // The heading already says that the inventory is being read.
     if (!snapshot && !disconnected) return null
-    return topics.map(name => {
-      if (category !== undefined && category !== name) return null
-      const entries = catalog.filter(entry => entry.category === name)
-      return <Group key={name} title={name} count={entries.length}>{rows(entries, control)}</Group>
+    const groups = topics.flatMap(name => {
+      if (category !== undefined && category !== name) return []
+      const entries = catalog.filter(entry => entry.category === name && (!surface || entry.surfaces.includes(surface)))
+      if (!entries.length) return []
+      const installedCount = entries.filter(e => e.installed).length
+      return [<Group key={name} title={name} count={t('groupInstalled', { installed: installedCount, total: entries.length })}>{rows(entries, control)}</Group>]
     })
+    return groups.length ? groups : <p className="uv-note">{t('noMatches')}</p>
   }
   function page({ results, states, onKeyDown, control }: SearchAnswer) {
     const answering = results !== undefined
@@ -282,6 +309,16 @@ function Home({ props, catalog, wide, asked, answered }: {
     const offered = !profile && snapshot && !snapshot.error && !installed.has(PROFILE)
       ? catalog.find(entry => entry.name === PROFILE) : undefined
     const profileInstalling = snapshot?.install?.name === PROFILE && (snapshot.install.status === 'checking' || snapshot.install.status === 'installing')
+    const chooseRoute = (presetId: string) => {
+      if (profile) {
+        if (!wide) show('settings')
+        store.focusPreset(presetId)
+      } else if (offered) {
+        store.preview(PROFILE, !profileInstalling)
+      } else if (installed.has(PROFILE)) {
+        openPackage(PROFILE)
+      }
+    }
     return <>
       <Toolbar t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
         views={views.map(id => ({ id, ...choices[id] }))} view={answering ? lead : view} onView={id => show(id as View)}
@@ -290,34 +327,60 @@ function Home({ props, catalog, wide, asked, answered }: {
           // Rows that come back later must not answer an earlier jump again.
           store.closeDestination()
           update({ topic: value, ...value !== undefined && { view: 'series' } })
+        }}
+        surface={surface} surfaceCounts={surfaceCounts} surfaceLabels={sLabels} onSurface={value => {
+          store.closeDestination()
+          update({ surface: value, ...value !== undefined && { view: 'series' } })
         }} />
-      {/* Shown above the toolbar, while Tab from the tab strip still reaches search first. */}
-      {offered && <section className="uv-banner" data-atlas-companion-banner="profile" aria-label={offered.title}>
-        <Artwork src={offered.icon} />
-        <div className="uv-banner-copy">
-          <div className="uv-banner-head">
-            <strong>{offered.title}</strong>
-            <span className="uv-banner-badge">{t('profileBannerTag')}</span>
-          </div>
-          <p>{t('profileBannerDesc')}</p>
+      {/* Shown above the toolbar via CSS order, while Tab from the tab strip still reaches search first. */}
+      {snapshot && !snapshot.error && view !== 'settings' && (routesOpen ? <section className="uv-routes" data-atlas-routes="open"
+        data-atlas-companion-banner={offered ? 'profile' : undefined} aria-label={t('routesHeading')}>
+        <div className="uv-routes-head">
+          <strong>{t('routesHeading')}</strong>
+          <span className="uv-routes-sub">{offered ? t('profileBannerDesc') : t('routesSub')}</span>
+          <button type="button" className="uv-routes-toggle" data-action="collapse-routes" onClick={() => toggleRoutes(false)}>{t('routesHide')}</button>
         </div>
-        <div className="uv-banner-cta">
-          <Button variant="primary" data-atlas-companion-install="profile"
-            disabled={profileInstalling ? false : (!canInstall || sending || snapshot?.phase !== 'idle')}
-            title={!canInstall ? t('denied') : undefined}
-            onClick={() => store.preview(PROFILE, !profileInstalling)}>
-            {t(profileInstalling ? 'running' : 'profileBannerAction')}
-          </Button>
+        <div className="uv-routes-grid">
+          {routes.map(route => {
+            const have = route.members.filter(m => installed.has(m)).length
+            const disabled = offered ? (profileInstalling ? false : (!canInstall || sending || snapshot.phase !== 'idle')) : false
+            return <div key={route.presetId} className="uv-route-card" data-atlas-route={route.presetId}>
+              <DshMap active={route.surfaces} labels={sLabels} size="xs" ariaLabel={route.title} />
+              <div className="uv-route-copy">
+                <strong>{route.title}</strong>
+                <small>{route.description}</small>
+                <div className="uv-route-stack">
+                  {route.members.map(m => { const src = artwork(m); return src ? <img key={m} src={src} alt="" width={20} height={20} /> : null })}
+                  <span>{have > 0 ? t('routeMetaInstalled', { total: route.members.length, installed: have }) : t('routeMeta', { total: route.members.length })}</span>
+                </div>
+              </div>
+              {(profile || offered) && <Button variant={offered ? 'primary' : 'outline'} size="sm"
+                data-atlas-companion-install={offered ? 'profile' : undefined}
+                data-atlas-route-action={route.presetId}
+                disabled={disabled} title={offered && !canInstall ? t('denied') : undefined}
+                onClick={() => chooseRoute(route.presetId)}>
+                {offered ? t(profileInstalling ? 'running' : 'routeInstallProfile') : t('routeUse')}
+              </Button>}
+            </div>
+          })}
         </div>
-      </section>}
+      </section> : <div className="uv-routes-bar" data-atlas-routes="folded">
+        <button type="button" className="uv-routes-toggle" data-action="expand-routes" onClick={() => toggleRoutes(true)}>{t('routesShow')}</button>
+        {offered && <button type="button" className="uv-routes-install" data-atlas-companion-install="profile"
+          disabled={profileInstalling ? false : (!canInstall || sending || snapshot.phase !== 'idle')}
+          onClick={() => store.preview(PROFILE, !profileInstalling)}>
+          {t(profileInstalling ? 'running' : 'profileBannerAction')}
+        </button>}
+      </div>)}
       {/* Results cover the list without unmounting it: folds and drafts are still there afterwards. */}
       {answering && <div className="uv-view" data-results="">{results}</div>}
       <div className="uv-view" hidden={answering}>{content(control)}</div>
     </>
   }
   const lead = view === 'others' ? 'others' : 'series'
-  const enhanced = useMemo<readonly Entry[]>(() => [...catalog, { name: self, title: t('title'), description: t('maintenance'),
-    status: 'on', installed: true, category: t('series'), keywords: [], icon: artwork(self) }], [catalog, t])
+  const filteredCatalog = useMemo(() => surface ? catalog.filter(e => e.surfaces.includes(surface)) : catalog, [catalog, surface])
+  const enhanced = useMemo<readonly Entry[]>(() => [...filteredCatalog, ...(!surface ? [{ name: self, title: t('title'), description: t('maintenance'),
+    status: 'on' as const, installed: true, category: t('series'), surfaces: ['pages' as const], keywords: [], icon: artwork(self) }] : [])], [filteredCatalog, surface, t])
   const request = { query, state, topic: category, lead, catalog: enhanced, children: page } as const
   return search
     ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}

@@ -97,7 +97,7 @@ export function Unfold({ open, still, keep, children }: { open: boolean; still?:
 }
 
 export function Group({ title, count, open, still, toggle, children }: {
-  title: string; count?: number; open?: boolean; still?: boolean; toggle?: () => void; children?: ReactNode
+  title: string; count?: ReactNode; open?: boolean; still?: boolean; toggle?: () => void; children?: ReactNode
 }) {
   const label = <>{title}{count !== undefined && <span className="uv-count">{count}</span>}</>
   return <section className="uv-group">

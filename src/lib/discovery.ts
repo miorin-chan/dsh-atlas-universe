@@ -1,10 +1,12 @@
 import { locales, metadata, prefix, type Language } from './discovery-data.js'
+import { SURFACE_LABELS, surfacesOf, type SurfaceId } from './surfaces.js'
 
 export interface DiscoveryEntry {
   name: string
   title: string
   description: string
   category: string
+  surfaces: readonly SurfaceId[]
   keywords: readonly string[]
   suggestion?: string
 }
@@ -191,20 +193,21 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
 }
 
 const items = categories.flatMap(({ title, ids }) => ids.map(id => {
-  const labels = suggestions[id]
+  const labels = suggestions[id], surfaces = surfacesOf(id)
   const keywords = Array.from(new Set([
     ...(aliases[id] ?? []), ...Object.values(metadata[id]).flat(), ...Object.values(labels ?? {}), ...Object.values(title),
+    ...surfaces.flatMap(s => Object.values(SURFACE_LABELS[s])),
   ]))
-  return { id, category: title, keywords, labels }
+  return { id, category: title, surfaces, keywords, labels }
 }))
 
 export function discover(locale: string): readonly DiscoveryEntry[] {
   const base = locale.toLowerCase().split(/[-_]/, 1)[0]
   const language = locales.find(code => code === base) ?? 'en'
-  return items.map(({ id, category, keywords, labels }) => {
+  return items.map(({ id, category, surfaces, keywords, labels }) => {
     const [title, description] = metadata[id][language]
     return {
-      name: prefix + id, title, description, category: category[language], keywords,
+      name: prefix + id, title, description, category: category[language], surfaces, keywords,
       ...(labels && { suggestion: labels[language] }),
     }
   })

@@ -219,7 +219,7 @@ test('idle, check, stop and polling only until idle, no remote icon loads or ski
   const ui = mount(context)
   await ui.render()
   assert.match(ui.content(), /已安装 6 个系列插件 · DSH 0\.3\.0-rc\.4/)
-  assert.equal(ui.all('img').length, 2)
+  assert.equal(ui.cards().flatMap(c => c.findAllByType('img')).length, 1, 'only the data-URI member icon loads')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/')), 'no remote icon loads')
   assert.deepEqual(ui.requests, [{ route: '/api/dsh-atlas-universe', action: 'snapshot' }])
   assert.deepEqual(ui.names(), ['list', 'history'], 'only what needs a decision is unfolded')
@@ -1156,19 +1156,21 @@ test('the page starts where a decision waits, then moves only on request', async
   assert.equal(interrupted.view(), 'waiting')
 })
 
-test('Profile install banner appears at top when Profile is absent, triggers install preview, and hides once installed', async context => {
+test('starter routes guide Profile install when absent, hide install CTA once installed, and persist collapse', async context => {
+  withBrowser(context)
   const profilePkg = '@miorin/dsh-atlas-profile'
   const withoutProfile = { ...base, members: [row(pkg, { skip: 'self' })] }
   const ui = mount(context, withoutProfile)
   await ui.render()
 
-  // Prominent banner is visible at top; zero previewInstall requests on initial render.
+  // Starter routes appear expanded by default with Profile value copy; zero previewInstall requests on initial render.
   const banners = (target = ui) => target.all('section').filter(n => n.props?.['data-atlas-companion-banner'] === 'profile')
   assert.equal(banners().length, 1)
-  assert.match(ui.content(), /配置模块化改良计划.*体验预设/)
+  assert.equal(ui.all('div').filter(n => n.props?.['data-atlas-route']).length, 3)
+  assert.match(ui.content(), /从一条路线开始.*安装配置后选用/)
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
 
-  // Clicking the banner CTA opens the preview modal and queries the install version immediately.
+  // Clicking a route CTA opens Profile install preview immediately.
   const ready = { ...withoutProfile, install: { id: 'p1', name: profilePkg, status: 'ready', version: '0.1.6', registry: 'https://registry.npmjs.org/', fallbacks: [], ticket: 't-profile' } }
   ui.replies.push(ready)
   const cta = ui.all('button').find(n => n.props?.['data-atlas-companion-install'] === 'profile')
@@ -1178,11 +1180,25 @@ test('Profile install banner appears at top when Profile is absent, triggers ins
   assert.equal(ui.all('dialog').length, 1)
   assert.match(text(ui.all('dialog')[0]), /0\.1\.6/)
 
-  // Once Profile is installed (even if disabled), the banner disappears.
+  // Collapsing starter routes persists locally and survives remount, while leaving a quiet reopen & install bar.
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  const collapseBtn = ui.all('button').find(n => n.props?.['data-action'] === 'collapse-routes')
+  await act(async () => collapseBtn.props.onClick())
+  assert.equal(ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length, 0)
+  assert.equal(ui.all('button').filter(n => n.props?.['data-action'] === 'expand-routes').length, 1)
+  await ui.unmount()
+  await ui.render()
+  assert.equal(ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length, 0, 'collapsed state persists')
+  const expandBtn = ui.all('button').find(n => n.props?.['data-action'] === 'expand-routes')
+  await act(async () => expandBtn.props.onClick())
+  assert.equal(ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length, 1)
+
+  // Once Profile is installed (even if disabled), the install CTA disappears.
   const disabledProfile = { ...base, members: [row(pkg, { skip: 'self' }), row(profilePkg, { enabled: false })] }
   ui.replies.push(disabledProfile)
   await act(async () => ui.api.refresh())
   assert.equal(banners().length, 0)
+  assert.equal(ui.all('button').filter(n => n.props?.['data-atlas-companion-install'] === 'profile').length, 0)
 
   // Detail view and read-only sessions behave cleanly.
   const detailUi = mount(context, withoutProfile)
@@ -1193,4 +1209,52 @@ test('Profile install banner appears at top when Profile is absent, triggers ins
   await readOnly.render('plugins.tab', name => name === 'pluginManager/listBundles')
   const disabledCta = readOnly.all('button').find(n => n.props?.['data-atlas-companion-install'] === 'profile')
   assert.equal(disabledCta?.props.disabled, true)
+})
+
+test('choosing a starter route opens Profile transiently without overwriting saved compare preference and targets preset', async context => {
+  const store = withBrowser(context)
+  const ui = mount(context, { ...base, members: [row(draft), row('@miorin/dsh-atlas-profile')] })
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage([]) })
+  const asked = []
+  await act(async () => { ui.api.follow((name, turn) => { asked.push([name, turn]); return { title: '在侧栏集中处理待办', index: 0, total: 1 } }) })
+
+  // Collapse right column (persisted) and click a starter route CTA.
+  await ui.click('对照配置')
+  assert.equal(ui.all('aside').length, 0)
+  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' })
+  const useBtn = ui.all('button').find(n => n.props?.['data-atlas-route-action'] === 'sidebar-inbox')
+  assert.ok(useBtn)
+  await act(async () => useBtn.props.onClick())
+  assert.equal(ui.all('aside').length, 1, 'opens right column transiently')
+  assert.deepEqual(asked, [['preset:sidebar-inbox', 0]], 'scrolls Profile to that preset')
+  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' }, 'transient open did not overwrite saved preference')
+})
+
+test('location map filter narrows series by DSH surface, combines with purpose, and shows numeric group counts & surface notes', async context => {
+  withBrowser(context)
+  const ui = mount(context, { ...base, members: [row(draft), row('@miorin/dsh-activity-hub')] })
+  await ui.render()
+  assert.equal(ui.view(), 'series')
+  assert.match(ui.content(), /已装 1 \/ 11/, 'group count is pure numeric')
+  assert.match(ui.content(), /侧栏底部/, 'series cards display primary surface')
+
+  // Open filter popover, switch to Location tab, select sidebar-bottom on DshMap.
+  await act(async () => { ui.all('button').find(n => n.props['aria-haspopup'] === 'menu').props.onClick() })
+  const locTab = ui.all('button').find(n => n.props['data-uv-filter-tab'] === 'surface')
+  assert.ok(locTab)
+  await act(async () => locTab.props.onClick())
+  const region = ui.all('g').find(n => n.props['data-map-region'] === 'sidebar-bottom')
+  assert.ok(region)
+  await act(async () => region.props.onClick())
+  assert.ok(ui.names().includes('@miorin/dsh-activity-hub'))
+  assert.ok(!ui.names().includes(draft), 'sidebar-list plugin filtered out')
+
+  // Combine with purpose filter, then clear all filters.
+  await act(async () => { ui.all('button').find(n => n.props['aria-haspopup'] === 'menu').props.onClick() })
+  await act(async () => { ui.all('button').find(n => n.props['data-uv-filter-tab'] === 'topic').props.onClick() })
+  await act(async () => { ui.all('button').find(n => n.props.role === 'menuitemradio' && text(n) === '动态与提醒').props.onClick() })
+  assert.ok(ui.names().includes('@miorin/dsh-activity-hub'))
+  await ui.choose('清除筛选')
+  assert.equal(ui.names().length, 68)
 })

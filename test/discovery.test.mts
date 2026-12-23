@@ -18,6 +18,7 @@ test('each language covers the exact reviewed catalog once with localized catego
     assert.equal(new Set(entries.map(row => row.category)).size, 8)
     for (const row of entries) {
       assert.ok(row.title.trim() && row.description.trim() && row.category.trim(), row.name)
+      assert.ok(row.surfaces.length >= 1, row.name)
       assert.ok(row.keywords.includes(row.title) && row.keywords.includes(row.description), row.name)
       assert.ok(row.keywords.includes(row.category), row.name)
     }

@@ -84,6 +84,7 @@ export function createStore(navigate: () => void, home: () => void) {
   let retries = 0
   let reveal: (() => void) | undefined
   let turn: { from: string; count: number } | undefined
+  let pendingPreset: string | undefined
   /** Clicking the same entry again moves on to its next counterpart. */
   function next(from: string) {
     turn = { from, count: turn?.from === from ? turn.count + 1 : 0 }
@@ -157,6 +158,13 @@ export function createStore(navigate: () => void, home: () => void) {
     pick(name: string) {
       publish({ located: { index: 0, total: 0, ...state.follow?.(name, next(`list ${name}`)), name } })
     },
+    /** Open the right column temporarily (without changing the saved preference) and scroll Profile to a preset. */
+    focusPreset(presetId: string) {
+      if (!state.compare) publish({ compare: true })
+      const key = `preset:${presetId}`
+      if (state.follow) { state.follow(key, 0); return }
+      pendingPreset = key
+    },
     closeDestination() { publish({ destination: undefined }) },
     closeDiscovery() { publish({ discovery: undefined }) },
     preview(name: string, lookup = false) { publish({ discovery: { name, lookup } }) },
@@ -191,6 +199,7 @@ export function createStore(navigate: () => void, home: () => void) {
       /** The settings page beside the list tells how to show the settings of one package. */
       follow(show: Follow) {
         publish({ follow: show })
+        if (pendingPreset) { const nextTarget = pendingPreset; pendingPreset = undefined; show(nextTarget, 0) }
         return () => { if (state.follow === show) publish({ follow: undefined }) }
       },
       /** A linked click on a settings entry that stands for these packages. */
