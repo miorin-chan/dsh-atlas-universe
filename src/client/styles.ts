@@ -41,6 +41,9 @@ export const styles = `
   --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px);
 }
 .dsh-universe[data-beside] > .uv-main { min-height: var(--uv-pane); margin-inline-end: calc(var(--uv-split) * (50% + 16px)); }
+/* What stands above the list wraps at its own points on the way. Its height goes straight from one end to the other. */
+.uv-main > [data-sliding] { --uv-split: inherit; height: calc(var(--uv-folded) + var(--uv-split) * (var(--uv-halved) - var(--uv-folded))); }
+.uv-routes[data-sliding] { overflow-y: clip; }
 .uv-beside { --uv-link: clamp(0, var(--uv-split) * 2 - 1, 1); }
 .uv-link { opacity: var(--uv-link); }
 /* The column scrolls on its own, so any setting can sit next to any plugin. */
@@ -66,7 +69,7 @@ export const styles = `
   font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
 }
 .uv-linked > svg { flex: none; }
-.uv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.uv-tools { display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 8px; margin-bottom: 12px; }
 .uv-views { display: flex; flex-wrap: wrap; order: -1; gap: 4px; margin-inline: -9px 4px; }
 .uv-choice { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }
 .uv-choice[aria-pressed=true] { color: var(--dsw-alias-label-primary); font-weight: 600; background: var(--dsw-alias-interactive-bg-active); }

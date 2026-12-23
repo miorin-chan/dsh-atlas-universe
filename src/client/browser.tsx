@@ -108,6 +108,46 @@ function useWide(root: RefObject<HTMLElement | null>) {
   return wide
 }
 
+/**
+ * The routes and the tools above the list need more lines in half the width, and pass through other layouts on the way there.
+ * Measure them at both ends when the column starts to slide. Their height then follows the column, and so does the list below.
+ * Tells whether the column is still on its way, even when it turned around before it was open.
+ */
+function useSlide(root: RefObject<HTMLElement | null>, beside: boolean, open: boolean) {
+  const [sliding, slide] = useState(false)
+  useLayoutEffect(() => {
+    const page = root.current, motions = beside && page?.getAnimations?.() || []
+    if (!page || !motions.length) return slide(false)
+    slide(true)
+    const parts = [...page.querySelectorAll<HTMLElement>('.uv-main > :not(.uv-view)')]
+    const { width } = page.getBoundingClientRect()
+    const heights = (width: number) => {
+      for (const part of parts) part.style.width = `${width}px`
+      return parts.map(part => part.getBoundingClientRect().height)
+    }
+    const folded = heights(width), halved = heights(width / 2 - 16)
+    for (const [index, part] of parts.entries()) {
+      part.style.width = ''
+      part.style.setProperty('--uv-folded', `${folded[index]}px`)
+      part.style.setProperty('--uv-halved', `${halved[index]}px`)
+      part.dataset.sliding = ''
+    }
+    let current = true
+    const release = () => {
+      for (const part of parts) delete part.dataset.sliding
+      current = false
+    }
+    void Promise.allSettled(motions.map(motion => motion.finished)).then(() => {
+      if (!current) return
+      release()
+      slide(false)
+    })
+    // Turning around on the way starts another motion, which is measured anew before the next frame.
+    return release
+  }, [beside, open, root])
+  return sliding
+}
+
 const tones: Record<PluginStatus, TagTone> = { on: 'quiet', off: 'neutral', missing: 'danger', notInstalled: 'outline', unknown: 'quiet' }
 
 function Preview({ entry, member, lookup, close, props }: {
@@ -453,8 +493,9 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const beside = !detail && wide && !!profile
   const pane = useRef<HTMLElement>(null)
   const settled = useSettled(compare, root)
+  const sliding = useSlide(root, beside, compare)
   // The column stays until the list has taken its place.
-  const split = beside && (compare || settled)
+  const split = beside && (compare || settled || sliding)
   // Both sides have to be there. The mode ends with either of them.
   const linkable = beside && compare && !!follow
   const linked = linkable && link

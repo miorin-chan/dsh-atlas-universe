@@ -10,28 +10,24 @@ export interface Choice { id: string; label: string; count?: number; urgent?: bo
 
 /**
  * Narrowing the list can send the search box onto its own line, and widening brings it back.
- * While the column slides, take the list below along instead of letting it jump.
+ * While the column slides, let it fade in at its new place. The height around it belongs to `useSlide`.
  */
-function useGlide() {
-  const tools = useRef<HTMLDivElement>(null)
+function useReturning() {
+  const find = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const element = tools.current, page = element?.closest('.dsh-universe')
-    if (!element || !page) return
-    let height = element.offsetHeight
+    const element = find.current, tools = element?.parentElement, page = element?.closest('.dsh-universe')
+    if (!element || !tools || !page) return
+    const line = () => element.offsetTop - tools.offsetTop
+    let last = line()
     const observer = new ResizeObserver(() => {
-      const shift = height - element.offsetHeight
-      height = element.offsetHeight
-      if (!shift || !page.getAnimations().length) return
-      const pace = { duration: 200, easing: 'cubic-bezier(.4, 0, .2, 1)' }
-      for (const view of element.parentElement?.querySelectorAll(':scope > .uv-view') ?? []) {
-        view.animate({ transform: [`translateY(${shift}px)`, 'none'] }, { ...pace, composite: 'add' })
-      }
-      element.querySelector('.uv-find')?.animate({ opacity: [0, 0, 1] }, pace)
+      const moved = line() !== last
+      last = line()
+      if (moved && page.getAnimations().length) element.animate({ opacity: [0, 0, 1] }, { duration: 200, easing: 'cubic-bezier(.4, 0, .2, 1)' })
     })
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  return tools
+  return find
 }
 
 /** Views, search and filters share one row that stays put while the list below changes. */
@@ -53,7 +49,7 @@ export function Toolbar({
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'topic' | 'surface'>('topic')
-  const tools = useGlide()
+  const find = useReturning()
   const popRef = useRef<HTMLDivElement>(null)
   const clear = () => { onQuery(''); field.current?.focus() }
   const current = states?.find(item => item.id === state) ?? states?.[0]
@@ -76,9 +72,9 @@ export function Toolbar({
 
   const clearAll = () => { setOpen(false); onState(undefined); onTopic(undefined); onSurface(undefined) }
 
-  return <div className="uv-tools" ref={tools}>
+  return <div className="uv-tools">
     {/* The views stand first, but the keyboard reaches search before them. */}
-    <div className="uv-find">
+    <div className="uv-find" ref={find}>
       <div className="uv-search" role="search">
         <Input ref={field} type="search" autoComplete="off" spellCheck={false} placeholder={t('search')} aria-label={t('search')}
           className="uv-input" icon={<IconSearchOutlineRegular size={14} />}

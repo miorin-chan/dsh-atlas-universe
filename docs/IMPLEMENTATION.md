@@ -33,7 +33,11 @@
 滑动期间右栏逐渐变窄，其中的设置页始终按展开后的宽度排版。
 这个宽度由 [browser.tsx](../src/client/browser.tsx) 量出后写入 `--uv-half`。
 
-较窄时，搜索框会在滑动途中换行。[toolbar.tsx](../src/client/toolbar.tsx) 观察工具行的高度，让下方列表平滑移动到新位置。
+列表上方的路线卡和工具行在半宽下需要更多行，滑动途中还会经过几种别的排法，任其撑开会让列表来回跳动。
+因此 [browser.tsx](../src/client/browser.tsx) 的 `useSlide` 在滑动开始时按全宽和半宽各量一次它们的高度。
+滑动期间，高度由 `--uv-split` 在两者之间推算，列表便与右栏同步移动。
+静止时，高度仍由内容决定。搜索框换行时，由 [toolbar.tsx](../src/client/toolbar.tsx) 让它在新位置淡入。
+`useSlide` 还报告右栏是否仍在途中，因此展开到一半再收起时，右栏滑回去后才卸载。
 
 ## 双向定位
 

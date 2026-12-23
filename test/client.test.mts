@@ -870,7 +870,15 @@ test('the list and the Profile column move as one, both ways', async context => 
   const ui = mount(context, checked)
   let motions = []
   const start = () => { let end; motions = [{ finished: new Promise(resolve => { end = resolve }) }]; return () => act(async () => end()) }
-  const node = element => element.props.className === 'dsh-universe' ? { clientWidth: 900, getAnimations: () => motions }
+  // The routes need one line of cards on the whole page and three beside the column. The tools always fit on one line.
+  const part = lines => {
+    const style = { setProperty(name, value) { style[name] = value } }
+    return { style, dataset: {}, getBoundingClientRect: () => ({ height: lines(parseFloat(style.width)) }) }
+  }
+  const routes = part(width => width < 600 ? 450 : 170), tools = part(() => 36), above = [tools, routes]
+  const ends = () => above.map(({ style, dataset }) => dataset.sliding === '' ? [style['--uv-folded'], style['--uv-halved'], style.width] : 'free')
+  const node = element => element.props.className === 'dsh-universe'
+    ? { clientWidth: 900, getAnimations: () => motions, getBoundingClientRect: () => ({ width: 900 }), querySelectorAll: () => above }
     : element.type === 'aside' ? { getAnimations: () => motions, closest: () => null } : null
   const page = () => ui.all('div').find(item => item.props.className === 'dsh-universe').props
   const split = () => page()['data-beside'] === ''
@@ -880,31 +888,55 @@ test('the list and the Profile column move as one, both ways', async context => 
   ui.sections.push('atlas-profile')
   await ui.render('plugins.tab', undefined, { node, factory: settingsPage([]) })
   assert.deepEqual([ui.all('aside')[0].props.inert, target(), settled()], [false, true, true], 'the column is there from the start')
+  assert.deepEqual(ends(), ['free', 'free'], 'nothing slides yet')
 
   const closed = start()
   await ui.click('对照配置')
   assert.equal(ui.button('对照配置').props['aria-pressed'], false)
   assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' }, 'the choice does not wait for the motion')
   assert.deepEqual([ui.all('aside')[0].props.inert, target(), split()], [true, false, true], 'the list sets off with the column')
+  const both = [['36px', '36px', ''], ['170px', '450px', '']]
+  assert.deepEqual(ends(), both, 'both ends are known before the first frame')
   await closed()
   assert.deepEqual([ui.all('aside').length, split()], [0, false])
+  assert.deepEqual(ends(), ['free', 'free'], 'at rest the content decides its own height')
 
   const opened = start()
   await ui.click('对照配置')
   assert.deepEqual([ui.all('aside')[0].props.inert, target(), split(), settled()], [false, true, true, false], 'a column that slides in does not fade in as well')
+  assert.deepEqual(ends(), both)
   await opened()
+  assert.deepEqual(ends(), ['free', 'free'])
 
+  const interrupted = start()
+  await ui.click('对照配置')
   const reversed = start()
   await ui.click('对照配置')
-  await ui.click('对照配置')
+  await interrupted()
+  assert.deepEqual(ends(), both, 'the motion that was turned around does not let go')
   await reversed()
+  assert.deepEqual(ends(), ['free', 'free'])
   assert.deepEqual([ui.all('aside').length, ui.all('aside')[0].props.inert], [1, false], 'reopening keeps the column')
+
+  const folded = start()
+  await ui.click('对照配置')
+  await folded()
+  const unfinished = start()
+  await ui.click('对照配置')
+  const back = start()
+  await ui.click('对照配置')
+  await unfinished()
+  assert.deepEqual([ui.all('aside').length, split(), target()], [1, true, false], 'a column that turns around on its way in slides back out')
+  await back()
+  assert.deepEqual([ui.all('aside').length, split()], [0, false])
+  await ui.click('对照配置')
 
   start()
   await ui.click('对照配置')
   ui.sections.pop()
   await act(async () => ui.events.get('slot:settings.section')())
   assert.deepEqual([ui.all('aside').length, split()], [0, false], 'a disabled Profile does not linger')
+  assert.deepEqual(ends(), ['free', 'free'], 'and leaves no height behind')
 })
 
 test('opening Universe from Profile unfolds the column without replacing the saved choice', async context => {
