@@ -90,9 +90,54 @@ test('offline inventory includes guarded members without exposing paths, credent
   assert.deepEqual(Object.fromEntries(list.map(item => [item.name.slice(base.length), item.skip])), {
     'session-draft': undefined, 'sidebar-brand': 'local', 'session-sounds': 'unverified',
     'session-title-history': 'pinned', 'local-instruct-models': 'service', 'acp-agents': undefined,
-    'atlas-profile': 'unverified', 'activity-hub': 'unverified',
+    'atlas-profile': 'bundled', 'activity-hub': 'unverified',
   })
   assert.doesNotMatch(JSON.stringify(list), /secret/)
+  assert.deepEqual(calls, [])
+})
+
+test('a member that another bundle brings along reports its own switch and version, and is never replaced', async t => {
+  const { driver, add, bundles, entries, calls, dir, deps, sync } = await fixture(t)
+  const profile = '@miorin/dsh-atlas-profile', parent = '@miorin/dsh-atlas'
+  const read = async () => {
+    const { enabled, version, compatibility, skip, via, title } = (await driver.inventory()).find(item => item.name === profile)
+    return { enabled, version, compatibility, skip, via, title }
+  }
+  const carrier = await add(parent, '0.1.0', true)
+  const entry = { entryId: 'include:profile', moduleName: profile, patchId: 'dsh-atlas-profile', enabled: true, fiberPhase: 'active' }
+  entries.set(entry.entryId, entry)
+  carrier.rows = [{ rowId: 'dsh-atlas-profile', moduleName: profile, entryId: entry.entryId, meta: { title: { zh: '配置' } } }]
+  // The store keeps a component beside its carrier, where the profile itself cannot see it.
+  const beside = join(dir, 'node_modules', parent, 'node_modules', profile)
+  await mkdir(beside, { recursive: true })
+  await writeFile(join(beside, 'package.json'), JSON.stringify({ name: profile, version: '0.2.0', engines: { dsh: '>=0.3.0-rc.4' }, dsh: { bundle: { patch: './patch.yml' } } }))
+  const carried = { enabled: true, version: '0.2.0', compatibility: 'compatible', skip: 'bundled', via: parent, title: { zh: '配置' } }
+  assert.deepEqual(await read(), carried)
+  const [item] = (await driver.inventory()).filter(item => item.name === profile)
+  assert.equal(await driver.canInstall(profile), false)
+  assert.equal(await driver.replace(item, '0.2.1', registry, false, tag), 'stale')
+
+  entry.enabled = false
+  assert.deepEqual(await read(), { ...carried, enabled: false })
+  entries.delete(entry.entryId)
+  carrier.enabled = false
+  assert.deepEqual(await read(), { ...carried, enabled: false })
+
+  // A copy of its own keeps its own record, even while only the other one runs.
+  const own = await add(profile, '0.1.5', false)
+  assert.deepEqual(await read(), { enabled: false, version: '0.1.5', compatibility: 'compatible', skip: 'unverified', via: undefined, title: undefined })
+  carrier.enabled = true
+  entries.set(entry.entryId, { ...entry, enabled: true })
+  assert.equal(own.enabled, false)
+  assert.deepEqual(await read(), { enabled: true, version: '0.1.5', compatibility: 'compatible', skip: 'unverified', via: undefined, title: undefined })
+
+  // Nothing is made up when the files cannot be read.
+  bundles.delete(profile)
+  delete deps[profile]
+  await sync()
+  await rm(join(dir, 'node_modules', profile), { recursive: true })
+  await rm(beside, { recursive: true })
+  assert.deepEqual(await read(), { ...carried, version: '', compatibility: 'unknown' })
   assert.deepEqual(calls, [])
 })
 

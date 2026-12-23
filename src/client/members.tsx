@@ -6,7 +6,7 @@ import { selectable } from './store.js'
 /** Matters that wait for a decision. Everything else is only an account of what was checked. */
 const notable = ['recovery', 'attention', 'updates', 'error'] as const
 export const groups = [
-  ...notable, 'other', 'aligned', 'checking', 'skipped:local', 'skipped:pinned', 'skipped:service', 'skipped:unverified',
+  ...notable, 'other', 'aligned', 'checking', 'skipped:local', 'skipped:pinned', 'skipped:service', 'skipped:bundled', 'skipped:unverified',
 ] as const
 export type GroupKey = typeof groups[number]
 

@@ -363,9 +363,11 @@ function Aside({ label, pane, open, settled, note, children }: {
   </aside>
 }
 
-export function Browser(props: BrowserProps) {
-  const { store, detail, t, locale, profile, canApply } = props
+export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
+  const { store, detail, t, locale, profile, canApply } = rest
   const { snapshot, discovery, compare, destination, follow, link, located } = useSyncExternalStore(store.subscribe, store.read)
+  // A member that came with another plugin has no native page of its own. Its switch is on that plugin's page.
+  const props: BrowserProps = { ...rest, openPackage: name => openNative(snapshot?.members.find(m => m.name === name)?.via ?? name) }
   const root = useRef<HTMLDivElement>(null)
   const wide = useWide(root)
   const [asked, ask] = useState(false)

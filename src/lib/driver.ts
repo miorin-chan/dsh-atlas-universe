@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile, realpath } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
@@ -22,6 +23,15 @@ async function readObject(path: string) {
   const data: unknown = JSON.parse(await readFile(path, 'utf8'))
   if (!record(data)) throw new Error('Invalid manifest')
   return data
+}
+
+// A component lives where its carrier would import it from: inside that package or beside it in the store.
+async function componentManifest(carrier: string, name: string) {
+  const from = createRequire(join(await realpath(carrier), 'package.json'))
+  for (const modules of from.resolve.paths(name) ?? []) {
+    const manifest = await readObject(join(modules, name, 'package.json')).catch(() => undefined)
+    if (manifest?.name === name && semver.valid(String(manifest.version))) return manifest
+  }
 }
 
 // On an incompatible-version error DSH may omit the entire display metadata.
@@ -157,32 +167,42 @@ export class DshDriver {
     ])
     const plugins = new Map<string, PluginInfo>(entries.map(entry => [entry.entryId, entry]))
     const byName = new Map(bundles.map(bundle => [bundle.name, bundle]))
-    const attached = new Set(bundles.flatMap(bundle => bundle.rows
-      .filter(row => row.moduleName !== bundle.name).map(row => row.moduleName)))
-    const present = [...names].filter(name => Object.hasOwn(dependencies, name) || attached.has(name)
+    // Another bundle can bring a member along. The native manager then has no record under the member's own name.
+    const carriers = new Map<string, BundleInfo>()
+    for (const bundle of bundles) {
+      for (const { moduleName } of bundle.rows) {
+        if (moduleName !== bundle.name && (bundle.enabled || !carriers.has(moduleName))) carriers.set(moduleName, bundle)
+      }
+    }
+    const running = new Set(entries.filter(entry => entry.enabled).map(entry => entry.moduleName))
+    const present = [...names].filter(name => Object.hasOwn(dependencies, name) || carriers.has(name)
       || byName.get(name)?.installed || byName.get(name)?.enabled)
     return Promise.all(present.map(async name => {
       const bundle = byName.get(name)
+      const carrier = carriers.get(name)
+      const via = bundle || Object.hasOwn(dependencies, name) ? undefined : carrier
       const source = sourceOf(name, bundle?.source)
-      const enabled = bundle?.enabled ?? false
-      const version = bundle?.version ?? ''
+      const enabled = bundle?.enabled || (!!carrier && running.has(name))
       const directory = join(this.profileDir, 'node_modules', name)
-      const manifest = await readObject(join(directory, 'package.json')).catch(() => undefined)
+      const manifest = await (via ? componentManifest(join(this.profileDir, 'node_modules', via.name), name)
+        : readObject(join(directory, 'package.json'))).catch(() => undefined)
+      const version = via ? String(manifest?.version ?? '') : bundle?.version ?? ''
       const known = manifest && manifest.name === name && manifest.version === version && semver.valid(version)
         && record(manifest.dsh) && record(manifest.dsh.bundle)
       const status = known ? compatibility(manifest, this.runtime) : { compatibility: 'unknown' as const }
       const switches = bundle && rowsOf(bundle, plugins)
       const denied = bundle?.error?.code === 'incompatible-version' && status.compatibility === 'incompatible'
       const independent = bundle?.installed && bundle.availability === 'profile' && !bundle.official && !bundle.readOnlyReason
-        && bundle.removable && !attached.has(name) && bundle.update === 'registry' && bundle.overrides.length === 0
+        && bundle.removable && !carrier && bundle.update === 'registry' && bundle.overrides.length === 0
         && (bundle.error === undefined || denied) && source === `${name}@${dependencies[name]}`
         && switches && (switches !== '-' || denied) && status.compatibility !== 'unknown'
-      const skip = protectedReason(name, source, enabled) ?? (independent ? undefined : 'unverified')
-      const fallback: Pick<Member, 'title' | 'icon'> = denied && !bundle?.meta?.title
+      const skip = via ? 'bundled' : protectedReason(name, source, enabled) ?? (independent ? undefined : 'unverified')
+      const meta = bundle?.meta ?? via?.rows.find(row => row.moduleName === name)?.meta
+      const fallback: Pick<Member, 'title' | 'icon'> = denied && !meta?.title
         ? await offlineDetails(directory).catch(() => ({})) : {}
-      const icon = bundle?.meta?.icon ?? fallback.icon
+      const icon = meta?.icon ?? fallback.icon
       return {
-        name, version, enabled, source, ...status, skip, title: bundle?.meta?.title ?? fallback.title,
+        name, version, enabled, source, ...status, skip, ...via && { via: via.name }, title: meta?.title ?? fallback.title,
         icon: icon?.startsWith('data:image/') ? icon : undefined,
         fingerprint: fingerprint({ name, version, enabled, source }, this.runtime, patch, switches ?? '?'),
       }

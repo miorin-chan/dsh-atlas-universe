@@ -1,6 +1,6 @@
 export const ROUTE = '/api/dsh-atlas-universe'
 export const TAB = 'dsh-atlas-universe'
-export type Skip = 'local' | 'pinned' | 'service' | 'unverified' | 'self'
+export type Skip = 'local' | 'pinned' | 'service' | 'unverified' | 'bundled' | 'self'
 export type Compatibility = 'compatible' | 'incompatible' | 'unknown'
 export type Direction = 'upgrade' | 'rollback' | 'restore'
 export type Outcome = 'done' | 'restart' | 'failed' | 'stale' | 'pending' | 'running' | 'missing' | 'verify'
@@ -14,6 +14,8 @@ export interface Member {
   compatibility: Compatibility
   requirements?: string
   skip?: Skip
+  /** The package that brought this member along, when it was not installed on its own. */
+  via?: string
   checkedAt?: number
   check?: 'aligned' | 'change' | 'unavailable' | 'error' | 'checking'
   target?: string

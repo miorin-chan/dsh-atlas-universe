@@ -379,6 +379,21 @@ test('members that are never checked explain why, and one that no longer fits th
   assert.ok(!outdated.all('button').some(node => /^(检查|重试)/.test(text(node))))
 })
 
+test('a member that came with another plugin is on, is not checked, and leads to the page with its switch', async context => {
+  const parent = '@miorin/dsh-atlas'
+  const ui = mount(context, { ...base, members: [row(draft, { skip: 'bundled', via: parent })] })
+  await ui.render()
+  assert.match(ui.content(), /均不检查版本（随其他插件一起更新）/)
+  assert.ok(!ui.all('button').some(node => text(node) === '检查版本'))
+  await ui.open(draft)
+  assert.deepEqual(ui.opened.splice(0), [parent])
+
+  const alone = mount(context, { ...base, members: [row(draft, { skip: 'local' })] })
+  await alone.render()
+  await alone.open(draft)
+  assert.deepEqual(alone.opened.splice(0), [draft])
+})
+
 test('retry a failed lookup beside retained results and focus an already processed plugin from Profile', async context => {
   const steps = [{ name: 'list', from: '1.0.0', to: '1.1.0', direction: 'upgrade', outcome: 'restart' }]
   const ui = mount(context, { ...checked, steps })

@@ -58,7 +58,8 @@ To uninstall a plugin or manage its components, choose **View plugin details** a
 Universe does not check local links, pinned versions, `~` ranges,
 protected enabled services or packages it cannot safely replace.
 Those that no longer fit this DSH still appear under **To review** for you to update.
-Version maintenance does not install missing catalog members or update Universe itself.
+Members that came with another plugin, such as **Modular Improvement Plan**, are not checked either.
+Update that plugin instead. Version maintenance does not install missing catalog members or update Universe itself.
 Check results are cached locally for up to 24 hours.
 Universe checks the registry and installation again before applying changes.
 
