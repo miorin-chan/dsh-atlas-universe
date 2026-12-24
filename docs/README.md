@@ -10,7 +10,7 @@
 在多仓工作区更新[成员清单](../src/lib/catalog.ts)后，同步[用途分类、别称和建议](../src/lib/discovery.ts)。
 运行 `node scripts/generate-discovery.mts` 从各成员的本地化资料更新目录，
 再用 `node scripts/generate-discovery.mts --check` 核对。
-页首的三条路线取自配置的预设，因此先在 `dsh-atlas-profile` 中运行 `npm run build`。
+页首的路线取自配置的预设，因此先在 `dsh-atlas-profile` 中运行 `npm run build`。
 脚本同时把各成员的 `icon.svg` 收进[离线图标](../src/client/discovery-icons.ts)，未安装的成员也能显示图标。
 正常安装、构建和搜索只用本仓保存的目录。
 推荐从中选取未安装且没有中断恢复记录的日常功能。

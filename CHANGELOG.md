@@ -5,12 +5,13 @@
 - Start from a map of DSH above the list.
   Click a place to see only the plugins that appear there, or point at a plugin to see its places light up.
   The location label on a row narrows the list the same way.
-- Starter routes are now three short lines beside the map.
-  Choosing one shows just its plugins, with the next step above them.
+- Starter routes are now seven short names beside the map.
+  Point at one to read what it is for.
+  Choosing one shows just its plugins, with its description and the next step above them.
   They make room for the Profile column, which has the same presets.
 - Take the routes from the presets of Profile, so both always name the same plugins.
-  Switching between projects now includes Workspace Switcher, finding sessions reaches archived ones,
-  and the sidebar route is about looking after every session.
+  New routes cover the changes of a turn, carrying context into a new session, a shorter session list,
+  and switching models and agents.
 - Workspace Switcher opens with a shortcut, so it no longer claims a place in the title bar.
 - One Map button in the page heading folds the map and the routes, and nothing is left behind.
 - Keep the views, search and filter in reach while the list scrolls.

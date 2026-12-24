@@ -199,7 +199,6 @@ export const styles = `
 .uv-card:has(> .uv-open:active) { background: var(--dsw-alias-interactive-bg-active); }
 @media (max-width: 520px) {
   .uv-inside { padding-inline-start: 8px; }
-  .uv-route small { display: none; }
   .uv-start-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (pointer: coarse) {
@@ -238,20 +237,20 @@ export const styles = `
 .uv-map { --uv-lit: var(--dsw-alias-state-business-primary, #4d6bfe); position: relative; flex: 1 1 300px; min-width: 0; }
 .uv-map > svg { display: block; width: 100%; height: auto; }
 /* Like the rows of the list, a route reaches 8px past its text. */
-.uv-routes { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; margin-inline: -8px; }
+.uv-routes { display: grid; flex: 1 1 240px; grid-template: auto / repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 2px; min-width: 0; margin-inline: -8px; }
 .dsh-universe[data-wide] .uv-start { flex-wrap: nowrap; }
 .dsh-universe[data-wide] .uv-map { flex: none; width: var(--uv-half); }
 .dsh-universe[data-wide] .uv-routes { flex-basis: 0; }
+/* Four rows fit beside the map down to the narrowest wide page, so the list stays where it is when they leave. */
+.dsh-universe[data-wide] .uv-route { min-height: 26px; }
 .uv-start[data-sliding] > .uv-routes { --uv-split: inherit; overflow: clip; opacity: calc(1 - var(--uv-split)); }
-/* One line even while the column squeezes the routes, or they would push the list down. */
-.uv-routes-title { overflow: hidden; padding-inline: 8px; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+/* Names leave on one line instead of piling up while the column squeezes them. */
+.uv-start[data-sliding] .uv-route { overflow: hidden; white-space: nowrap; }
+.uv-routes-title { grid-column: 1 / -1; overflow: hidden; padding-inline: 8px; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 .uv-route {
-  display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; min-height: 34px; padding: 0 8px; border: 0;
-  border-radius: var(--dsw-radius-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+  min-width: 0; min-height: 34px; padding: 0 8px; border: 0; border-radius: var(--dsw-radius-md); background: none; color: inherit;
+  font: inherit; font-size: 13.5px; line-height: 17px; font-weight: 500; text-align: start; cursor: pointer;
 }
-.uv-route > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uv-route > span { font-size: 13.5px; line-height: 18px; font-weight: 500; }
-.uv-route > small { font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
 .uv-route[aria-pressed=true], .uv-chosen { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent); }
 .uv-chosen { display: flex; align-items: center; gap: 8px; margin-bottom: -8px; padding: 6px 6px 6px 14px; border-radius: var(--dsw-radius-md); font-size: 13px; }
 .uv-chosen p { flex: 1; min-width: 0; margin: 0; }

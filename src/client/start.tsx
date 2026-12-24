@@ -17,9 +17,9 @@ export function Start({ t, map, routes, route, leaving, onRoute }: {
     <DshMap {...map} label={t('locationHint')} lit={route?.surfaces} />
     {routes && <div className="uv-routes" role="group" aria-label={t('routesHeading')} inert={leaving}>
       <span className="uv-routes-title" aria-hidden="true">{t('routesHeading')}</span>
+      {/* Only names here. The description waits on the pointer and in the line above the list. */}
       {routes.map(({ presetId, title, description }) => <button key={presetId} type="button" className="uv-route" data-atlas-route={presetId}
-        aria-pressed={presetId === route?.presetId} onClick={() => onRoute(presetId)}>
-        <span>{title}</span><small>{description}</small></button>)}
+        title={description} aria-pressed={presetId === route?.presetId} onClick={() => onRoute(presetId)}>{title}</button>)}
     </div>}
   </section>
 }
@@ -33,7 +33,7 @@ export function Chosen({ t, route, installed, profile, close }: {
 }) {
   return <div className="uv-chosen" data-atlas-route-chosen={route.presetId}>
     <p><strong>{route.title}</strong> <span>{t(installed ? 'routeMetaInstalled' : 'routeMeta', { total: route.members.length, installed })}</span>
-      {profile?.offered && <small>{t('profileBannerDesc')}</small>}</p>
+      <small>{route.description}</small>{profile?.offered && <small>{t('profileBannerDesc')}</small>}</p>
     {profile && <Button variant={profile.offered ? 'primary' : 'outline'} size="sm" data-atlas-route-action={route.presetId}
       data-atlas-companion-install={profile.offered ? 'profile' : undefined} disabled={profile.disabled}
       title={profile.denied ? t('denied') : undefined} onClick={profile.choose}>

@@ -129,7 +129,11 @@ function useSlide(root: RefObject<HTMLElement | null>, beside: boolean, open: bo
       for (const part of parts) part.style.width = `${width}px`
       return parts.map(part => part.getBoundingClientRect().height)
     }
-    const folded = heights(width), halved = heights(width / 2 - 16)
+    const folded = heights(width), routes = page.querySelector<HTMLElement>('.uv-routes')
+    // The routes are gone by then.
+    routes?.style.setProperty('display', 'none')
+    const halved = heights(width / 2 - 16)
+    routes?.style.removeProperty('display')
     for (const [index, part] of parts.entries()) {
       part.style.width = ''
       part.style.setProperty('--uv-folded', `${folded[index]}px`)

@@ -871,14 +871,16 @@ test('the list and the Profile column move as one, both ways', async context => 
   let motions = []
   const start = () => { let end; motions = [{ finished: new Promise(resolve => { end = resolve }) }]; return () => act(async () => end()) }
   // Here the map needs more room beside the column than on the whole page. The tools always fit on one line.
+  // The routes leave, so they must not count towards the height beside the column.
+  const shown = {}, routes = { style: { setProperty: (name, value) => { shown[name] = value }, removeProperty: name => { delete shown[name] } } }
   const part = lines => {
     const style = { setProperty(name, value) { style[name] = value } }
     return { style, dataset: {}, getBoundingClientRect: () => ({ height: lines(parseFloat(style.width)) }) }
   }
-  const map = part(width => width < 600 ? 450 : 170), tools = part(() => 36), above = [tools, map]
+  const map = part(width => width < 600 ? shown.display === 'none' ? 450 : 900 : shown.display === 'none' ? 100 : 170), tools = part(() => 36), above = [tools, map]
   const ends = () => above.map(({ style, dataset }) => dataset.sliding === '' ? [style['--uv-folded'], style['--uv-halved'], style.width] : 'free')
   const node = element => element.props.className === 'dsh-universe'
-    ? { clientWidth: 900, getAnimations: () => motions, getBoundingClientRect: () => ({ width: 900 }), querySelectorAll: () => above }
+    ? { clientWidth: 900, getAnimations: () => motions, getBoundingClientRect: () => ({ width: 900 }), querySelectorAll: () => above, querySelector: () => routes }
     : element.type === 'aside' ? { getAnimations: () => motions, closest: () => null } : null
   const page = () => ui.all('div').find(item => item.props.className === 'dsh-universe').props
   const split = () => page()['data-beside'] === ''
@@ -897,6 +899,7 @@ test('the list and the Profile column move as one, both ways', async context => 
   assert.deepEqual([ui.all('aside')[0].props.inert, target(), split()], [true, false, true], 'the list sets off with the column')
   const both = [['36px', '36px', ''], ['170px', '450px', '']]
   assert.deepEqual(ends(), both, 'both ends are known before the first frame')
+  assert.deepEqual(shown, {}, 'the routes are only hidden to measure')
   await closed()
   assert.deepEqual([ui.all('aside').length, split()], [0, false])
   assert.deepEqual(ends(), ['free', 'free'], 'at rest the content decides its own height')
@@ -1198,15 +1201,18 @@ test('a starter route lists its plugins and leads to Profile, and the starting a
   const step = (target = ui) => target.all('button').find(n => n.props['data-atlas-route-action'])
   const lit = () => ui.all('button').filter(n => n.props['data-map-region'] && n.props['data-lit'] === '').map(n => n.props['data-map-region'])
   await ui.render()
-  assert.equal(routes().length, 3)
+  assert.equal(routes().length, 7)
   assert.equal(step(), undefined, 'nothing asks for Profile before a route is chosen')
+  const guide = '不用切换会话，就能答复其他会话的审批和提问，后台任务也列在一起。'
+  assert.equal(routes().find(n => n.props['data-atlas-route'] === 'sidebar-inbox').props.title, guide)
+  assert.ok(!ui.content().includes(guide), 'the names stand alone until one is chosen')
 
   // A route stands in for the list and lights up its places. The registry is not asked yet.
   const everything = ui.names().length
   await pick('sidebar-inbox')
   assert.deepEqual(ui.names(), ['activity-hub', 'approval-inbox', 'question-inbox', 'background-jobs-sidebar'].map(name => `@miorin/dsh-${name}`))
   assert.deepEqual(lit(), ['sidebar-bottom', 'composer'])
-  assert.match(ui.content(), /4 个插件 · 已装 1.*装好后还能在这里并排对照调整.*安装配置后选用/)
+  assert.match(ui.content(), /4 个插件 · 已装 1.*后台任务也列在一起.*装好后还能在这里并排对照调整.*安装配置后选用/)
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
 
   // Only the next step looks for a version.
@@ -1238,7 +1244,7 @@ test('a starter route lists its plugins and leads to Profile, and the starting a
   await ui.render()
   assert.equal(routes().length, 0, 'folded state persists')
   await ui.click('地图')
-  assert.equal(routes().length, 3)
+  assert.equal(routes().length, 7)
 
   // Profile that is switched off is neither offered for installation nor opened.
   ui.replies.push({ ...base, members: [row(pkg, { skip: 'self' }), row(profilePkg, { enabled: false })] })
@@ -1264,7 +1270,7 @@ test('choosing a starter route opens Profile transiently without overwriting sav
   ui.sections.push('atlas-profile')
   await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage([]) })
   const asked = []
-  await act(async () => { ui.api.follow((name, turn) => { asked.push([name, turn]); return { title: '在侧栏照看所有会话', index: 0, total: 1 } }) })
+  await act(async () => { ui.api.follow((name, turn) => { asked.push([name, turn]); return { title: '处理审批与提问', index: 0, total: 1 } }) })
 
   // The open column has the same presets, so the routes only show without it.
   const route = () => ui.all('button').find(n => n.props['data-atlas-route'] === 'sidebar-inbox')
