@@ -285,8 +285,8 @@ export const styles = `
 
 .uv-filter-wrap { position: relative; flex: none; }
 .uv-filter-pop {
-  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 30; width: min(350px, calc(100vw - 32px));
-  padding: 10px 12px; border-radius: var(--dsw-radius-xl, 14px);
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 30;
+  box-sizing: border-box; width: min(376px, calc(100vw - 32px)); padding: 10px 12px; border-radius: var(--dsw-radius-xl, 14px);
   background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base, #fff));
   border: 1px solid var(--dsw-alias-border-l2); box-shadow: var(--dsw-elevation-prominent, 0 14px 40px rgba(0,0,0,.16));
 }

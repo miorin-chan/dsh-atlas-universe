@@ -18,3 +18,6 @@
 - Keep the plugin list on a straight path while the Profile column opens or closes.
   The search box may wrap on the way and no longer pushes the list up and down.
 - Let the Profile column slide back out when it is closed before it has fully opened, instead of vanishing at once.
+- Show the line DSH 0.4 draws below the selected plugin tab, and the whole keyboard focus ring.
+  The scrolling tab strip used to cut them off.
+- Keep the Filter menu inside the window on narrow pages.
