@@ -8,6 +8,10 @@
 - Starter routes are now three short lines beside the map.
   Choosing one shows just its plugins, with the next step above them.
   They make room for the Profile column, which has the same presets.
+- Take the routes from the presets of Profile, so both always name the same plugins.
+  Switching between projects now includes Workspace Switcher, finding sessions reaches archived ones,
+  and the sidebar route is about looking after every session.
+- Workspace Switcher opens with a shortcut, so it no longer claims a place in the title bar.
 - One Map button in the page heading folds the map and the routes, and nothing is left behind.
 - Keep the views, search and filter in reach while the list scrolls.
   Beneath them, the purposes of a long list show where you are and jump to another one.

@@ -95,7 +95,7 @@ export const metadata = {
   },
   "background-jobs-sidebar": {
     en: ["Background jobs sidebar","Shows running background jobs from every session in Activity hub. Requires Activity hub."],
-    zh: ["后台任务侧栏","在「侧栏中控台」实时显示所有会话正在运行的后台任务。需要启用「侧栏中控台」。"],
+    zh: ["侧栏后台任务","在「侧栏中控台」实时显示所有会话正在运行的后台任务。需要启用「侧栏中控台」。"],
     ja: ["バックグラウンドタスクのサイドバー","すべてのセッションで実行中のバックグラウンドタスクをアクティビティハブに表示します。アクティビティハブが必要です。"],
     de: ["Hintergrundaufgaben in der Seitenleiste","Zeigt laufende Hintergrundaufgaben aller Sitzungen in der Aktivitätszentrale. Erfordert die Aktivitätszentrale."],
     es: ["Tareas en segundo plano en la barra lateral","Muestra en el Centro de actividad las tareas en segundo plano en curso de todas las sesiones. Requiere el Centro de actividad."],
@@ -684,3 +684,49 @@ export const metadata = {
     ru: ["Рабочая область рядом с заголовком","Показывает рабочую область сеанса рядом с его заголовком."],
   },
 } satisfies Record<string, Record<Language, [title: string, description: string]>>
+
+/** Starter routes, from the presets of Profile. */
+export const routes = [
+  {
+    presetId: "focus",
+    members: ["@miorin/dsh-workspace-switcher","@miorin/dsh-session-title-history","@miorin/dsh-archived-session-viewer"],
+    text: {
+      en: ["Find sessions quickly","Search with a shortcut, by past titles too, and read archived sessions without restoring them."],
+      zh: ["快速找回会话","按快捷键搜会话，旧标题也能搜到，归档的会话可以直接翻看。"],
+      ja: ["セッションをすばやく見つける","ショートカットで検索でき、以前のタイトルでも見つかります。アーカイブしたセッションもそのまま読めます。"],
+      de: ["Sitzungen schnell wiederfinden","Per Tastenkürzel suchen, auch nach früheren Titeln, und archivierte Sitzungen direkt lesen."],
+      es: ["Encontrar sesiones rápidamente","Busque con un atajo, también por títulos anteriores, y lea las sesiones archivadas sin restaurarlas."],
+      fr: ["Retrouver rapidement une session","Cherchez par raccourci, même par ancien titre, et lisez les sessions archivées sans les restaurer."],
+      pt: ["Encontrar sessões rapidamente","Busque por atalho, inclusive por títulos anteriores, e leia sessões arquivadas sem restaurá-las."],
+      ru: ["Быстро находить сеансы","Ищите сочетанием клавиш, в том числе по прежним заголовкам, и читайте архивные сеансы, не восстанавливая их."],
+    },
+  },
+  {
+    presetId: "sidebar-inbox",
+    members: ["@miorin/dsh-activity-hub","@miorin/dsh-approval-inbox","@miorin/dsh-question-inbox","@miorin/dsh-background-jobs-sidebar"],
+    text: {
+      en: ["Look after every session from the sidebar","Answer approvals and questions from any session in place, with background jobs listed alongside."],
+      zh: ["在侧栏照看所有会话","其他会话的审批和提问在侧栏底部就地处理，后台任务也列在那里。"],
+      ja: ["サイドバーですべてのセッションに目を配る","どのセッションの承認や質問にもその場で対応でき、バックグラウンドタスクも同じ場所に並びます。"],
+      de: ["Alle Sitzungen von der Seitenleiste aus betreuen","Freigaben und Rückfragen aller Sitzungen direkt beantworten. Hintergrundaufgaben stehen gleich daneben."],
+      es: ["Atender todas las sesiones desde la barra lateral","Responda allí mismo a las aprobaciones y preguntas de cualquier sesión, junto a las tareas en segundo plano."],
+      fr: ["Suivre toutes les sessions depuis le volet gauche","Répondez sur place aux approbations et aux questions de chaque session, à côté des tâches en arrière-plan."],
+      pt: ["Acompanhar todas as sessões pela barra lateral","Responda ali mesmo a aprovações e perguntas de qualquer sessão, ao lado das tarefas em segundo plano."],
+      ru: ["Следить за всеми сеансами с боковой панели","Отвечайте на запросы и вопросы любого сеанса на месте. Фоновые задачи показаны там же."],
+    },
+  },
+  {
+    presetId: "projects",
+    members: ["@miorin/dsh-workspace-switcher","@miorin/dsh-workspace-title-badge","@miorin/dsh-session-workspace-label"],
+    text: {
+      en: ["Switch between projects","Switch workspaces with a shortcut, and tell them apart even when the sidebar shows one list."],
+      zh: ["在多个项目间切换","用快捷键切换工作区，侧栏选「单列表」时也看得出会话属于哪个。"],
+      ja: ["複数のプロジェクトを行き来する","ショートカットでワークスペースを切り替え、1 つのリストにまとめても見分けられます。"],
+      de: ["Zwischen Projekten wechseln","Arbeitsbereiche per Tastenkürzel wechseln und auch in einer einzigen Liste unterscheiden."],
+      es: ["Cambiar de proyecto","Cambie de espacio de trabajo con un atajo y distíngalos aunque la barra muestre una sola lista."],
+      fr: ["Passer d’un projet à l’autre","Changez d’espace de travail par raccourci et distinguez-les même dans une seule liste."],
+      pt: ["Alternar entre projetos","Troque de espaço de trabalho por atalho e distinga-os mesmo em uma única lista."],
+      ru: ["Переключаться между проектами","Переключайте рабочие области сочетанием клавиш и различайте их даже в едином списке."],
+    },
+  },
+] satisfies readonly { presetId: string; members: string[]; text: Record<Language, [title: string, description: string]> }[]

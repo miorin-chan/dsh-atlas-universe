@@ -1205,7 +1205,7 @@ test('a starter route lists its plugins and leads to Profile, and the starting a
   const everything = ui.names().length
   await pick('sidebar-inbox')
   assert.deepEqual(ui.names(), ['activity-hub', 'approval-inbox', 'question-inbox', 'background-jobs-sidebar'].map(name => `@miorin/dsh-${name}`))
-  assert.deepEqual(lit(), ['sidebar-bottom'])
+  assert.deepEqual(lit(), ['sidebar-bottom', 'composer'])
   assert.match(ui.content(), /4 个插件 · 已装 1.*装好后还能在这里并排对照调整.*安装配置后选用/)
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
 
@@ -1264,7 +1264,7 @@ test('choosing a starter route opens Profile transiently without overwriting sav
   ui.sections.push('atlas-profile')
   await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage([]) })
   const asked = []
-  await act(async () => { ui.api.follow((name, turn) => { asked.push([name, turn]); return { title: '在侧栏集中处理待办', index: 0, total: 1 } }) })
+  await act(async () => { ui.api.follow((name, turn) => { asked.push([name, turn]); return { title: '在侧栏照看所有会话', index: 0, total: 1 } }) })
 
   // The open column has the same presets, so the routes only show without it.
   const route = () => ui.all('button').find(n => n.props['data-atlas-route'] === 'sidebar-inbox')

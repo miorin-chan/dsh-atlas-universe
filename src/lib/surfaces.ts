@@ -1,6 +1,6 @@
 /** DSH map surfaces and starter routes for Atlas Universe (aligned with Atlas Profile). */
 
-import { locales, type Language } from './discovery-data.js'
+import { locales, prefix, routes, type Language } from './discovery-data.js'
 
 const SURFACES = [
   'sidebar-list', 'sidebar-bottom', 'titlebar', 'chat', 'composer', 'menu', 'right', 'pages', 'mobile', 'none',
@@ -85,7 +85,7 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'message-translate': ['chat'],
   'next-actions': ['chat', 'composer'],
   'preview-file-navigation': ['sidebar-list', 'right'],
-  'workspace-switcher': ['titlebar', 'sidebar-list'],
+  'workspace-switcher': ['none'],
   'workspace-title-badge': ['titlebar'],
   'workspace-after-archive': ['none'],
   'sideby-note': ['right', 'titlebar'],
@@ -143,76 +143,11 @@ export interface StarterRoute {
   surfaces: readonly SurfaceId[]
 }
 
-const ROUTES: readonly {
-  presetId: string
-  title: Labels
-  description: Labels
-  members: readonly string[]
-  surfaces: readonly SurfaceId[]
-}[] = [
-  {
-    presetId: 'focus',
-    title: {
-      en: 'Find sessions quickly', zh: '快速找回会话', ja: 'セッションをすばやく見つける', de: 'Sitzungen schnell wiederfinden',
-      es: 'Encontrar sesiones rápidamente', fr: 'Retrouver rapidement une session', pt: 'Encontrar sessões rapidamente', ru: 'Быстро находить сеансы',
-    },
-    description: {
-      en: 'Search sessions by past titles and check session counts when the sidebar is collapsed.',
-      zh: '用旧标题搜会话，收起侧栏也能看到各状态的会话数。',
-      ja: '過去のタイトルからセッションを探し、折りたたみ時も件数を確認できます。',
-      de: 'Sitzungen über frühere Titel finden und Statuszahlen bei eingeklappter Leiste sehen.',
-      es: 'Busque sesiones por títulos anteriores y vea los recuentos con la barra plegada.',
-      fr: 'Retrouvez vos sessions par anciens titres et suivez les compteurs volet replié.',
-      pt: 'Encontre sessões por títulos antigos e veja as contagens com a barra recolhida.',
-      ru: 'Ищите сеансы по прежним заголовкам и смотрите счётчики при свёрнутой панели.',
-    },
-    members: ['@miorin/dsh-workspace-switcher', '@miorin/dsh-session-title-history', '@miorin/dsh-collapsed-sidebar-status'],
-    surfaces: ['menu', 'titlebar'],
-  },
-  {
-    presetId: 'sidebar-inbox',
-    title: {
-      en: 'Handle pending tasks in the sidebar', zh: '在侧栏集中处理待办', ja: 'サイドバーで未処理のタスクに対応', de: 'Offene Aufgaben in der Seitenleiste',
-      es: 'Gestionar pendientes en la barra lateral', fr: 'Traiter les tâches dans le volet gauche', pt: 'Resolver pendências na barra lateral', ru: 'Все текущие задачи на боковой панели',
-    },
-    description: {
-      en: 'Gather pending approvals, questions and background jobs in one list at the bottom of the sidebar.',
-      zh: '待审批、待答复和后台任务汇总到侧栏底部的一栏，原地处理。',
-      ja: '承認待ち・回答待ち・バックグラウンドタスクをサイドバー下部に集約します。',
-      de: 'Freigaben, Rückfragen und Hintergrundaufgaben gesammelt unten in der Seitenleiste.',
-      es: 'Reúna aprobaciones, preguntas pendientes y tareas en segundo plano al pie lateral.',
-      fr: 'Regroupez approbations, questions et tâches en arrière-plan en bas du volet.',
-      pt: 'Reúna aprovações, perguntas e tarefas em segundo plano na base da barra lateral.',
-      ru: 'Соберите одобрения, вопросы и фоновые задачи в одном списке внизу боковой панели.',
-    },
-    members: ['@miorin/dsh-activity-hub', '@miorin/dsh-approval-inbox', '@miorin/dsh-question-inbox', '@miorin/dsh-background-jobs-sidebar'],
-    surfaces: ['sidebar-bottom'],
-  },
-  {
-    presetId: 'projects',
-    title: {
-      en: 'Switch between projects', zh: '在多个项目间切换', ja: '複数のプロジェクトを行き来する', de: 'Zwischen Projekten wechseln',
-      es: 'Cambiar de proyecto', fr: 'Passer d’un projet à l’autre', pt: 'Alternar entre projetos', ru: 'Переключаться между проектами',
-    },
-    description: {
-      en: 'Show workspaces beside titles and in the list, and switch session list modes anytime.',
-      zh: '在标题和列表中辨认工作区，按需切换列表视图。',
-      ja: 'タイトルや一覧でワークスペースを見分け、表示モードを切り替えられます。',
-      de: 'Arbeitsbereiche an Titel und Liste erkennen und Listenansichten jederzeit wechseln.',
-      es: 'Distinga cada espacio de trabajo en el título y la lista, y cambie de vista.',
-      fr: 'Repérez chaque espace de travail dans le titre et la liste et changez de vue.',
-      pt: 'Identifique o espaço de trabalho no título e na lista e alterne as visualizações.',
-      ru: 'Узнавайте рабочую область в заголовке и списке и меняйте вид списка сеансов.',
-    },
-    members: ['@miorin/dsh-workspace-title-badge', '@miorin/dsh-session-workspace-label', '@miorin/dsh-session-list-toggle'],
-    surfaces: ['titlebar', 'sidebar-list'],
-  },
-]
-
+/** Presets of Profile that greet a first visit. The map shows every place where their plugins appear. */
 export function starterRoutes(locale: string): readonly StarterRoute[] {
   const lang = langOf(locale)
-  return ROUTES.map(r => ({
-    presetId: r.presetId, title: r.title[lang], description: r.description[lang],
-    members: r.members, surfaces: r.surfaces,
+  return routes.map(({ presetId, members, text: { [lang]: [title, description] } }) => ({
+    presetId, title, description, members,
+    surfaces: [...new Set(members.flatMap(name => surfacesOf(name.slice(prefix.length))))].filter(id => id !== 'none'),
   }))
 }
