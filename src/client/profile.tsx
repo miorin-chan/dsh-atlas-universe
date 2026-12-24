@@ -3,13 +3,17 @@ import type { PropsRenderFactories } from '@deepseek-ai/dsh-client-ui-slots'
 import { useSyncExternalStore } from 'react'
 import { stay } from './store.js'
 
-// DSH 0.3.0-rc.4, dsh-client-ui-settings. The native Plugins page shows settings pages through this Factory.
+// DSH 0.4.0-alpha.1, dsh-client-ui-settings. The native Plugins page shows settings pages through this Factory.
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
     'settings.section': { kind: 'list'; scope: 'root'; owner: { close: () => void } }
   }
   interface SlotFactoryMap {
-    'settings.section.view': { scope: 'root'; props: { id: string; close: () => void } }
+    'settings.section.view': {
+      scope: 'root'
+      props: { id: string; close: () => void }
+      children: { 'settings.section': { kind: 'list'; scope: 'root' } }
+    }
   }
 }
 

@@ -63,7 +63,7 @@ function Introduction({ name, ctx, locale }: { name: string; ctx: Context; local
     let current = true
     async function load() {
       // The host refuses a request without its last argument, although the type makes it optional.
-      const result = await ctx.remote.pluginManager.readBundleDetail(name, locale, { npmFileSources: [] }).catch(() => ({ ok: false }))
+      const result = await ctx.remote.pluginManager.readBundleDetail(name, locale, { npmFileSources: [] }).catch(() => ({ ok: false as const }))
       if (!current) return
       if (!result.ok) return settle({ status: 'error', message: t('detailFailed') })
       const found = result.value.status === 'found' ? result.value : undefined
