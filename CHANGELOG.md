@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
+- Recognize members that another plugin brings along.
 - Start from a map of DSH above the list.
   Click a place to see only the plugins that appear there, or point at a plugin to see its places light up.
   The location label on a row narrows the list the same way.
