@@ -10,12 +10,20 @@ export const styles = `
 .dsh-universe {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 12px; min-width: 0;
   color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 20px;
+  /* What sticks inside the scroll area starts below the page header, plus 8px of air. DSH either names that distance or the height of its header. */
+  --uv-head: var(--plugin-header-scroll-padding, calc(var(--plugin-header-compact-height, 0px) + 8px));
+  /* The 48px below the content belong either to the scroll area, where sticky bars count from above them, or to the tab.
+     Only the DSH that names the distance above keeps them in the scroll area. */
+  --uv-foot: clamp(0px, var(--plugin-header-scroll-padding, 0px) * 48, 48px);
 }
 /* The button column belongs to the page and keeps its place while the heading text changes. */
-.uv-header { position: relative; grid-area: 1 / 1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 28px; }
+.uv-header { position: relative; grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 12px; min-width: 0; min-height: 28px; }
 .uv-header:not(:has(~ .uv-beside)) { grid-column: 1 / -1; }
-.uv-header > button { flex: none; }
-.uv-headline { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.uv-actions { display: flex; gap: 8px; }
+.uv-headline { min-width: 0; }
+/* Below a title, the facts have the whole line to themselves. */
+.uv-headline:has(> h2) { display: contents; }
+.uv-headline > h2 + * { grid-area: 2 / 1 / auto / -1; }
 .uv-headline h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
 .uv-sub {
   display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12.5px; line-height: 18px;
@@ -32,13 +40,13 @@ export const styles = `
 .uv-beside { position: relative; grid-area: 1 / 2; display: flex; align-self: start; justify-self: end; }
 /* Outside the flow, so that coming and going moves nothing. It shows once the heading has made room. */
 .uv-link { position: absolute; inset-inline-end: calc(100% + 8px); width: max-content; }
-.uv-beside > [aria-pressed=true] { background: var(--dsw-alias-interactive-bg-active); }
+:is(.uv-beside > [aria-pressed=true], .uv-routes-switch[aria-expanded=true]) { background: var(--dsw-alias-interactive-bg-active); }
 .uv-main { grid-area: 2 / 1 / auto / -1; display: flex; flex-direction: column; min-width: 0; }
 /* One value moves the heading, the list and the column, so they cannot drift apart. Two equal halves 32px apart when open.
    max-content keeps the buttons whole. An automatic minimum gives way when the track is almost closed. */
 .dsh-universe[data-beside] {
   grid-template: auto 1fr / minmax(0, 1fr) minmax(max-content, calc(var(--uv-split) * (50% - 16px))); align-items: start; column-gap: calc(12px + var(--uv-split) * 20px);
-  --uv-pane: calc(100dvh - var(--plugin-header-scroll-padding, 8px) - 32px);
+  --uv-pane: calc(100dvh - var(--uv-head) - 32px);
 }
 .dsh-universe[data-beside] > .uv-main { min-height: var(--uv-pane); margin-inline-end: calc(var(--uv-split) * (50% + 16px)); }
 /* What stands above the list wraps at its own points on the way. Its height goes straight from one end to the other. */
@@ -48,7 +56,7 @@ export const styles = `
 .uv-link { opacity: var(--uv-link); }
 /* The column scrolls on its own, so any setting can sit next to any plugin. */
 .uv-aside {
-  grid-area: 2 / 1 / auto / -1; justify-self: end; width: calc(var(--uv-split) * (50% - 16px)); opacity: var(--uv-split); position: sticky; top: calc(var(--plugin-header-scroll-padding, 8px) + 8px);
+  grid-area: 2 / 1 / auto / -1; justify-self: end; width: calc(var(--uv-split) * (50% - 16px)); opacity: var(--uv-split); position: sticky; top: calc(var(--uv-head) + 8px);
   display: flex; flex-direction: column; box-sizing: border-box; min-width: 0;
   max-height: clamp(240px, calc(var(--uv-fill, 100dvh) - 24px), var(--uv-pane)); overflow: hidden;
   border: .5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-panel); background: var(--dsw-alias-bg-layer-2);
@@ -144,10 +152,9 @@ export const styles = `
 .uv-message > [data-state] { flex: none; margin-top: 5px; }
 .uv-message > [data-state=ongoing] { margin-top: 3px; }
 .uv-note { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
-/* The page body reserves 48px below its content. Sticky bars count from there. */
-.uv-view { --ap-bottom-inset: -48px; }
+.uv-view { --ap-bottom-inset: calc(-1 * var(--uv-foot)); }
 .uv-bar {
-  position: sticky; bottom: -36px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px;
+  position: sticky; bottom: calc(12px - var(--uv-foot)); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px;
   padding: 8px 8px 8px 16px; border-radius: var(--dsw-radius-xl); background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-prominent);
 }
 .uv-selected { flex: 1 1 auto; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -173,6 +180,7 @@ export const styles = `
 .uv-card:has(> .uv-open:active) { background: var(--dsw-alias-interactive-bg-active); }
 @media (max-width: 520px) {
   .uv-inside { padding-inline-start: 8px; }
+  .uv-routes-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (pointer: coarse) {
   .uv-choice { min-height: 36px; }
@@ -203,17 +211,11 @@ export const styles = `
 }
 
 /* ---- Starter routes, DSH Map & location filter ---- */
-.uv-routes, .uv-routes-bar { order: -1; }
-.uv-routes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+/* Above the tools, which the keyboard still reaches first. */
+.uv-routes { order: -1; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .uv-routes-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
 .uv-routes-head strong { font-size: 13.5px; font-weight: 600; }
 .uv-routes-sub { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
-.uv-routes-toggle, .uv-routes-install {
-  margin-inline-start: auto; border: 0; background: none; padding: 0; font: inherit; font-size: 12px;
-  color: var(--dsw-alias-label-secondary); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
-}
-.uv-routes-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 12px; }
-.uv-routes-bar .uv-routes-toggle { margin-inline-start: 0; }
 .uv-routes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
 .uv-route-card {
   display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 10px;

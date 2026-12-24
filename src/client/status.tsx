@@ -12,11 +12,13 @@ type Line = {
 }
 
 /** The page heading, one quiet line of facts, and the next step. Progress stays inside it, so the list below never moves. */
-export function Status({ store, t, locale, canApply, title, check, running }: {
+export function Status({ store, t, locale, canApply, title, check, running, tools }: {
   store: Store; t: Text; locale: string; canApply: boolean; title?: string
   check: () => void
   /** An installation that continues after its dialog was closed. */
   running?: ReactNode
+  /** Keep their place at the end of the heading while the action before them comes and goes. */
+  tools?: ReactNode
 }) {
   const { snapshot, sending, disconnected } = useSyncExternalStore(store.subscribe, store.read)
   function line(): Line {
@@ -62,7 +64,7 @@ export function Status({ store, t, locale, canApply, title, check, running }: {
       {running ?? <p className="uv-sub" role={tone === 'error' ? 'alert' : 'status'}>
         {tone && <StateDot state={tone} />}<span>{text.filter(Boolean).join(' · ')}</span></p>}
     </div>
-    {action}
+    {(action || tools) && <div className="uv-actions">{action}{tools}</div>}
     {progress && <progress className="uv-progress" aria-label={String(text[0])} max={progress.total || 1} value={progress.completed} />}
   </header>
 }

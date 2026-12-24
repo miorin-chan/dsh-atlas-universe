@@ -1212,18 +1212,18 @@ test('starter routes guide Profile install when absent, hide install CTA once in
   assert.equal(ui.all('dialog').length, 1)
   assert.match(text(ui.all('dialog')[0]), /0\.1\.6/)
 
-  // Collapsing starter routes persists locally and survives remount, while leaving a quiet reopen & install bar.
+  // The heading keeps one button for both directions. Folding persists locally, survives a remount and leaves nothing else behind.
   await act(async () => ui.all('dialog')[0].props.onCancel())
-  const collapseBtn = ui.all('button').find(n => n.props?.['data-action'] === 'collapse-routes')
-  await act(async () => collapseBtn.props.onClick())
-  assert.equal(ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length, 0)
-  assert.equal(ui.all('button').filter(n => n.props?.['data-action'] === 'expand-routes').length, 1)
+  const shown = () => ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length
+  assert.equal(ui.button('路线').props['aria-expanded'], true)
+  await ui.click('路线')
+  assert.equal(shown(), 0)
+  assert.equal(ui.button('路线').props['aria-expanded'], false)
   await ui.unmount()
   await ui.render()
-  assert.equal(ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length, 0, 'collapsed state persists')
-  const expandBtn = ui.all('button').find(n => n.props?.['data-action'] === 'expand-routes')
-  await act(async () => expandBtn.props.onClick())
-  assert.equal(ui.all('section').filter(n => n.props?.['data-atlas-routes'] === 'open').length, 1)
+  assert.equal(shown(), 0, 'collapsed state persists')
+  await ui.click('路线')
+  assert.equal(shown(), 1)
 
   // Once Profile is installed (even if disabled), the install CTA disappears.
   const disabledProfile = { ...base, members: [row(pkg, { skip: 'self' }), row(profilePkg, { enabled: false })] }
@@ -1236,6 +1236,7 @@ test('starter routes guide Profile install when absent, hide install CTA once in
   const detailUi = mount(context, withoutProfile)
   await detailUi.render('plugins.bundle.config')
   assert.equal(banners(detailUi).length, 0)
+  assert.ok(!detailUi.all('button').some(item => text(item) === '路线'), 'the details have no routes to open')
 
   const readOnly = mount(context, withoutProfile)
   await readOnly.render('plugins.tab', name => name === 'pluginManager/listBundles')

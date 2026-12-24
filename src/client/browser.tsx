@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
-import { Button, IconCompareSplitOutlineRegular, IconLinkOutlineRegular, IconRightUpOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconBranchOutlineRegular, IconCompareSplitOutlineRegular, IconLinkOutlineRegular, IconRightUpOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-plugin-manager/remote'
 import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
@@ -182,8 +182,10 @@ function Running({ entry, props }: { entry: Entry; props: BrowserProps }) {
   return <div className="uv-sub uv-running"><span>{entry.title}</span>{body}</div>
 }
 
-function Home({ props, catalog, wide, asked, answered }: {
+function Home({ props, catalog, wide, routes, routable, asked, answered }: {
   props: TabProps; catalog: readonly Entry[]; wide: boolean
+  /** Whether the starter routes are open, and a way to tell the heading whether they have a place right now. */
+  routes: boolean; routable: (possible: boolean) => void
   /** The user has just asked for a version check and expects to see what it finds. */
   asked: boolean; answered: () => void
 }) {
@@ -191,11 +193,6 @@ function Home({ props, catalog, wide, asked, answered }: {
   const { snapshot, sending, disconnected, destination, link, compare } = useSyncExternalStore(store.subscribe, store.read)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
   const [{ query, view: chosen, topic, surface, state, unfolded = [], found = [] }, mirror] = useState<Session>(() => ({ ...session }))
-  const [routesOpen, setRoutesOpen] = useState<boolean>(readRoutesOpen)
-  const toggleRoutes = (next: boolean) => {
-    setRoutesOpen(next)
-    try { if (next) localStorage.removeItem(ROUTES_KEY); else localStorage.setItem(ROUTES_KEY, 'folded') } catch { /* memory only */ }
-  }
   const asking = (request: Session) => !!request.query.trim() || !!request.state
   function update(patch: Partial<Session>) {
     Object.assign(session, patch)
@@ -208,7 +205,7 @@ function Home({ props, catalog, wide, asked, answered }: {
   const field = useRef<HTMLInputElement>(null)
   const topics = useMemo(() => [...new Set(catalog.map(entry => entry.category))], [catalog])
   const sLabels = useMemo(() => surfaceLabels(locale), [locale])
-  const routes = useMemo(() => starterRoutes(locale), [locale])
+  const starters = useMemo(() => starterRoutes(locale), [locale])
   const installed = useMemo(() => new Map(snapshot?.members.map(member => [member.name, member])), [snapshot])
 
   const count = waiting(snapshot)
@@ -219,6 +216,11 @@ function Home({ props, catalog, wide, asked, answered }: {
     ...!wide && profile ? ['settings' as const] : [],
   ]
   const view = chosen && views.includes(chosen) ? chosen : 'series'
+  const startable = !!snapshot && !snapshot.error && view !== 'settings'
+  useLayoutEffect(() => {
+    routable(startable)
+    return () => routable(false)
+  }, [startable])
   const category = topic === undefined ? undefined : topics[topic]
   const { list, retry } = useBundles(ctx, !search || view === 'others' || asking(session) || unfolded.some(name => !members.has(name)))
   const others = useMemo(() => otherBundles(ctx, list ?? []), [ctx, list, locale])
@@ -373,15 +375,14 @@ function Home({ props, catalog, wide, asked, answered }: {
           update({ surface: value, ...value !== undefined && { view: 'series' } })
         }} />
       {/* Shown above the toolbar via CSS order, while Tab from the tab strip still reaches search first. */}
-      {snapshot && !snapshot.error && view !== 'settings' && (routesOpen ? <section className="uv-routes" data-atlas-routes="open"
+      {startable && routes && <section className="uv-routes" id="uv-routes" data-atlas-routes="open"
         data-atlas-companion-banner={offered ? 'profile' : undefined} aria-label={t('routesHeading')}>
         <div className="uv-routes-head">
           <strong>{t('routesHeading')}</strong>
           <span className="uv-routes-sub">{offered ? t('profileBannerDesc') : t('routesSub')}</span>
-          <button type="button" className="uv-routes-toggle" data-action="collapse-routes" onClick={() => toggleRoutes(false)}>{t('routesHide')}</button>
         </div>
         <div className="uv-routes-grid">
-          {routes.map(route => {
+          {starters.map(route => {
             const have = route.members.filter(m => installed.has(m)).length
             const disabled = offered ? (profileInstalling ? false : (!canInstall || sending || snapshot.phase !== 'idle')) : false
             return <div key={route.presetId} className="uv-route-card" data-atlas-route={route.presetId}>
@@ -404,14 +405,7 @@ function Home({ props, catalog, wide, asked, answered }: {
             </div>
           })}
         </div>
-      </section> : <div className="uv-routes-bar" data-atlas-routes="folded">
-        <button type="button" className="uv-routes-toggle" data-action="expand-routes" onClick={() => toggleRoutes(true)}>{t('routesShow')}</button>
-        {offered && <button type="button" className="uv-routes-install" data-atlas-companion-install="profile"
-          disabled={profileInstalling ? false : (!canInstall || sending || snapshot.phase !== 'idle')}
-          onClick={() => store.preview(PROFILE, !profileInstalling)}>
-          {t(profileInstalling ? 'running' : 'profileBannerAction')}
-        </button>}
-      </div>)}
+      </section>}
       {/* Results cover the list without unmounting it: folds and drafts are still there afterwards. */}
       {answering && <div className="uv-view" data-results="">{results}</div>}
       <div className="uv-view" hidden={answering}>{content(control)}</div>
@@ -474,6 +468,12 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const root = useRef<HTMLDivElement>(null)
   const wide = useWide(root)
   const [asked, ask] = useState(false)
+  const [routes, setRoutes] = useState(readRoutesOpen)
+  const [startable, routable] = useState(false)
+  const toggleRoutes = () => {
+    setRoutes(!routes)
+    try { if (routes) localStorage.setItem(ROUTES_KEY, 'folded'); else localStorage.removeItem(ROUTES_KEY) } catch { /* memory only */ }
+  }
   useEffect(() => { void store.refresh() }, [store])
   const entries = useMemo(() => discover(locale), [locale])
   const about = useMemo(() => new Map(entries.map(entry => [entry.name, entry])), [entries])
@@ -515,12 +515,15 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   return <div className="dsh-universe" ref={root} data-compare={compare ? '' : undefined} data-beside={split ? '' : undefined} data-linked={held ? '' : undefined}>
     <style>{styles}</style>
     <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
-      check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />} />
+      check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />}
+      tools={startable && <Button variant="outline" size="sm" className="uv-routes-switch"
+        aria-expanded={routes} aria-controls={routes ? 'uv-routes' : undefined} onClick={toggleRoutes} icon={<IconBranchOutlineRegular size={14} />}>
+        <span className="uv-routes-word">{t('routes')}</span></Button>} />
     <div className="uv-main">
       {detail ? <div className="uv-view">
         {back && <div><Button variant="ghost" size="sm" onClick={() => { store.closeDestination(); back() }}>‹ {t('back')}</Button></div>}
         <Maintenance {...shared} focus={destination} />
-      </div> : <Home props={shared} catalog={catalog} wide={wide} asked={asked} answered={() => ask(false)} />}
+      </div> : <Home props={shared} catalog={catalog} wide={wide} routes={routes} routable={routable} asked={asked} answered={() => ask(false)} />}
     </div>
     {/* Shown beside the title, but the keyboard reaches it after the list, just before the column it opens. */}
     {beside && <div className="uv-beside">
