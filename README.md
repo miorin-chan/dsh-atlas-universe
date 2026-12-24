@@ -15,7 +15,8 @@ You can disable **Universe Modular Improvement Plan** in **Plugins**.
 ## Find features and manage plugins
 
 **Series** lists every Atlas feature by purpose, and you can read about missing ones offline.
-Search for `old title`, or choose a purpose under **Filter**.
+Search for `old title`, click the part of DSH you want to change on the map, or choose a purpose under **Filter**.
+The search box stays on top while you scroll, with the purposes beneath it to jump to.
 Click an installed plugin to unfold its settings below the row, and again to fold them.
 Several can stay open at once. Click a missing one for its description, or **Install** at the end of its row.
 **Other DSH plugins** lists everything else and also unfolds the version, source and bundled documentation.

@@ -6,7 +6,6 @@ const SURFACES = [
   'sidebar-list', 'sidebar-bottom', 'titlebar', 'chat', 'composer', 'menu', 'right', 'pages', 'mobile', 'none',
 ] as const
 export type SurfaceId = typeof SURFACES[number]
-export const NON_CANVAS_SURFACES: readonly SurfaceId[] = ['pages', 'mobile', 'none']
 
 type Labels = Record<Language, string>
 

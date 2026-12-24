@@ -40,7 +40,7 @@ export const styles = `
 .uv-beside { position: relative; grid-area: 1 / 2; display: flex; align-self: start; justify-self: end; }
 /* Outside the flow, so that coming and going moves nothing. It shows once the heading has made room. */
 .uv-link { position: absolute; inset-inline-end: calc(100% + 8px); width: max-content; }
-:is(.uv-beside > [aria-pressed=true], .uv-routes-switch[aria-expanded=true]) { background: var(--dsw-alias-interactive-bg-active); }
+:is(.uv-beside > [aria-pressed=true], .uv-start-switch[aria-expanded=true]) { background: var(--dsw-alias-interactive-bg-active); }
 .uv-main { grid-area: 2 / 1 / auto / -1; display: flex; flex-direction: column; min-width: 0; }
 /* One value moves the heading, the list and the column, so they cannot drift apart. Two equal halves 32px apart when open.
    max-content keeps the buttons whole. An automatic minimum gives way when the track is almost closed. */
@@ -51,7 +51,7 @@ export const styles = `
 .dsh-universe[data-beside] > .uv-main { min-height: var(--uv-pane); margin-inline-end: calc(var(--uv-split) * (50% + 16px)); }
 /* What stands above the list wraps at its own points on the way. Its height goes straight from one end to the other. */
 .uv-main > [data-sliding] { --uv-split: inherit; height: calc(var(--uv-folded) + var(--uv-split) * (var(--uv-halved) - var(--uv-folded))); }
-.uv-routes[data-sliding] { overflow-y: clip; }
+.uv-start[data-sliding] { overflow: clip; }
 .uv-beside { --uv-link: clamp(0, var(--uv-split) * 2 - 1, 1); }
 .uv-link { opacity: var(--uv-link); }
 /* The column scrolls on its own, so any setting can sit next to any plugin. */
@@ -77,7 +77,24 @@ export const styles = `
   font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
 }
 .uv-linked > svg { flex: none; }
-.uv-tools { display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 8px; margin-bottom: 12px; }
+/* In reach while the list scrolls beneath it. On a narrow page the views scroll away and only the search box stays. */
+.uv-tools {
+  position: sticky; top: calc(var(--uv-head) - 8px - var(--uv-lead, 0px)); z-index: 3; box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 8px; margin-block: -8px 4px; padding-block: 8px;
+}
+/* Rows reach 8px past the column on both sides, and the views 9px. */
+.uv-tools::before { content: ''; position: absolute; inset: 0 -8px 0 -9px; z-index: -1; background: var(--dsw-alias-bg-base); }
+.uv-tools[data-under]:not(:has(> .uv-places))::before, .uv-places { border-bottom: .5px solid var(--dsw-alias-border-l3); }
+.uv-places {
+  position: absolute; inset: 100% -8px auto -9px; display: flex; gap: 2px; padding-bottom: 6px; background: var(--dsw-alias-bg-base);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.uv-places button {
+  flex: none; height: 28px; padding: 0 9px; border: 0; border-radius: var(--dsw-radius-sm); background: none;
+  font: inherit; font-size: 12.5px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; cursor: pointer;
+}
+.uv-places button[aria-current] { font-weight: 500; color: var(--dsw-alias-label-primary); }
+:is(.uv-places button, .uv-route, .uv-region):focus-visible { ${ring} outline-offset: -2px; }
 .uv-views { display: flex; flex-wrap: wrap; order: -1; gap: 4px; margin-inline: -9px 4px; }
 .uv-choice { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }
 .uv-choice[aria-pressed=true] { color: var(--dsw-alias-label-primary); font-weight: 600; background: var(--dsw-alias-interactive-bg-active); }
@@ -115,7 +132,7 @@ export const styles = `
 .uv-list, .uv-changes { margin: 0; padding: 0; list-style: none; }
 .uv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .uv-row { min-width: 0; margin-inline: -8px; }
-.uv-card { position: relative; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px; border-radius: var(--dsw-radius-xl); scroll-margin-block: 72px; }
+.uv-card { position: relative; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 8px; border-radius: var(--dsw-radius-xl); scroll-margin-block: calc(var(--uv-head) + var(--uv-tools, 52px) + 36px) 72px; }
 .uv-open, .uv-static { display: flex; flex: 1 1 200px; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 0; text-align: start; }
 .uv-open { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* The whole card opens the row. Sibling controls stay above it with their own targets. */
@@ -175,15 +192,19 @@ export const styles = `
 .uv-changes small { flex-basis: 100%; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
 
 @media (hover: hover) {
-  .uv-card:has(> .uv-open):hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .uv-card:has(> .uv-open):hover, .uv-route:hover, .uv-places button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .uv-region:enabled:hover { border-color: var(--uv-lit); background: color-mix(in srgb, var(--uv-lit) 10%, transparent); }
+  .uv-where:hover { text-decoration: underline; }
 }
 .uv-card:has(> .uv-open:active) { background: var(--dsw-alias-interactive-bg-active); }
 @media (max-width: 520px) {
   .uv-inside { padding-inline-start: 8px; }
-  .uv-routes-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .uv-route small { display: none; }
+  .uv-start-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (pointer: coarse) {
   .uv-choice { min-height: 36px; }
+  .uv-places button { height: 36px; }
   .uv-input input { font-size: 16px; }
 }
 /* Folds and the side column move both ways, at the pace of the native dialogs and the native sidebar. Arriving content fades.
@@ -195,7 +216,8 @@ export const styles = `
   .uv-chevron svg { transition: transform .16s ease; }
   .uv-progress::-webkit-progress-value { transition: inline-size .2s ease; }
   .uv-card { transition: background-color .12s ease; }
-  .uv-routes, .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
+  .uv-region { transition: background-color .12s ease, border-color .12s ease; }
+  .uv-start:not([data-sliding]), .uv-places, .uv-alert, .uv-view > * { animation: uv-fade var(--uv-motion); }
   .uv-view > .uv-bar { animation-name: uv-rise; }
   .dsh-universe { transition: --uv-split var(--ds-transition-duration-slow, .3s) var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1)); }
   .uv-pane { transition: opacity var(--uv-motion); }
@@ -210,29 +232,56 @@ export const styles = `
   }
 }
 
-/* ---- Starter routes, DSH Map & location filter ---- */
-/* Above the tools, which the keyboard still reaches first. */
-.uv-routes { order: -1; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-.uv-routes-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
-.uv-routes-head strong { font-size: 13.5px; font-weight: 600; }
-.uv-routes-sub { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
-.uv-routes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
-.uv-route-card {
-  display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 8px 10px;
-  padding: 11px; border-radius: var(--dsw-radius-xl, 14px);
-  border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform);
+/* ---- The map and the starter routes, above the tools. The keyboard still reaches the tools first. ---- */
+.uv-start { order: -1; display: flex; flex-wrap: wrap; gap: 12px 32px; margin-bottom: 16px; }
+/* The map is as wide as half the page, so it stays where it is when the Profile column takes the place of the routes. */
+.uv-map { --uv-lit: var(--dsw-alias-state-business-primary, #4d6bfe); position: relative; flex: 1 1 300px; min-width: 0; }
+.uv-map > svg { display: block; width: 100%; height: auto; }
+/* Like the rows of the list, a route reaches 8px past its text. */
+.uv-routes { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; margin-inline: -8px; }
+.dsh-universe[data-wide] .uv-start { flex-wrap: nowrap; }
+.dsh-universe[data-wide] .uv-map { flex: none; width: var(--uv-half); }
+.dsh-universe[data-wide] .uv-routes { flex-basis: 0; }
+.uv-start[data-sliding] > .uv-routes { --uv-split: inherit; overflow: clip; opacity: calc(1 - var(--uv-split)); }
+/* One line even while the column squeezes the routes, or they would push the list down. */
+.uv-routes-title { overflow: hidden; padding-inline: 8px; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.uv-route {
+  display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; min-height: 34px; padding: 0 8px; border: 0;
+  border-radius: var(--dsw-radius-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
 }
-.uv-route-copy { display: flex; flex-direction: column; min-width: 0; }
-.uv-route-copy strong { font-size: 13.5px; line-height: 18px; }
-.uv-route-copy small { font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-tertiary); margin-top: 2px; }
-.uv-route-stack { display: flex; align-items: center; margin-top: auto; padding-top: 6px; }
-.uv-route-stack img {
-  width: 20px; height: 20px; border-radius: 5px; background: var(--dsw-alias-bg-base, Canvas);
-  border: 1px solid var(--dsw-alias-border-l2); margin-inline-end: -4px; padding: 1px;
+.uv-route > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uv-route > span { font-size: 13.5px; line-height: 18px; font-weight: 500; }
+.uv-route > small { font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+.uv-route[aria-pressed=true], .uv-chosen { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent); }
+.uv-chosen { display: flex; align-items: center; gap: 8px; margin-bottom: -8px; padding: 6px 6px 6px 14px; border-radius: var(--dsw-radius-md); font-size: 13px; }
+.uv-chosen p { flex: 1; min-width: 0; margin: 0; }
+.uv-chosen strong { font-weight: 500; }
+.uv-chosen :is(p > span, small) { color: var(--dsw-alias-label-secondary); }
+.uv-chosen small { display: block; margin-top: 2px; font-size: 12px; line-height: 17px; }
+.uv-chosen > button { flex: none; }
+.uv-chosen-close { width: 28px; padding: 0; }
+.uv-region {
+  position: absolute; display: grid; place-items: center; box-sizing: border-box; padding: 0; border: 1.5px solid transparent;
+  border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer;
 }
-.uv-route-stack span { margin-inline-start: 10px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
-.uv-route-card > button { grid-column: 1 / -1; justify-self: stretch; }
-.uv-where { font-size: 11.5px; font-weight: 400; color: var(--dsw-alias-state-business-primary, #4d6bfe); }
+.uv-region:disabled { cursor: default; }
+.uv-region > span {
+  max-width: 100%; padding: 0 6px; border-radius: 9px; background: var(--dsw-alias-bg-base); box-shadow: 0 0 0 .5px var(--dsw-alias-border-l3);
+  font-size: 11px; line-height: 17px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
+}
+.uv-region:disabled > span { color: var(--dsw-alias-label-disabled, var(--dsw-alias-label-tertiary)); }
+.uv-region[data-near] { border-color: color-mix(in srgb, var(--uv-lit) 45%, transparent); background: color-mix(in srgb, var(--uv-lit) 10%, transparent); }
+.uv-region[data-lit] { border-color: var(--uv-lit); background: color-mix(in srgb, var(--uv-lit) 16%, transparent); }
+.uv-region[data-lit] > span { background: var(--uv-lit); box-shadow: none; color: var(--dsw-alias-bg-base); }
+.uv-region[data-map-region=chat] { place-items: end start; padding: 0 0 12px 60px; }
+.uv-map-frame { fill: var(--dsw-alias-bg-base, Canvas); stroke: var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 20%, transparent)); }
+.uv-map-pane { fill: var(--dsw-alias-bg-module-platform, color-mix(in srgb, currentColor 5%, transparent)); }
+.uv-map-bar { fill: color-mix(in srgb, currentColor 9%, transparent); }
+.uv-map-strong { fill: color-mix(in srgb, currentColor 18%, transparent); }
+.uv-map-box { fill: var(--dsw-alias-bg-base, Canvas); stroke: var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 22%, transparent)); }
+
+/* ---- The place of a plugin, and the filter ---- */
+.uv-where { position: relative; z-index: 1; font-size: 11.5px; font-weight: 400; color: var(--dsw-alias-state-business-primary, #4d6bfe); }
 
 .uv-filter-wrap { position: relative; flex: none; }
 .uv-filter-pop {
@@ -258,29 +307,11 @@ export const styles = `
 .uv-filter-list button[aria-checked="true"] { font-weight: 600; color: var(--dsw-alias-state-business-primary, #4d6bfe); }
 .uv-filter-list button:hover, .uv-filter-foot button:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .uv-filter-sep { border: 0; border-top: 1px solid var(--dsw-alias-border-l2); margin: 4px 0; }
-.uv-filter-hint { margin: 6px 0; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .uv-filter-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .uv-chip {
   height: 25px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-base, Canvas); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer;
 }
-.uv-chip.on { border-color: var(--dsw-alias-state-business-primary, #4d6bfe); color: var(--dsw-alias-state-business-primary, #4d6bfe); background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent); }
+.uv-chip[aria-checked=true] { border-color: var(--dsw-alias-state-business-primary, #4d6bfe); color: var(--dsw-alias-state-business-primary, #4d6bfe); background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent); }
 .uv-filter-foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l2); }
-
-.uv-map { display: block; width: 100%; height: auto; }
-.uv-map-xs { max-width: 104px; }
-.uv-map-md { max-width: 320px; }
-.uv-map-frame { fill: var(--dsw-alias-bg-base, Canvas); stroke: var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 20%, transparent)); stroke-width: 1.2; }
-.uv-map-pane { fill: var(--dsw-alias-bg-module-platform, color-mix(in srgb, currentColor 5%, transparent)); }
-.uv-map-bar { fill: color-mix(in srgb, currentColor 13%, transparent); }
-.uv-map-strong { fill: color-mix(in srgb, currentColor 24%, transparent); }
-.uv-map-box { fill: var(--dsw-alias-bg-base, Canvas); stroke: var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 22%, transparent)); stroke-width: 1; }
-.uv-map-r { fill: transparent; stroke: transparent; }
-.uv-map-r.on { fill: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 16%, transparent); stroke: var(--dsw-alias-state-business-primary, #4d6bfe); stroke-width: 1.3; }
-.uv-map-hit { cursor: pointer; outline: none; }
-.uv-map-hit:focus-visible .uv-map-r { stroke: var(--dsw-alias-state-business-primary, #4d6bfe); stroke-width: 1.6; }
-.uv-map-pill rect { fill: var(--dsw-alias-bg-base, Canvas); stroke: var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 22%, transparent)); }
-.uv-map-pill.on rect { fill: var(--dsw-alias-state-business-primary, #4d6bfe); stroke: var(--dsw-alias-state-business-primary, #4d6bfe); }
-.uv-map-pill text { font-size: 7.4px; font-weight: 600; fill: var(--dsw-alias-label-secondary, #5c5f66); text-anchor: middle; dominant-baseline: central; }
-.uv-map-pill.on text { fill: #fff; }
 `

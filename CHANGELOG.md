@@ -2,10 +2,19 @@
 
 ## Unreleased
 
-- Open and close the starter routes with one Routes button in the page heading.
-  Folded routes no longer leave a line of links behind.
+- Start from a map of DSH above the list.
+  Click a place to see only the plugins that appear there, or point at a plugin to see its places light up.
+  The location label on a row narrows the list the same way.
+- Starter routes are now three short lines beside the map.
+  Choosing one shows just its plugins, with the next step above them.
+  They make room for the Profile column, which has the same presets.
+- One Map button in the page heading folds the map and the routes, and nothing is left behind.
+- Keep the views, search and filter in reach while the list scrolls.
+  Beneath them, the purposes of a long list show where you are and jump to another one.
+- Choose any of the 10 locations under Filter from a plain list.
+  The map there moved to the page.
 - Keep the Profile column below DSH's fixed page header while the list scrolls,
   and keep Profile's apply bar fully visible on narrow pages.
 - Keep the plugin list on a straight path while the Profile column opens or closes.
-  The starter routes and the search box wrap several times on the way and no longer push the list up and down.
+  The search box may wrap on the way and no longer pushes the list up and down.
 - Let the Profile column slide back out when it is closed before it has fully opened, instead of vanishing at once.

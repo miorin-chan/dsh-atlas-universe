@@ -2,8 +2,7 @@ import {
   Button, IconChevronDownOutlineRegular, IconCloseFillRegular, IconSearchOutlineRegular, Input,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { NON_CANVAS_SURFACES, type SurfaceId } from '../lib/surfaces.js'
-import { DshMap } from './dsh-map.js'
+import type { SurfaceId } from '../lib/surfaces.js'
 import type { Text } from './labels.js'
 
 export interface Choice { id: string; label: string; count?: number; urgent?: boolean }
@@ -15,9 +14,9 @@ export interface Choice { id: string; label: string; count?: number; urgent?: bo
 function useReturning() {
   const find = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const element = find.current, tools = element?.parentElement, page = element?.closest('.dsh-universe')
-    if (!element || !tools || !page) return
-    const line = () => element.offsetTop - tools.offsetTop
+    const element = find.current, page = element?.closest('.dsh-universe')
+    if (!element || !page) return
+    const line = () => element.offsetTop
     let last = line()
     const observer = new ResizeObserver(() => {
       const moved = line() !== last
@@ -30,11 +29,92 @@ function useReturning() {
   return find
 }
 
-/** Views, search and filters share one row that stays put while the list below changes. */
+/** Between the tools and what follows them, and beneath the jumps. */
+const GAP = 8
+/** The height of the jumps before they are on screen. */
+const JUMPS = 35
+
+/**
+ * Tell which section stands right below the tools once the list has moved under them.
+ * A new `subject` starts at its first row instead of wherever the last one was left.
+ */
+function usePlace(tools: RefObject<HTMLElement | null>, find: RefObject<HTMLElement | null>, subject: string) {
+  const [place, setPlace] = useState<{ under: boolean; index: number }>({ under: false, index: 0 })
+  /** The last sections cannot reach the top. A jump there still counts, until the user scrolls on. */
+  const jumped = useRef<number>(undefined)
+  const parts = () => {
+    const bar = tools.current, main = bar?.parentElement, body = bar?.closest('[data-plugin-body]')
+    const list = main?.querySelector('.uv-view:not([hidden])')
+    return bar && body && list ? { bar, body, list, groups: [...list.querySelectorAll(':scope > .uv-group')] } : undefined
+  }
+  const edge = (bar: Element) => bar.getBoundingClientRect().bottom + (bar.querySelector<HTMLElement>('.uv-places')?.offsetHeight ?? JUMPS)
+  useLayoutEffect(() => {
+    const bar = tools.current, page = bar?.closest<HTMLElement>('.dsh-universe'), body = bar?.closest('[data-plugin-body]')
+    if (!bar || !page || !body) return
+    const measure = () => {
+      const now = parts()
+      if (!now) return
+      const under = now.list.getBoundingClientRect().top < now.bar.getBoundingClientRect().bottom, line = edge(now.bar) + 2 * GAP
+      const passed = now.groups.filter(group => group.getBoundingClientRect().top <= line).length
+      const index = jumped.current ?? Math.max(0, passed - 1)
+      setPlace(last => last.under === under && last.index === index ? last : { under, index })
+    }
+    const fit = () => {
+      // The views have their own line on a narrow page. It scrolls away, and the search box stays.
+      const lead = Math.max(0, (find.current?.offsetTop ?? GAP) - GAP)
+      page.style.setProperty('--uv-lead', `${lead}px`)
+      page.style.setProperty('--uv-tools', `${bar.offsetHeight - lead}px`)
+      measure()
+    }
+    const moved = () => { jumped.current = undefined }
+    const observer = new ResizeObserver(fit)
+    observer.observe(bar)
+    fit()
+    body.addEventListener('scroll', measure, { passive: true })
+    for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) body.addEventListener(event, moved, { passive: true })
+    return () => {
+      observer.disconnect()
+      body.removeEventListener('scroll', measure)
+      for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) body.removeEventListener(event, moved)
+    }
+  }, [])
+  const shown = useRef(subject)
+  useLayoutEffect(() => {
+    if (shown.current === subject) return
+    shown.current = subject
+    jumped.current = undefined
+    const now = parts()
+    if (!now) return
+    const over = now.bar.getBoundingClientRect().bottom + GAP - now.list.getBoundingClientRect().top
+    if (over > GAP) now.body.scrollTop -= over
+  }, [subject])
+  function jump(index: number) {
+    const now = parts(), group = now?.groups[index]
+    if (!now || !group) return
+    jumped.current = index
+    setPlace({ under: true, index })
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    now.body.scrollBy({ top: group.getBoundingClientRect().top - edge(now.bar) - GAP, behavior: still ? 'instant' : 'smooth' })
+  }
+  return { ...place, jump }
+}
+
+/** The purposes of a long list. It lies over the list, so that coming and going moves nothing. */
+function Places({ label, places, index, jump }: { label: string; places: readonly string[]; index: number; jump: (index: number) => void }) {
+  const row = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const nav = row.current, item = nav?.children[index] as HTMLElement | undefined
+    if (nav && item) nav.scrollLeft = item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2
+  }, [index])
+  return <nav className="uv-places" aria-label={label} ref={row}>{places.map((place, at) => <button key={place} type="button"
+    aria-current={at === index ? 'true' : undefined} onClick={() => jump(at)}>{place}</button>)}</nav>
+}
+
+/** Views, search and filters share one row. It stays put while the list below changes, and in reach while the list scrolls. */
 export function Toolbar({
   t, views, view, onView, query, onQuery, onKeyDown, field,
   states, state, onState, topics, topic, onTopic,
-  surface, onSurface, surfaceCounts, surfaceLabels,
+  surface, onSurface, surfaceCounts, surfaceLabels, places, subject,
 }: {
   t: Text
   views: readonly Choice[]; view: string; onView: (id: string) => void
@@ -46,10 +126,15 @@ export function Toolbar({
   surface?: SurfaceId; onSurface: (id?: SurfaceId) => void
   surfaceCounts: Partial<Record<SurfaceId, number>>
   surfaceLabels: Readonly<Record<SurfaceId, string>>
+  /** Headings of the list below, when it is long enough to jump around in. */
+  places?: readonly string[]
+  /** What the list below shows. */
+  subject: string
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'topic' | 'surface'>('topic')
-  const find = useReturning()
+  const tools = useRef<HTMLDivElement>(null), find = useReturning()
+  const place = usePlace(tools, find, subject)
   const popRef = useRef<HTMLDivElement>(null)
   const clear = () => { onQuery(''); field.current?.focus() }
   const current = states?.find(item => item.id === state) ?? states?.[0]
@@ -72,7 +157,7 @@ export function Toolbar({
 
   const clearAll = () => { setOpen(false); onState(undefined); onTopic(undefined); onSurface(undefined) }
 
-  return <div className="uv-tools">
+  return <div className="uv-tools" ref={tools} data-under={place.under ? '' : undefined}>
     {/* The views stand first, but the keyboard reaches search before them. */}
     <div className="uv-find" ref={find}>
       <div className="uv-search" role="search">
@@ -109,17 +194,11 @@ export function Toolbar({
             <button type="button" role="menuitemradio" aria-checked={topic === undefined} onClick={() => { setOpen(false); onTopic(undefined) }}>{t('every')}</button>
             {topics.map((label, index) => <button key={label} type="button" role="menuitemradio" aria-checked={topic === index}
               onClick={() => { setOpen(false); onTopic(index) }}>{label}</button>)}
-          </div> : <div className="uv-filter-map">
-            <DshMap counts={surfaceCounts} selected={surface} labels={surfaceLabels} size="md" ariaLabel={t('location')}
-              onSelect={s => { setOpen(false); onSurface(surface === s ? undefined : s) }} />
-            <p className="uv-filter-hint">{t('locationHint')}</p>
-            <div className="uv-filter-chips">
-              {(['menu', ...NON_CANVAS_SURFACES] as const).map(s => <button key={s} type="button" data-uv-surface={s}
-                className={`uv-chip${surface === s ? ' on' : ''}`}
-                onClick={() => { setOpen(false); onSurface(surface === s ? undefined : s) }}>
-                {surfaceLabels[s]}{surfaceCounts[s] ? ` ${surfaceCounts[s]}` : ''}
-              </button>)}
-            </div>
+          </div> : <div className="uv-filter-chips">
+            {(Object.keys(surfaceLabels) as SurfaceId[]).map(s => <button key={s} type="button" role="menuitemradio" aria-checked={surface === s} data-uv-surface={s}
+              className="uv-chip" onClick={() => { setOpen(false); onSurface(surface === s ? undefined : s) }}>
+              {surfaceLabels[s]}<span className="uv-count">{surfaceCounts[s] ?? 0}</span>
+            </button>)}
           </div>}
           {active && <div className="uv-filter-foot">
             <button type="button" role="menuitemradio" aria-checked={false} onClick={clearAll}>{t('clearFilter')}</button>
@@ -132,5 +211,6 @@ export function Toolbar({
         aria-pressed={view === id} onClick={() => onView(id)}>
         {urgent && <span className="uv-dot" aria-hidden="true" />}{label}{count !== undefined && <span className="uv-count">{count}</span>}</Button>)}
     </div>
+    {place.under && places && places.length > 1 && <Places label={t('topics')} places={places} index={place.index} jump={place.jump} />}
   </div>
 }
