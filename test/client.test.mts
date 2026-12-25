@@ -436,10 +436,10 @@ test('one list carries installed and missing members alike, and search or a purp
   ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })))
   await ui.render()
   assert.equal(ui.view(), 'series')
-  assert.equal(new Set(ui.names()).size, 68)
-  assert.equal(ui.names().length, 68, 'no member is listed twice')
+  assert.equal(new Set(ui.names()).size, 69)
+  assert.equal(ui.names().length, 69, 'no member is listed twice')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
-  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 67)
+  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 68)
 
   await search(ui, '旧标题')
   assert.deepEqual(ui.names(), [history])
@@ -472,7 +472,7 @@ test('one list carries installed and missing members alike, and search or a purp
   await ui.render()
   assert.equal(ui.names().length, 10, 'returning from native details keeps the view and its filter')
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 68)
+  assert.equal(ui.names().length, 69)
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
@@ -666,7 +666,7 @@ test('the trailing slot offers an installation only where it can be reviewed, an
 
   const offline = mount(context, new Error('offline'))
   await offline.render()
-  assert.equal(offline.names().length, 68, 'purposes stay readable')
+  assert.equal(offline.names().length, 69, 'purposes stay readable')
   assert.ok(!offline.all('button').some(node => text(node) === '安装'))
   assert.match(offline.content(), /无法核实当前状态/)
 })
@@ -1128,7 +1128,7 @@ test('an open tab answers Profile links in place, whatever covers the list', asy
   await ui.choose('输入与听写')
   await act(async () => ui.api.open(draft))
   assert.equal(ui.view(), 'series', 'a healthy member is shown where it is used every day')
-  assert.equal(ui.names().length, 68)
+  assert.equal(ui.names().length, 69)
   assert.deepEqual(focused.splice(0), [draft])
   assert.deepEqual(ui.opened, [])
   await ui.unmount()
@@ -1294,7 +1294,7 @@ test('the map narrows the series to one place, together with the filter and the 
   const hub = '@miorin/dsh-activity-hub', rewind = '@miorin/dsh-session-rewind'
   const ui = mount(context, { ...base, members: [row(draft), row(hub)] })
   await ui.render()
-  assert.match(ui.content(), /已装 1 \/ 11/, 'group count is pure numeric')
+  assert.match(ui.content(), /已装 1 \/ 12/, 'group count is pure numeric')
   const region = id => ui.all('button').find(n => n.props['data-map-region'] === id)
   const label = name => ui.cards().find(n => n.props['data-package'] === name).findAll(n => n.props.className === 'uv-where')[0]
   const near = () => ui.all('button').filter(n => n.props['data-near'] === '').map(n => n.props['data-map-region'])
@@ -1320,7 +1320,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.ok(ui.names().includes(hub))
   assert.deepEqual([region('menu').props.disabled, region('sidebar-bottom').props.disabled], [true, false])
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 68)
+  assert.equal(ui.names().length, 69)
 
   // A card leads to its place without opening the row, and names the place that was asked for.
   assert.equal(text(label(rewind)), '对话')
@@ -1329,7 +1329,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.equal(stopped, 1)
   assert.equal(region('sidebar-bottom').props['aria-pressed'], true)
   await act(async () => region('sidebar-bottom').props.onClick())
-  assert.equal(ui.names().length, 68, 'the second click shows everything again')
+  assert.equal(ui.names().length, 69, 'the second click shows everything again')
   await act(async () => region('composer').props.onClick())
   assert.equal(text(label(rewind)), '输入框')
 

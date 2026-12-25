@@ -66,6 +66,7 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'session-title-history': ['menu'],
   'session-draft': ['sidebar-list'],
   'session-unread': ['sidebar-list'],
+  'session-last-interaction': ['sidebar-list'],
   'session-list-toggle': ['sidebar-list'],
   'auto-pin-session': ['sidebar-list'],
   'watched-sessions': ['sidebar-list'],

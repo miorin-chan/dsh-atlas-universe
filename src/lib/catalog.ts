@@ -50,6 +50,7 @@ export const members: ReadonlySet<string> = new Set([
   '@miorin/dsh-session-caesura',
   '@miorin/dsh-session-distill',
   '@miorin/dsh-session-draft',
+  '@miorin/dsh-session-last-interaction',
   '@miorin/dsh-session-list-toggle',
   '@miorin/dsh-session-mention',
   '@miorin/dsh-session-rewind',

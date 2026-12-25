@@ -27,3 +27,4 @@
 - Show the line DSH 0.4 draws below the selected plugin tab, and the whole keyboard focus ring.
   The scrolling tab strip used to cut them off.
 - Keep the Filter menu inside the window on narrow pages.
+- Include **Last interaction time** under **Sessions**, and refresh **Voice input (Qwen3-ASR)** discovery copy.

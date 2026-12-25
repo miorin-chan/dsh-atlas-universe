@@ -21,7 +21,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Sesiones', fr: 'Sessions', pt: 'Sessões', ru: 'Сеансы',
     },
     ids: [
-      'session-title-history', 'session-draft', 'session-unread', 'session-list-toggle',
+      'session-title-history', 'session-draft', 'session-unread', 'session-last-interaction', 'session-list-toggle',
       'auto-pin-session', 'watched-sessions', 'archived-session-viewer', 'session-caesura',
       'session-distill', 'session-rewind', 'session-workspace-label',
     ],
@@ -188,6 +188,7 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'qwen3-asr': ['语音输入', '语音转文字', 'speech to text'],
   'sideby-note': ['便签', '笔记', 'sticky notes'],
   'session-unread': ['未读消息', 'unread messages'],
+  'session-last-interaction': ['交互时间', '回复时间', '最后回复', 'last reply', 'recency'],
   'reduce-motion': ['减少动画', '关闭动画', 'disable animations'],
   'plugin-search': ['搜索插件', '查找插件', 'find plugins'],
 }
