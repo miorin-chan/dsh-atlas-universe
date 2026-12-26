@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-26
+
+- Install and update plugins by the exact version you reviewed instead of a moving dist-tag,
+  so package-manager release-age filters cannot downgrade a fresh release to an older line.
+  Plain exact versions in `package.json` stay eligible for update checks; `=` and `~` remain pinned.
+- Surface sanitized host and package-manager error details when an install, update, toggle, or uninstall fails.
+
 ## 0.1.1 — 2026-12-26
 
 - Fold **Session menu** into **Sidebar list** on the map and under Filter,

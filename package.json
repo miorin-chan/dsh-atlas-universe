@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-atlas-universe",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "Find and manage DSH plugins, discover Atlas features and review compatible versions.",
   "type": "module",
