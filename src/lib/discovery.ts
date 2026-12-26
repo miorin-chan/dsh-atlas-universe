@@ -63,7 +63,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Diseño y aspecto', fr: 'Disposition et apparence', pt: 'Layout e aparência', ru: 'Интерфейс и оформление',
     },
     ids: [
-      'aggressive-sidebar', 'subtle-sidebar', 'sidebar-brand', 'hide-signed-in-card', 'claudelike-ui',
+      'aggressive-sidebar', 'compact-topbar', 'subtle-sidebar', 'sidebar-brand', 'hide-signed-in-card', 'claudelike-ui',
       'first-message-motion', 'reduce-motion',
     ],
   },
@@ -184,6 +184,7 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'session-draft': ['草稿', '未发送', '没发完', 'unsent draft'],
   'preview-file-navigation': ['打开文件', '文件浏览器', '查找文件', 'open file', 'file explorer', 'ファイルを開く'],
   'aggressive-sidebar': ['打开文件时保留左栏', '保留左侧栏', 'keep sidebar visible'],
+  'compact-topbar': ['紧凑顶栏', '单行顶栏', '标题栏托盘', 'single-row header', 'header tray'],
   'quick-phrases': ['快捷短语', '常用语', 'snippets'],
   'qwen3-asr': ['语音输入', '语音转文字', 'speech to text'],
   'sideby-note': ['便签', '笔记', 'sticky notes'],

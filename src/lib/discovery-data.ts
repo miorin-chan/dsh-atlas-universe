@@ -153,6 +153,16 @@ export const metadata = {
     pt: ["Status na barra lateral recolhida","Com a barra lateral esquerda recolhida, mostra no cabeçalho quantas sessões estão em andamento, pendentes, concluídas e fixadas. Clique em um número para ir a uma sessão."],
     ru: ["Статус при свёрнутой боковой панели","Когда левая боковая панель свёрнута, показывает в заголовке число выполняющихся, ожидающих, завершённых и закреплённых сеансов. Нажмите на число, чтобы перейти к сеансу."],
   },
+  "compact-topbar": {
+    en: ["Compact top bar","Consolidate sidebar toggles, the session title, and controls into a single-row top bar on narrow screens, with a compact tray for badges, views, and tools. Optionally enable across all window widths."],
+    zh: ["紧凑顶栏","在窄屏下将侧栏开关、会话标题与操作收拢为单行顶栏，点击标题或更多按钮展开徽章、视图与工具；可在设置中切换为全局生效。"],
+    ja: ["コンパクトトップバー","狭い画面でサイドバーの切り替え、セッション名、操作を1行のトップバーにまとめます。タイトルまたは詳細ボタンからバッジや表示、ツールを開け、設定ですべての画面幅に適用できます。"],
+    de: ["Kompakte Kopfleiste","Fasst Seitenleisten-Schalter, Sitzungstitel und Aktionen auf schmalen Bildschirmen in einer einzeiligen Kopfleiste zusammen. Abzeichen, Ansichten und Werkzeuge öffnen Sie im Klappbereich; optional gilt dies für alle Fensterbreiten."],
+    es: ["Barra superior compacta","Reúne los botones de barra lateral, el título de la sesión y los controles en una barra superior de una fila en pantallas estrechas. Abra insignias, vistas y herramientas desde el panel; opcionalmente actívelo para todo ancho."],
+    fr: ["Barre supérieure compacte","Regroupe les boutons des barres latérales, le titre de session et les commandes sur une barre supérieure d'une ligne sur écran étroit. Ouvrez badges, vues et outils depuis le tiroir ; activable sur toutes les largeurs."],
+    pt: ["Barra superior compacta","Reúne os botões das barras laterais, o título da sessão e os controles em uma barra superior de uma linha em telas estreitas. Abra selos, visualizações e ferramentas no painel; opcionalmente ative em todas as larguras."],
+    ru: ["Компактная верхняя панель","Объединяет кнопки боковых панелей, заголовок сеанса и действия в одну строку верхней панели на узких экранах. Значки, представления и инструменты открываются в выпадающей панели; можно включить для любой ширины."],
+  },
   "composer-queue-indicator": {
     en: ["Queue send indicator","Shows a queue icon on the send button when sending would queue the message instead."],
     zh: ["排队发送提示","发送会让消息进入队列时，发送按钮改为显示排队图标。"],

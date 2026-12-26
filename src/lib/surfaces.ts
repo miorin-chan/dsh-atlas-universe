@@ -100,6 +100,7 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'whale-post': ['sidebar-bottom', 'chat'],
   'peak-clock': ['sidebar-bottom'],
   'aggressive-sidebar': ['right'],
+  'compact-topbar': ['titlebar', 'mobile'],
   'subtle-sidebar': ['sidebar-list'],
   'sidebar-brand': ['sidebar-list'],
   'hide-signed-in-card': ['sidebar-bottom', 'pages'],

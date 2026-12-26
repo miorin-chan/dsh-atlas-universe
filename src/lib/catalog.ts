@@ -16,6 +16,7 @@ export const members: ReadonlySet<string> = new Set([
   '@miorin/dsh-claudelike-ui',
   '@miorin/dsh-close-shortcuts',
   '@miorin/dsh-collapsed-sidebar-status',
+  '@miorin/dsh-compact-topbar',
   '@miorin/dsh-composer-queue-indicator',
   '@miorin/dsh-composer-scroll-contain',
   '@miorin/dsh-dictation-refine',
