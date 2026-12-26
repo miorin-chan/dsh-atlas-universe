@@ -168,6 +168,15 @@ export const styles = `
 .uv-message { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; line-height: 20px; }
 .uv-message > [data-state] { flex: none; margin-top: 5px; }
 .uv-message > [data-state=ongoing] { margin-top: 3px; }
+:is(.dsh-universe, .uv-dialog) .uv-diagnostic {
+  flex-basis: 100%; box-sizing: border-box; margin: 0; padding: 6px 10px; max-height: 140px; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-module-platform);
+  border-inline-start: 2px solid var(--dsw-alias-state-error-primary, var(--dsw-alias-state-warn-primary));
+  color: var(--dsw-alias-label-secondary); font-family: var(--dsw-font-family-code, ui-monospace, monospace);
+  font-size: 12px; line-height: 17px;
+}
+.uv-row > .uv-diagnostic { margin: 2px 8px 10px 62px; }
 .uv-note { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
 .uv-view { --ap-bottom-inset: calc(-1 * var(--uv-foot)); }
 .uv-bar {

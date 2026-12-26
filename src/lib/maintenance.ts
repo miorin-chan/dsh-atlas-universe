@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { compare, valid } from 'semver'
 import { members } from './catalog.js'
-import { sameSources, type DshDriver, type Installed } from './driver.js'
-import type { Action, Direction, InstallState, Member, Snapshot, Step } from './protocol.js'
+import { formatErrorDetail } from './diagnostic.js'
+import { sameSources, type DriverStepResult, type DshDriver, type Installed } from './driver.js'
+import type { Action, Direction, InstallOutcome, InstallState, Member, Outcome, Snapshot, Step } from './protocol.js'
 
-type Driver = Pick<DshDriver, 'inventory' | 'replace' | 'registry' | 'installSources' | 'canInstall' | 'install'>
+type Driver = Pick<DshDriver, 'inventory' | 'registry' | 'installSources' | 'canInstall'> & {
+  install(...args: Parameters<DshDriver['install']>): Promise<InstallOutcome | DriverStepResult<InstallOutcome>>
+  replace(...args: Parameters<DshDriver['replace']>): Promise<Outcome | DriverStepResult<Outcome>>
+}
+function unpack<T extends string>(value: T | DriverStepResult<T>): DriverStepResult<T> {
+  return typeof value === 'string' ? { outcome: value } : value
+}
 type Lookup = (name: string, runtime: string, registry: string, signal: AbortSignal) => Promise<{ version: string, tag: string } | undefined>
 
 export interface Check {
@@ -17,6 +24,7 @@ export interface Check {
   tag?: string
   failed?: boolean
   failure?: Member['failure']
+  detail?: string
 }
 
 /** Only a step that reached the replacement boundary can justify recovering an absent package. */
@@ -155,7 +163,7 @@ export class Maintenance {
     const check = this.checks.get(item.name)
     if (!check || check.fingerprint !== fingerprint) return member
     member.checkedAt = check.checkedAt
-    if (check.failed) return { ...member, check: 'error', failure: check.failure }
+    if (check.failed) return { ...member, check: 'error', failure: check.failure, ...(check.detail && { detail: check.detail }) }
     const { target, registry, checkedAt, tag } = check
     member.registry = registry
     if (!target) return { ...member, check: 'unavailable' }
@@ -297,8 +305,9 @@ export class Maintenance {
         this.installPlan = { preview, tag: release.tag, issued: Date.now() }
         this.install = preview
       }
-    } catch {
-      this.install = { name, status: 'registryError' }
+    } catch (error) {
+      const detail = formatErrorDetail(error)
+      this.install = { name, status: 'registryError', ...(detail && { detail }) }
     } finally {
       if (signal.aborted) {
         this.install = undefined
@@ -322,18 +331,19 @@ export class Maintenance {
       }
       if (signal.aborted) return
       started = true
-      const status = await this.driver.install(name, version, plan.tag, plan.preview, signal)
+      const { outcome: status, detail } = unpack<InstallOutcome>(await this.driver.install(name, version, plan.tag, plan.preview, signal))
       await this.refresh()
       const after = this.inventory.find(item => item.name === name)
       if ((status === 'restart' || status === 'done') && (after?.version !== version || !after.enabled)) {
-        this.install = { name, status: 'verify' }
+        this.install = { name, status: 'verify', ...(detail && { detail }) }
         return
       }
       if (status === 'restart') this.restarts.set(name, version)
       this.installedFingerprint = after?.fingerprint
-      this.install = { name, status }
-    } catch {
-      this.install = { name, status: started ? 'verify' : 'registryError' }
+      this.install = { name, status, ...(detail && { detail }) }
+    } catch (error) {
+      const detail = formatErrorDetail(error)
+      this.install = { name, status: started ? 'verify' : 'registryError', ...(detail && { detail }) }
     } finally {
       if (signal.aborted && !started) this.install = undefined
     }
@@ -356,6 +366,8 @@ export class Maintenance {
         } catch (error) {
           result.failed = true
           result.failure = error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'registryError'
+          const detail = formatErrorDetail(error)
+          if (detail) result.detail = detail
         }
         if (signal.aborted) break
         this.checks.set(item.name, result)
@@ -407,7 +419,13 @@ export class Maintenance {
       this.interrupted.set(before.name, { before, target, registry, runtime: this.runtime })
       await this.persist()
       // Once replacement starts, let the native manager finish its current operation, even after Stop.
-      step.outcome = signal.aborted ? 'pending' : await this.driver.replace(before, target, registry, direction === 'restore', plan.tag).catch(() => 'verify' as const)
+      const stepResult = signal.aborted
+        ? { outcome: 'pending' as const }
+        : unpack<Outcome>(await this.driver.replace(before, target, registry, direction === 'restore', plan.tag)
+          .catch(error => ({ outcome: 'verify' as const, detail: formatErrorDetail(error) })))
+      step.outcome = stepResult.outcome
+      if (stepResult.detail) step.detail = stepResult.detail
+      else delete step.detail
       const actual = await this.driver.inventory()
       const after = actual.find(item => item.name === before.name)
       if (after) {

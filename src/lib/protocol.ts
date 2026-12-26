@@ -26,6 +26,7 @@ export interface Member {
   recovery?: boolean
   restart?: boolean
   failure?: 'timeout' | 'registryError'
+  detail?: string
 }
 export interface Step {
   name: string
@@ -33,6 +34,7 @@ export interface Step {
   to: string
   direction: Direction
   outcome: Outcome
+  detail?: string
 }
 export interface InstallSources {
   registry: string
@@ -41,7 +43,8 @@ export interface InstallSources {
 export type InstallOutcome = 'done' | 'restart' | 'verify' | 'scripts' | 'failed' | 'stale'
 export type InstallState = { name: string } & (
   | { status: 'checking', id: string }
-  | { status: 'installing' | 'unavailable' | 'registryError' | InstallOutcome }
+  | { status: 'installing' }
+  | { status: 'unavailable' | 'registryError' | InstallOutcome, detail?: string }
   | ({ status: 'ready', id: string, ticket: string, version: string } & InstallSources)
 )
 export interface Snapshot {

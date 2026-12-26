@@ -6,10 +6,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
 import semver from 'semver'
 import { members, protectedServices } from './catalog.js'
+import { formatChangeFailure, formatManagementError } from './diagnostic.js'
 import type { InstallOutcome, InstallSources, Member, Outcome, Skip } from './protocol.js'
 import { compatibility } from './registry.js'
 
 export interface Installed extends Member { fingerprint: string }
+export type DriverStepResult<T extends string> = { outcome: T; detail?: string }
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('base64url')
@@ -80,10 +82,10 @@ function protectedReason(name: string, source: string, enabled: boolean): Skip |
   if (source === 'local') return 'local'
   if (source === 'unknown' || sourceOf(name, source) !== source) return 'unverified'
   const range = source.slice(name.length + 1)
-  // A tag install can widen a user's ~ range to ^. DSH offers no option to
-  // keep the narrower prefix, so protect it just like an exact requirement.
-  if (range.startsWith('~') || semver.valid(semver.validRange(range))) return 'pinned'
-  if (range !== 'latest' && !(range.startsWith('^') && semver.valid(range.slice(1)))) return 'unverified'
+  if (range.startsWith('~') || range.startsWith('=')) return 'pinned'
+  const exact = semver.valid(range) === range
+  const caret = range.startsWith('^') && semver.valid(range.slice(1)) === range.slice(1)
+  if (range !== 'latest' && !exact && !caret) return 'unverified'
   if (enabled && protectedServices.has(name)) return 'service'
 }
 
@@ -201,9 +203,11 @@ export class DshDriver {
       const fallback: Pick<Member, 'title' | 'icon'> = denied && !meta?.title
         ? await offlineDetails(directory).catch(() => ({})) : {}
       const icon = meta?.icon ?? fallback.icon
+      const detail = bundle?.error ? formatManagementError(bundle.error) : undefined
       return {
         name, version, enabled, source, ...status, skip, ...via && { via: via.name }, title: meta?.title ?? fallback.title,
         icon: icon?.startsWith('data:image/') ? icon : undefined,
+        ...detail && { detail },
         fingerprint: fingerprint({ name, version, enabled, source }, this.runtime, patch, switches ?? '?'),
       }
     }))
@@ -227,50 +231,48 @@ export class DshDriver {
       && !plugins.some(plugin => plugin.moduleName === name) && await this.absent(name)
   }
 
-  async install(name: string, version: string, tag: string, sources: InstallSources, signal: AbortSignal): Promise<InstallOutcome> {
+  async install(name: string, version: string, tag: string, sources: InstallSources, signal: AbortSignal): Promise<DriverStepResult<InstallOutcome>> {
     if (!members.has(name) || semver.valid(version) !== version || !releaseTag.test(tag)
-      || !sameSources(sources, await this.installSources()) || !await this.canInstall(name) || signal.aborted) return 'stale'
-    // Keep the manager's script policy intact. An approval must be given in
-    // the native Plugins UI. Never retry, replace or remove a partial install.
-    const result = await this.manager.installBundle(`${name}@${tag}`, {
-      expected: { name, version }, registry: sources.registry, enabled: true, saveExact: false,
+      || !sameSources(sources, await this.installSources()) || !await this.canInstall(name) || signal.aborted) return { outcome: 'stale' }
+    // Install the reviewed exact version so pnpm's minimumReleaseAge cannot rewrite a dist-tag to an older line.
+    // Keep the manager's script policy intact. An approval must be given in the native Plugins UI.
+    const result = await this.manager.installBundle(`${name}@${version}`, {
+      expected: { name, version }, registry: sources.registry, enabled: true, saveExact: true,
     })
     const [after] = await this.readInstalled(new Set([name]))
     if (!accepted(result)) {
-      if (after || result.changed || !await this.absent(name)) return 'verify'
-      if (result.pendingBuilds?.length || result.packageResult?.kind === 'build-blocked') return 'scripts'
-      return result.error?.code === 'unexpected-package' ? 'stale' : 'failed'
+      const detail = formatChangeFailure(result)
+      if (after || result.changed || !await this.absent(name)) return { outcome: 'verify', ...(detail && { detail }) }
+      if (result.pendingBuilds?.length || result.packageResult?.kind === 'build-blocked') return { outcome: 'scripts', ...(detail && { detail }) }
+      return { outcome: result.error?.code === 'unexpected-package' ? 'stale' : 'failed', ...(detail && { detail }) }
     }
     const approved = [sources.registry, ...sources.fallbacks]
     if (!result.registries?.length || result.registries.some((source, i) => source !== approved[i])
       || result.bundle !== name || result.version !== version || after?.version !== version || !after.enabled
-      || after.compatibility !== 'compatible' || (after.skip && after.skip !== 'service')) return 'verify'
-    return result.application === 'restart-required' ? 'restart' : 'done'
+      || after.compatibility !== 'compatible' || (after.skip && after.skip !== 'service')) return { outcome: 'verify' }
+    return { outcome: result.application === 'restart-required' ? 'restart' : 'done' }
   }
 
-  async replace(before: Installed, target: string, registry: string, recovery: boolean, tag: string): Promise<Outcome> {
+  async replace(before: Installed, target: string, registry: string, recovery: boolean, tag: string): Promise<DriverStepResult<Outcome>> {
     const { name, enabled } = before
     if (before.skip || protectedReason(name, before.source, enabled) || !semver.valid(before.version)
       || semver.valid(target) !== target || semver.eq(before.version, target)
-      || !releaseTag.test(tag)) return 'stale'
+      || !releaseTag.test(tag)) return { outcome: 'stale' }
     const [patch, switches] = before.fingerprint.split('.')
-    if (fingerprint(before, this.runtime, patch, switches) !== before.fingerprint) return 'stale'
+    if (fingerprint(before, this.runtime, patch, switches) !== before.fingerprint) return { outcome: 'stale' }
     const read = async () => (await this.readInstalled(new Set([name])))[0]
     const install = (spec: string, version: string) => this.manager.installBundle(spec, {
-      enabled, expected: { name, version }, registry, saveExact: false,
+      enabled, expected: { name, version }, registry, saveExact: true,
     })
-    const range = before.source.slice(name.length + 1)
     let changing = false
     let restart = false
     try {
-      if (registry !== await this.registry() || patch !== await patchDigest(this.profileDir)) return 'stale'
+      if (registry !== await this.registry() || patch !== await patchDigest(this.profileDir)) return { outcome: 'stale' }
       const current = await read()
       if (recovery) {
-        if (current || !await this.absent(name)) return 'stale'
+        if (current || !await this.absent(name)) return { outcome: 'stale' }
       } else {
-        if (!current || current.skip || current.fingerprint !== before.fingerprint) return 'stale'
-        // DSH 0.3.0-rc.4 updateBundle pins the dependency via saveExact. Use
-        // the same reviewed replacement for both directions to avoid pinning.
+        if (!current || current.skip || current.fingerprint !== before.fingerprint) return { outcome: 'stale' }
         changing = true
         const removal = await this.manager.removeBundle(name)
         const remaining = await read()
@@ -280,46 +282,53 @@ export class DshDriver {
           // the target over the running version. Activation waits for restart.
           restart = true
         } else {
-          if (remaining) return remaining.fingerprint === before.fingerprint && !accepted(removal) ? 'failed' : 'verify'
-          if (!await this.absent(name)) return 'verify'
-          if (!accepted(removal)) return 'missing'
+          const detail = accepted(removal) ? undefined : formatChangeFailure(removal)
+          if (remaining) return remaining.fingerprint === before.fingerprint && !accepted(removal) ? { outcome: 'failed', ...(detail && { detail }) } : { outcome: 'verify', ...(detail && { detail }) }
+          if (!await this.absent(name)) return { outcome: 'verify', ...(detail && { detail }) }
+          if (!accepted(removal)) return { outcome: 'missing', ...(detail && { detail }) }
           restart = removal.application === 'restart-required'
         }
       }
-      if (patch !== await patchDigest(this.profileDir)) return changing ? 'verify' : 'stale'
+      if (patch !== await patchDigest(this.profileDir)) return { outcome: changing ? 'verify' : 'stale' }
       changing = true
-      // Even saveExact:false pins a literal version in pnpm. Installing the
-      // reviewed tag retains a range. expected rejects a tag that moved.
-      const result = await install(`${name}@${tag}`, target)
+      // Pin the reviewed exact version so pnpm resolves it directly instead of downgrading a dist-tag.
+      const result = await install(`${name}@${target}`, target)
       const after = await read()
       if (!after) {
-        if (!await this.absent(name)) return 'verify'
+        if (!await this.absent(name)) return { outcome: 'verify' }
+        const detail = accepted(result) ? undefined : formatChangeFailure(result)
         // Only a definite failure following our own removal permits a single
         // repair attempt. A lost response or a new selection never does.
         if (recovery || (result.application !== 'failed' && result.application !== 'cancelled')
           || result.stage !== 'install' || result.changed
-          || patch !== await patchDigest(this.profileDir)) return 'missing'
+          || patch !== await patchDigest(this.profileDir)) return { outcome: 'missing', ...(detail && { detail }) }
         const restored = await install(`${name}@${before.version}`, before.version)
         const original = await read()
-        if (!original) return await this.absent(name) ? 'missing' : 'verify'
-        if (restored.application === 'applied' && restored.registries?.at(-1) === registry
-          && original.fingerprint === before.fingerprint) return 'failed'
-        return 'verify'
+        if (!original) return await this.absent(name) ? { outcome: 'missing', ...(detail && { detail }) } : { outcome: 'verify', ...(detail && { detail }) }
+        const [origPatch, origSwitches] = original.fingerprint.split('.')
+        const matchesBefore = fingerprint({ ...original, source: before.source }, this.runtime, origPatch, origSwitches) === before.fingerprint
+        if (restored.application === 'applied' && restored.registries?.at(-1) === registry && matchesBefore) {
+          return { outcome: 'failed', ...(detail && { detail }) }
+        }
+        return { outcome: 'verify', ...(detail && { detail }) }
       }
-      if (!accepted(result)) return after.fingerprint === before.fingerprint ? 'failed' : 'verify'
+      if (!accepted(result)) {
+        const detail = formatChangeFailure(result)
+        return { outcome: after.fingerprint === before.fingerprint ? 'failed' : 'verify', ...(detail && { detail }) }
+      }
       const [nextPatch, nextSwitches] = after.fingerprint.split('.')
       const used = result.registries?.at(-1)
       if (result.bundle !== name || result.version !== target || after.version !== target || after.enabled !== enabled
         || after.skip || after.compatibility !== 'compatible' || nextPatch !== patch
-        || (range !== 'latest' && after.source !== `${name}@^${target}`)
-        || (switches !== '-' && nextSwitches !== switches) || used !== registry) return 'verify'
-      return restart || result.application === 'restart-required' ? 'restart' : 'done'
+        || after.source !== `${name}@${target}`
+        || (switches !== '-' && nextSwitches !== switches) || used !== registry) return { outcome: 'verify' }
+      return { outcome: restart || result.application === 'restart-required' ? 'restart' : 'done' }
     } catch {
-      if (!changing) return 'verify'
+      if (!changing) return { outcome: 'verify' }
       try {
-        if (!await read() && await this.absent(name)) return 'missing'
+        if (!await read() && await this.absent(name)) return { outcome: 'missing' }
       } catch { /* A lost reply cannot establish that the package is absent. */ }
-      return 'verify'
+      return { outcome: 'verify' }
     }
   }
 }

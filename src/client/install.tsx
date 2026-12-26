@@ -108,8 +108,10 @@ export function useInstall({ name, store, locale, canInstall, lookup }: Props): 
     }
   }
   return {
-    body: state && state.status !== 'ready' &&
-      message('warning', state.status === 'scripts' ? text.scripts : common[state.status], 'alert'),
+    body: state && state.status !== 'ready' && <>
+      {message('warning', state.status === 'scripts' ? text.scripts : common[state.status], 'alert')}
+      {'detail' in state && state.detail && <pre className="uv-diagnostic" data-uv-diagnostic="">{state.detail}</pre>}
+    </>,
     actions: !installed && <Button variant="primary" disabled={disabled} onClick={query}>{text.query}</Button>,
   }
 }

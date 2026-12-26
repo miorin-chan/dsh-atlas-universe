@@ -137,14 +137,18 @@ test('restart-required stays visible after dismiss and rechecking until a new Ho
   assert.equal((await create().handle(snapshot)).members[0].restart, undefined)
 })
 
-test('only the retried member is checking and a timeout does not expose transport details', async () => {
+test('only the retried member is checking and a timeout surfaces sanitized error detail', async () => {
   const { create } = setup()
-  const host = create(async () => { throw new DOMException('private-url', 'TimeoutError') })
+  const host = create(async () => {
+    throw new DOMException('request timed out at https://user:secret@registry.example/pkg from /Users/alice/.dsh', 'TimeoutError')
+  })
   const state = await host.handle({ ...check, name: names[0] })
   assert.deepEqual(state.members.filter(m => m.check === 'checking').map(m => m.name), [names[0]])
   const done = await finish(host, snapshot)
   assert.equal(done.members[0].failure, 'timeout')
-  assert.ok(!JSON.stringify(done).includes('private-url'))
+  assert.equal(done.members[0].detail, 'request timed out at https://registry.example/pkg from <local-path>')
+  assert.ok(!JSON.stringify(done).includes('secret'))
+  assert.ok(!JSON.stringify(done).includes('/Users/alice'))
 })
 
 test('stopping during replacement lets that member settle and does not repeat it', async () => {

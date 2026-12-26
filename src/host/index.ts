@@ -34,6 +34,7 @@ const records = z.strictObject({
     name, runtime: text, fingerprint: text, checkedAt: z.int().check(z.nonnegative()),
     registry: z.string(), target: z.optional(text), tag: z.optional(text), failed: z.optional(z.boolean()),
     failure: z.optional(z.enum(['timeout', 'registryError'])),
+    detail: z.optional(text),
   })),
   interrupted: z.array(z.strictObject({
     before: z.strictObject({ name, version: text, source: text, enabled: z.boolean(), fingerprint: text,
@@ -43,6 +44,7 @@ const records = z.strictObject({
   remaining: z.array(z.strictObject({
     name, from: text, to: text, direction: z.enum(['upgrade', 'rollback', 'restore']),
     outcome: z.enum(['done', 'restart', 'failed', 'stale', 'pending', 'running', 'missing', 'verify']),
+    detail: z.optional(text),
   })),
 })
 

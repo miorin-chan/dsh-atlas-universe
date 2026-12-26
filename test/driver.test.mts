@@ -58,8 +58,8 @@ async function fixture(t, enabled = true) {
     },
     async installBundle(spec, options) {
       calls.push(['install', spec, options])
-      const { expected, enabled, registry } = options
-      await add(expected.name, expected.version, enabled)
+      const { expected, enabled, registry, saveExact } = options
+      await add(expected.name, expected.version, enabled, saveExact ? expected.version : `^${expected.version}`)
       return { stage: 'enable', application: 'applied', bundle: expected.name, version: expected.version, registries: [registry] }
     },
   }
@@ -115,7 +115,7 @@ test('a member that another bundle brings along reports its own switch and versi
   assert.deepEqual(await read(), carried)
   const [item] = (await driver.inventory()).filter(item => item.name === profile)
   assert.equal(await driver.canInstall(profile), false)
-  assert.equal(await driver.replace(item, '0.2.1', registry, false, tag), 'stale')
+  assert.equal((await driver.replace(item, '0.2.1', registry, false, tag)).outcome, 'stale')
 
   entry.enabled = false
   assert.deepEqual(await read(), { ...carried, enabled: false })
@@ -158,28 +158,28 @@ test('fresh install rejects unresolved sources and bundled, linked, stale or con
   const sources = await driver.installSources()
   const install = (pkg = name, version = '0.2.1', label = tag, source = sources, stop = signal) =>
     driver.install(pkg, version, label, source, stop)
-  assert.equal(await install(), 'stale')
+  assert.equal((await install()).outcome, 'stale')
   await manager.removeBundle(name)
   calls.length = 0
   assert.equal(await driver.canInstall(name), true)
-  assert.equal(await install('@miorin/dsh-unlisted'), 'stale')
-  assert.equal(await install(name, '^1.0.0'), 'stale')
-  assert.equal(await install(name, '1.0.0', 'file:pkg'), 'stale')
-  assert.equal(await install(name, '1.0.0', tag, { ...sources, fallbacks: ['https://other.example/'] }), 'stale')
-  assert.equal(await install(name, '1.0.0', tag, sources, AbortSignal.abort()), 'stale')
+  assert.equal((await install('@miorin/dsh-unlisted')).outcome, 'stale')
+  assert.equal((await install(name, '^1.0.0')).outcome, 'stale')
+  assert.equal((await install(name, '1.0.0', 'file:pkg')).outcome, 'stale')
+  assert.equal((await install(name, '1.0.0', tag, { ...sources, fallbacks: ['https://other.example/'] })).outcome, 'stale')
+  assert.equal((await install(name, '1.0.0', tag, sources, AbortSignal.abort())).outcome, 'stale')
   deps[name] = 'link:/somewhere'
   await sync()
-  assert.equal(await install(), 'stale')
+  assert.equal((await install()).outcome, 'stale')
   delete deps[name]
   await sync()
   entries.set('standalone', { moduleName: name })
-  assert.equal(await install(), 'stale')
+  assert.equal((await install()).outcome, 'stale')
   entries.clear()
   bundles.set('parent', { name: 'parent', rows: [{ moduleName: name }] })
-  assert.equal(await install(), 'stale')
+  assert.equal((await install()).outcome, 'stale')
   bundles.clear()
   await mkdir(join(dir, 'node_modules', name))
-  assert.equal(await install(), 'stale')
+  assert.equal((await install()).outcome, 'stale')
   manager.registries = async () => ({ registry, fallbackRegistries: ['https://secret@invalid.example/'] })
   await assert.rejects(driver.installSources(), /Unverified registry/)
   assert.deepEqual(calls, [])
@@ -208,21 +208,32 @@ for (const outcome of ['done', 'restart', 'wrongRegistry', 'wrongIdentity', 'scr
       return result
     }
     const result = await driver.install(name, '0.2.1', tag, sources, new AbortController().signal)
-    assert.equal(result, outcome.startsWith('wrong') ? 'verify' : outcome === 'fallback' ? 'done' : outcome)
-    assert.deepEqual(calls, [['install', `${name}@${tag}`, {
-      expected: { name, version: '0.2.1' }, enabled: true, registry, saveExact: false,
+    assert.equal(result.outcome, outcome.startsWith('wrong') ? 'verify' : outcome === 'fallback' ? 'done' : outcome)
+    if (outcome === 'scripts') assert.equal(result.detail, 'allowBuilds: example')
+    assert.deepEqual(calls, [['install', `${name}@0.2.1`, {
+      expected: { name, version: '0.2.1' }, enabled: true, registry, saveExact: true,
     }]])
   })
 }
 
-test('explicit pins and narrow ranges never get expanded by a tag install', async t => {
+test('exact versions and caret/latest participate in checks while explicit = and ~ stay pinned', async t => {
   const { add, current, replace, calls } = await fixture(t)
-  for (const source of ['0.2.0', '=0.2.0', 'v0.2.0', '~0.2.0', '~0.2']) {
+  for (const source of ['0.2.0', '^0.2.0', 'latest']) {
+    await add(name, '0.2.0', true, source)
+    const item = await current()
+    assert.equal(item.skip, undefined, source)
+  }
+  for (const source of ['=0.2.0', '~0.2.0', '~0.2']) {
     await add(name, '0.2.0', true, source)
     const item = await current()
     assert.equal(item.skip, 'pinned', source)
-    assert.equal(await replace(item), 'stale')
-    assert.equal(await replace({ ...item, skip: undefined }, true), 'stale')
+    assert.equal((await replace(item)).outcome, 'stale')
+    assert.equal((await replace({ ...item, skip: undefined }, true)).outcome, 'stale')
+  }
+  for (const source of ['v0.2.0', '>=0.1.0 <0.3.0']) {
+    await add(name, '0.2.0', true, source)
+    const item = await current()
+    assert.equal(item.skip, 'unverified', source)
   }
   assert.deepEqual(calls, [])
 })
@@ -233,31 +244,35 @@ test('component order is immaterial, but switches, profile patches, tags or a ch
   bundle.rows.reverse()
   assert.equal((await current()).fingerprint, item.fingerprint)
   for (const invalid of ['file:local', 'dsh-other', 'latest extra', '1.0.0', 'dsh-0.3.0&x']) {
-    assert.equal(await driver.replace(item, '0.3.0', registry, false, invalid), 'stale')
+    assert.equal((await driver.replace(item, '0.3.0', registry, false, invalid)).outcome, 'stale')
   }
   const entry = entries.get(bundle.rows[0].entryId)
   entry.enabled = true
-  assert.equal(await replace(), 'stale')
+  assert.equal((await replace()).outcome, 'stale')
   entry.enabled = false
   bundle.source = 'link:local'
-  assert.equal(await replace(), 'stale')
+  assert.equal((await replace()).outcome, 'stale')
   bundle.source = item.source
   await writeFile(patch, 'changed: true')
-  assert.equal(await replace(), 'stale')
+  assert.equal((await replace()).outcome, 'stale')
   assert.deepEqual(calls, [])
 })
 
 for (const enabled of [true, false]) {
   test(`upgrade and rollback keep the ${enabled ? 'selected' : 'disabled'} bundle and its component switches`, async t => {
     const { driver, item, calls, current, replace } = await fixture(t, enabled)
-    assert.equal(await replace(), 'done')
+    assert.equal((await replace()).outcome, 'done')
     const newer = await current()
     assert.equal(newer.enabled, enabled)
-    assert.equal(await driver.replace(newer, item.version, registry, false, 'latest'), 'done')
-    assert.equal((await current()).fingerprint, item.fingerprint)
+    assert.equal(newer.source, `${name}@0.2.1`)
+    assert.equal((await driver.replace(newer, item.version, registry, false, 'latest')).outcome, 'done')
+    const back = await current()
+    assert.equal(back.version, item.version)
+    assert.equal(back.source, `${name}@${item.version}`)
+    assert.equal(back.enabled, enabled)
     assert.deepEqual(calls, [
-      ['remove', name], ['install', `${name}@${tag}`, { enabled, expected: { name, version: '0.2.1' }, registry, saveExact: false }],
-      ['remove', name], ['install', `${name}@latest`, { enabled, expected: { name, version: '0.2.0' }, registry, saveExact: false }],
+      ['remove', name], ['install', `${name}@0.2.1`, { enabled, expected: { name, version: '0.2.1' }, registry, saveExact: true }],
+      ['remove', name], ['install', `${name}@0.2.0`, { enabled, expected: { name, version: '0.2.0' }, registry, saveExact: true }],
     ])
   })
 }
@@ -283,26 +298,26 @@ test('a known incompatible bundle can be repaired without live entries', async t
   broken.rows = []
   const old = await current()
   assert.equal(old.compatibility, 'incompatible')
-  assert.equal(await replace(old), 'done')
+  assert.equal((await replace(old)).outcome, 'done')
   assert.equal((await current()).compatibility, 'compatible')
 })
 
 test('recovery refuses existing dependencies, hidden packages, directory remnants and changed preferences', async t => {
   const { replace, item, manager, bundles, deps, dir, sync, patch, calls } = await fixture(t)
-  assert.equal(await replace(item, true), 'stale')
+  assert.equal((await replace(item, true)).outcome, 'stale')
   await manager.removeBundle(name)
   deps[name] = '^0.2.0'
   await sync()
-  assert.equal(await replace(item, true), 'stale')
+  assert.equal((await replace(item, true)).outcome, 'stale')
   delete deps[name]
   await sync()
   assert.equal(bundles.size, 0)
   const remnant = join(dir, 'node_modules', name)
   await mkdir(remnant)
-  assert.equal(await replace(item, true), 'stale')
+  assert.equal((await replace(item, true)).outcome, 'stale')
   await rm(remnant, { recursive: true })
   await writeFile(patch, 'new: true')
-  assert.equal(await replace(item, true), 'stale')
+  assert.equal((await replace(item, true)).outcome, 'stale')
   assert.deepEqual(calls, [['remove', name]])
 })
 
@@ -310,10 +325,10 @@ test('a lost install response with a missing package waits for explicit recovery
   const { item, manager, calls, replace } = await fixture(t, false)
   const install = manager.installBundle
   manager.installBundle = async () => { throw new Error('lost') }
-  assert.equal(await replace(), 'missing')
+  assert.equal((await replace()).outcome, 'missing')
   manager.installBundle = install
-  assert.equal(await replace(item, true), 'done')
-  assert.equal(await replace(item, true), 'stale')
+  assert.equal((await replace(item, true)).outcome, 'done')
+  assert.equal((await replace(item, true)).outcome, 'stale')
   assert.deepEqual(calls.map(call => call[0]), ['remove', 'install'])
 })
 
@@ -323,21 +338,46 @@ test('a declined target attempts only the previous exact version without script 
     calls.push(['attempt', spec, options])
     return { stage: 'install', application: 'failed', changed: false, pendingBuilds: ['example'] }
   }
-  assert.equal(await replace(), 'missing')
+  const res = await replace()
+  assert.equal(res.outcome, 'missing')
+  assert.equal(res.detail, 'allowBuilds: example')
   assert.deepEqual(calls[2], ['attempt', `${name}@${item.version}`, {
-    expected: { name, version: item.version }, enabled: true, registry, saveExact: false,
+    expected: { name, version: item.version }, enabled: true, registry, saveExact: true,
   }])
   assert.equal(calls.length, 3)
 })
 
-test('a failed replacement with an intact restored entry reports failure, never success', async t => {
+test('a failed replacement with an intact restored entry reports failure, never success, and preserves sanitized diagnostics', async t => {
   const { item, manager, replace, current } = await fixture(t)
   const install = manager.installBundle
   manager.installBundle = async (spec, options) => spec === `${name}@${item.version}`
     ? install(spec, options)
-    : { stage: 'install', changed: false, application: 'failed' }
-  assert.equal(await replace(), 'failed')
-  assert.equal((await current()).fingerprint, item.fingerprint)
+    : {
+      stage: 'install', changed: false, application: 'failed',
+      error: { code: 'incompatible-version' },
+      packageResult: {
+        output: [
+          '✓ Lockfile passes supply-chain policies (verified 1s ago)',
+          'Progress: resolved 1, reused 0, downloaded 0, added 0',
+          'Packages: +1',
+          '+',
+          'Done in 255ms using pnpm v11.28.5',
+          'dsh: installation rejected: @miorin/dsh-session-draft@0.2.0 is installed where @miorin/dsh-session-draft@0.2.1 was expected',
+          'Plugin @miorin/dsh-session-draft@0.2.0 is incompatible with dsh 0.4.0-alpha.1 at /Users/alice/tmp/x from https://user:secret@registry.example/',
+          'dsh: restored package.json, pnpm-lock.yaml, and node_modules.',
+        ].join('\n'),
+      },
+    }
+  const res = await replace()
+  assert.equal(res.outcome, 'failed')
+  assert.match(res.detail, /installation rejected/)
+  assert.match(res.detail, /incompatible/)
+  assert.doesNotMatch(res.detail, /Lockfile passes|Progress:|Done in|restored package\.json|\/Users\/alice|secret/)
+  assert.match(res.detail, /<local-path>/)
+  assert.match(res.detail, /https:\/\/registry\.example\//)
+  const restored = await current()
+  assert.equal(restored.version, item.version)
+  assert.equal(restored.source, `${name}@${item.version}`)
 })
 
 test('no-HMR refusal allows an in-place install and reports the required restart', async t => {
@@ -345,7 +385,7 @@ test('no-HMR refusal allows an in-place install and reports the required restart
   manager.removeBundle = async () => ({ changed: false, application: 'failed', error: { code: 'stop-profile' } })
   const install = manager.installBundle
   manager.installBundle = async (...args) => ({ ...await install(...args), application: 'restart-required' })
-  assert.equal(await replace(), 'restart')
+  assert.equal((await replace()).outcome, 'restart')
 })
 
 for (const changed of ['component', 'bundle', 'registry', 'version', 'preferences', 'response']) {
@@ -362,6 +402,6 @@ for (const changed of ['component', 'bundle', 'registry', 'version', 'preference
       if (changed === 'response') throw new Error('lost reply after install')
       return result
     }
-    assert.equal(await replace(), 'verify')
+    assert.equal((await replace()).outcome, 'verify')
   })
 }

@@ -657,6 +657,11 @@ test('the trailing slot offers an installation only where it can be reviewed, an
   await act(async () => slot(history).findByType('button').props.onClick())
   assert.equal(ui.all('dialog').length, 1)
   assert.deepEqual(ui.requests.slice(1).map(r => [r.action, r.name]), [['previewInstall', history]], 'a lookup, never an installation')
+  ui.replies.push({ ...base, install: { name: history, status: 'failed', detail: 'dsh: installation rejected: incompatible' } })
+  await act(async () => ui.api.refresh())
+  const diag = ui.all('pre').find(node => 'data-uv-diagnostic' in node.props)
+  assert.ok(diag)
+  assert.equal(text(diag), 'dsh: installation rejected: incompatible')
   await ui.unmount()
 
   const denied = mount(context, { ...base, members: [row(draft)] })

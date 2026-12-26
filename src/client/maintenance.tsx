@@ -50,6 +50,7 @@ function MemberCard({ member: m, store, t, locale, about, openPackage, canApply,
     note={versions(m.recovery ? '' : m.version, m.target)} description={reasonFor(m, t) || about.get(m.name)?.description}
     tags={<><Exceptions member={m} t={t} />{!m.enabled && !m.recovery && <Tag tone="neutral">{t('off')}</Tag>}</>}
     open={m.recovery && !link ? undefined : () => openPackage(m.name)}
+    unfolding={m.detail ? { toggle: () => {}, body: <pre className="uv-diagnostic" data-uv-diagnostic="">{m.detail}</pre> } : undefined}
     lead={allowed && <Checkbox className="uv-check" label={`${t('select')} ${label}`} disabled={sending} checked={checked} onChange={toggle} />}
     action={lookup && <Button variant="outline" size="sm" disabled={sending} aria-label={`${t(lookup)} ${label}`}
       onClick={() => void store.request({ action: 'check', name: m.name })}>{t(lookup)}</Button>} />
@@ -121,6 +122,7 @@ function Results({ snapshot, locale, t }: Pick<Props, 'locale' | 't'> & { snapsh
       const member = snapshot.members.find(m => m.name === s.name)
       return <Card key={s.name} name={s.name} icon={artwork(s.name, member?.icon)} title={member ? memberTitle(member, locale) : s.name}
         note={versions(s.from, s.to)} action={<Tag tone={outcomes[s.outcome]}>{t(s.outcome)}</Tag>}
+        unfolding={s.detail && s.outcome !== 'done' && s.outcome !== 'restart' ? { toggle: () => {}, body: <pre className="uv-diagnostic" data-uv-diagnostic="">{s.detail}</pre> } : undefined}
         description={[t(s.direction), member && s.outcome === 'done' && t(member.enabled ? 'on' : 'off')].filter(Boolean).join(' · ')} />
     })}</ul>
   </Group>

@@ -119,7 +119,7 @@ test('missing compatible versions or failed lookups offer no confirmation', asyn
   remote.release = undefined
   assert.deepEqual((await settle(host, preview)).install, { name, status: 'unavailable' })
   driver.installSources = async () => { throw new Error('untrusted source') }
-  assert.deepEqual((await settle(host, preview)).install, { name, status: 'registryError' })
+  assert.deepEqual((await settle(host, preview)).install, { name, status: 'registryError', detail: 'untrusted source' })
   assert.deepEqual(writes, [])
 })
 
@@ -146,6 +146,7 @@ for (const outcome of ['restart', 'verify', 'scripts', 'failed', 'lost']) {
     if (outcome === 'lost') driver.install = async () => { writes.push(name); throw new Error('lost reply') }
     const result = await settle(host, confirm(ticket))
     assert.equal(result.install.status, outcome === 'lost' ? 'verify' : outcome)
+    if (outcome === 'lost') assert.equal(result.install.detail, 'lost reply')
     if (outcome === 'restart') assert.equal(result.members[0].restart, true)
     else assert.deepEqual(result.members, [])
     assert.equal((await host.handle(confirm(ticket))).error, 'stale')
