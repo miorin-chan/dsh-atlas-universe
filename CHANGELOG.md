@@ -1,13 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-12-26
 
 - Fold **Session menu** into **Sidebar list** on the map and under Filter,
   because the menu of a session opens from its row.
   The conversation on the map is no longer covered by a menu that belongs elsewhere.
 - Include **Compact top bar** under **Layout and appearance**.
-
-## 0.1.1
 
 - Recognize members that another plugin brings along.
 - Start from a map of DSH above the list.
