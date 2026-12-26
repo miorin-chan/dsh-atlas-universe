@@ -4,6 +4,7 @@ import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@deepseek-ai/dsh-storage-domain'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { jsonResponse, readJsonObjectBody, registerFetchRoute } from '@miorin/dsh-http-bridge/host'
 import { z } from 'zod'
 import { members } from '../lib/catalog.js'
 import { DshDriver } from '../lib/driver.js'
@@ -62,10 +63,6 @@ async function open(ctx: Context) {
   return { host, close: async () => { await host.close(); await domain.close() } }
 }
 
-function reply(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } })
-}
-
 export function apply(ctx: Context) {
   ctx.inject(['connection', 'pluginManager', 'profileContext', 'storageDomain'], scope => {
     const ready = open(scope).catch((error: unknown) => {
@@ -73,28 +70,31 @@ export function apply(ctx: Context) {
       return undefined
     })
     scope.effect(() => async () => { await (await ready)?.close() }, 'Universe storage')
-    scope.effect(() => scope.connection.fetch.register({
-      path: ROUTE, methods: ['POST'], requestBody: 'buffered',
-      async fetch(request) {
-        if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
-          return reply({ error: 'invalid' }, 415)
-        }
-        const body = await request.text()
-        if (Buffer.byteLength(body) > 8192) return reply({ error: 'invalid' }, 413)
+    registerFetchRoute(scope, {
+      path: ROUTE,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      description: 'Universe maintenance requests',
+      async handle(request) {
+        const body = await readJsonObjectBody(request, {
+          maxBytes: 8192,
+          formatError: failure => jsonResponse({ error: 'invalid' }, failure.status),
+        })
+        if (!body.ok) return body.response
         let message: Action
         try {
-          message = actionSchema.parse(JSON.parse(body))
+          message = actionSchema.parse(body.value)
         } catch {
-          return reply({ error: 'invalid' }, 400)
+          return jsonResponse({ error: 'invalid' }, 400)
         }
         const service = await ready
-        if (!service) return reply({ error: 'storage' }, 503)
+        if (!service) return jsonResponse({ error: 'storage' }, 503)
         try {
-          return reply(await service.host.handle(message))
+          return jsonResponse(await service.host.handle(message))
         } catch {
-          return reply({ error: 'unavailable' }, 503)
+          return jsonResponse({ error: 'unavailable' }, 503)
         }
       },
-    }), 'Universe maintenance requests')
+    })
   })
 }

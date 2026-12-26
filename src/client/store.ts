@@ -1,3 +1,4 @@
+import { fetchBridge } from '@miorin/dsh-http-bridge/client'
 import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.js'
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
@@ -55,11 +56,7 @@ function reconcile(before: State, next: Snapshot) {
 }
 
 async function post(action: Action, signal: AbortSignal): Promise<Snapshot> {
-  const host = globalThis as typeof globalThis & { __DSH_TRANSPORT__?: { fetch?: typeof fetch } }
-  const send = host.__DSH_TRANSPORT__?.fetch ?? globalThis.fetch.bind(globalThis)
-  const response = await send(ROUTE, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action), signal,
-  })
+  const response = await fetchBridge(ROUTE, { method: 'POST', json: action, signal })
   if (!response.ok) throw new Error('HTTP')
   const data: Snapshot = await response.json()
   if (typeof data.runtime !== 'string' || !['checking', 'applying', 'idle'].includes(data.phase) ||
