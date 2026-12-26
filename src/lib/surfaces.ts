@@ -3,7 +3,7 @@
 import { locales, prefix, routes, type Language } from './discovery-data.js'
 
 const SURFACES = [
-  'sidebar-list', 'sidebar-bottom', 'titlebar', 'chat', 'composer', 'menu', 'right', 'pages', 'mobile', 'none',
+  'sidebar-list', 'sidebar-bottom', 'titlebar', 'chat', 'composer', 'right', 'pages', 'mobile', 'none',
 ] as const
 export type SurfaceId = typeof SURFACES[number]
 
@@ -29,10 +29,6 @@ export const SURFACE_LABELS: Readonly<Record<SurfaceId, Labels>> = {
   composer: {
     en: 'Message box', zh: '输入框', ja: '入力欄', de: 'Eingabefeld',
     es: 'Campo de mensaje', fr: 'Zone de saisie', pt: 'Campo de mensagem', ru: 'Поле ввода',
-  },
-  menu: {
-    en: 'Session menu', zh: '会话菜单', ja: 'セッションメニュー', de: 'Sitzungsmenü',
-    es: 'Menú de sesión', fr: 'Menu de session', pt: 'Menu da sessão', ru: 'Меню сеанса',
   },
   right: {
     en: 'Right panel', zh: '右栏', ja: '右パネル', de: 'Rechtes Panel',
@@ -63,14 +59,14 @@ export function surfaceLabels(locale: string): Record<SurfaceId, string> {
 }
 
 const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
-  'session-title-history': ['menu'],
+  'session-title-history': ['sidebar-list'],
   'session-draft': ['sidebar-list'],
   'session-unread': ['sidebar-list'],
   'session-last-interaction': ['sidebar-list'],
   'session-list-toggle': ['sidebar-list'],
   'auto-pin-session': ['sidebar-list'],
   'watched-sessions': ['sidebar-list'],
-  'archived-session-viewer': ['menu', 'sidebar-list'],
+  'archived-session-viewer': ['sidebar-list'],
   'session-caesura': ['chat'],
   'session-distill': ['chat'],
   'session-rewind': ['chat', 'composer'],

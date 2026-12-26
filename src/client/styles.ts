@@ -272,7 +272,6 @@ export const styles = `
 .uv-region[data-near] { border-color: color-mix(in srgb, var(--uv-lit) 45%, transparent); background: color-mix(in srgb, var(--uv-lit) 10%, transparent); }
 .uv-region[data-lit] { border-color: var(--uv-lit); background: color-mix(in srgb, var(--uv-lit) 16%, transparent); }
 .uv-region[data-lit] > span { background: var(--uv-lit); box-shadow: none; color: var(--dsw-alias-bg-base); }
-.uv-region[data-map-region=chat] { place-items: end start; padding: 0 0 12px 60px; }
 .uv-map-frame { fill: var(--dsw-alias-bg-base, Canvas); stroke: var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 20%, transparent)); }
 .uv-map-pane { fill: var(--dsw-alias-bg-module-platform, color-mix(in srgb, currentColor 5%, transparent)); }
 .uv-map-bar { fill: color-mix(in srgb, currentColor 9%, transparent); }

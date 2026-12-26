@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fold **Session menu** into **Sidebar list** on the map and under Filter,
+  because the menu of a session opens from its row.
+  The conversation on the map is no longer covered by a menu that belongs elsewhere.
+
 ## 0.1.1
 
 - Recognize members that another plugin brings along.

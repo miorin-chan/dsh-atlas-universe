@@ -1232,8 +1232,9 @@ test('a starter route lists its plugins and leads to Profile, and the starting a
   await pick('sidebar-inbox')
   assert.equal(ui.names().length, everything)
   await pick('projects')
-  await act(async () => ui.all('button').find(n => n.props['data-map-region'] === 'menu').props.onClick())
-  assert.deepEqual(lit(), ['menu'])
+  await act(async () => ui.all('button').find(n => n.props['data-map-region'] === 'sidebar-list').props.onClick())
+  assert.deepEqual(lit(), ['sidebar-list'])
+  assert.ok(ui.names().includes('@miorin/dsh-session-title-history'), 'the menu of a session row belongs to the sidebar list')
   assert.equal(step(), undefined)
 
   // The heading keeps one button for both directions. Folding persists locally and leaves nothing else behind.
@@ -1318,7 +1319,7 @@ test('the map narrows the series to one place, together with the filter and the 
   // A purpose narrows it further. Places without any match are out of reach.
   await ui.choose('动态与提醒')
   assert.ok(ui.names().includes(hub))
-  assert.deepEqual([region('menu').props.disabled, region('sidebar-bottom').props.disabled], [true, false])
+  assert.deepEqual([region('right').props.disabled, region('sidebar-bottom').props.disabled], [true, false])
   await ui.choose('清除筛选')
   assert.equal(ui.names().length, 69)
 
@@ -1336,7 +1337,7 @@ test('the map narrows the series to one place, together with the filter and the 
   // The filter also has the places that a map cannot show. They mean nothing to other plugins.
   await act(async () => filter().props.onClick())
   await act(async () => ui.all('button').find(n => n.props['data-uv-filter-tab'] === 'surface').props.onClick())
-  assert.equal(ui.all('button').filter(n => n.props['data-uv-surface']).length, 10)
+  assert.equal(ui.all('button').filter(n => n.props['data-uv-surface']).length, 9)
   await act(async () => ui.all('button').find(n => n.props['data-uv-surface'] === 'mobile').props.onClick())
   assert.equal(ui.names().length, 3)
   await ui.show('others')

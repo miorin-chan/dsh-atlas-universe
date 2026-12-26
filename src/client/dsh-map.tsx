@@ -5,10 +5,9 @@ import type { SurfaceId } from '../lib/surfaces.js'
 
 /** Low and wide, so that the list still begins on the first screen. */
 const WIDTH = 360, HEIGHT = 132
-/** Later regions lie on top of earlier ones. */
 const REGIONS: readonly (readonly [id: SurfaceId, x: number, y: number, width: number, height: number])[] = [
   ['sidebar-list', 5, 21, 68, 62], ['sidebar-bottom', 5, 90, 68, 36], ['titlebar', 83, 4, 194, 16],
-  ['chat', 83, 24, 194, 66], ['menu', 207, 21, 66, 36], ['composer', 100, 96, 160, 30], ['right', 287, 4, 68, 122],
+  ['chat', 83, 24, 194, 66], ['composer', 100, 96, 160, 30], ['right', 287, 4, 68, 122],
 ]
 const share = (part: number, whole: number) => `${part / whole * 100}%`
 const lines = (x: number, width: number, ...rows: number[]) =>
@@ -53,9 +52,7 @@ export function DshMap({ labels, label, counts, selected, lit = [], pointer, onS
       {lines(10, 54, 27, 37, 47, 57, 67, 77)}{lines(10, 54, 96, 106, 116)}
       <rect className="uv-map-strong" x="90" y="9" width="46" height="5" rx="2.5" />
       {[258, 264, 270].map(x => <circle key={x} className="uv-map-strong" cx={x} cy="12" r="1.5" />)}
-      {lines(92, 100, 31, 41, 51)}{lines(92, 128, 67, 77)}
-      <rect className="uv-map-box" x="207" y="21" width="66" height="36" rx="5" />
-      {lines(214, 48, 28, 37, 46)}
+      {lines(92, 168, 31, 41, 51)}{lines(92, 128, 67, 77)}
       <rect className="uv-map-box" x="100" y="96" width="160" height="30" rx="9" />
       {lines(108, 70, 103)}
       <circle className="uv-map-strong" cx="249" cy="115" r="4.5" />
