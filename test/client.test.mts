@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { createElement as h } from 'react'
 import { act, create } from 'react-test-renderer'
+import {
+  assertEightLocaleParity,
+  createMemoryStorage,
+  createTestContext,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 
-let registration
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 globalThis.document ??= { baseURI: 'http://dsh.test/' }
-globalThis.window = { __ModuleLoader__: { load(entry) { registration = entry } } }
-await import('../client.js')
-const load = createRequire(import.meta.url)
 // Keep each native primitive's contract (labels, roles, callbacks) and drop only its styling.
 const primitives = new Proxy({
   Button: ({ variant, size, icon, ...props }) => h('button', props),
@@ -27,12 +28,11 @@ const primitives = new Proxy({
   detailDocumentState: read => read ?? { status: 'loading' },
   useDetailDocumentLabels: labels => labels,
 }, { get: (known, name) => known[name] ?? 'svg' })
-const plugin = registration.factory(id => {
-  if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
-  assert.ok(['react', 'react/jsx-runtime'].includes(id), `unexpected external module ${id}`)
-  return load(id)
-})
 const pkg = '@miorin/dsh-atlas-universe'
+const { plugin } = loadClientBundle(new URL('../client.js', import.meta.url), {
+  expectedId: pkg,
+  primitives,
+})
 const history = '@miorin/dsh-session-title-history'
 const draft = '@miorin/dsh-session-draft'
 const row = (name, extra = {}) => ({ name, title: { en: name, zh: name }, source: 'npm', version: '1.0.0', enabled: true, compatibility: 'compatible', ...extra })
@@ -52,56 +52,56 @@ function text(node) { return typeof node === 'string' ? node : node.children?.ma
 
 const PANEL = 'dsh-atlas-universe.plugin-panel', COPY = 'dsh-atlas-universe.plugin-config'
 function mount(context, initial = base, { factoryless = false } = {}) {
-  const requests = [], replies = [], effects = [], slots = new Map(), events = new Map(), opened = [], bundles = [], sections = [], pages = [], documents = []
-  const services = new Map(), panels = [], parts = [], factories = new Map(), copies = new Map()
-  function listen(event, fn) {
-    const previous = events.get(event)
-    events.set(event, () => { previous?.(); fn() })
-    return () => previous ? events.set(event, previous) : events.delete(event)
+  const requests = [], replies = [], opened = [], bundles = [], sections = [], pages = [], documents = []
+  const panels = [], parts = [], factories = new Map(), copies = new Map()
+  let api, tree, disposed = false
+  const ctx = createTestContext({
+    activeLocale: 'zh',
+    services: {
+      pluginNavigation: { openBundle: name => opened.push(name), openList: () => opened.push('list') },
+    },
+  })
+  const baseProvide = ctx.provide.bind(ctx)
+  ctx.provide = (key, value) => {
+    assert.equal(key, 'atlasUniverse')
+    api = value
+    baseProvide(key, value)
   }
-  let labels, api, tree
-  const language = { active: 'zh' }
-  const ctx = {
-    effect(fn) { effects.push(fn()) },
-    on: listen,
-    inject([key], fn) { services.set(key, value => fn({ get: () => value })) },
-    provide(key, value) { assert.equal(key, 'atlasUniverse'); api = value },
-    remote: { $on: listen, pluginManager: { async listBundles() { return { ok: true, value: bundles } },
+  ctx.remote = {
+    $on: (event, fn) => ctx.on(event, fn),
+    pluginManager: {
+      async listBundles() { return { ok: true, value: bundles } },
       async readBundleDetail(name, _locale, options) {
         assert.deepEqual(options, { npmFileSources: [] }, 'the host refuses a request without this argument')
         return documents.shift() ?? { ok: true, value: { status: 'found', path: 'docs/README.md', markdown: `关于 ${name}` } }
-      } } },
-    locale: {
-      register(_key, value) { labels = value; return () => { labels = undefined } },
-      bind(namespace) { return (key, args = {}) => namespace === 'pluginManager' ? key : labels[language.active][key].replace(/\{(\w+)\}/g, (_, name) => args[name]) },
-      getSnapshot: () => language, subscribe: () => () => {},
-      resolveText: value => typeof value === 'string' ? value : value[language.active],
-    },
-    slots: {
-      inject(_name, fn) { return fn() },
-      register(options, component) {
-        if (options.name === COPY) {
-          assert.ok(factories.has(PANEL), 'the slot exists only while its factory does')
-          assert.ok(!copies.has(options.key))
-          if (component === 'refused') throw new Error('refused')
-          copies.set(options.key, { options, component })
-          return () => copies.delete(options.key)
-        }
-        slots.set(options.name, { options, component })
-        return () => slots.delete(options.name)
       },
-      ...(factoryless ? {} : { registerFactory(options, component) {
+    },
+  }
+  const baseSlots = ctx.slots
+  const slotsAdapter = Object.assign(Object.create(baseSlots), {
+    register(options, component) {
+      if (options.name === COPY) {
+        assert.ok(factories.has(PANEL), 'the slot exists only while its factory does')
+        assert.ok(!copies.has(options.key))
+        if (component === 'refused') throw new Error('refused')
+        copies.set(options.key, { options, component })
+        return () => copies.delete(options.key)
+      }
+      return baseSlots.register(options, component)
+    },
+    ...(factoryless ? {} : {
+      registerFactory(options, component) {
         assert.deepEqual(options, { name: PANEL, scope: 'root', children: { [COPY]: { kind: 'keyed', scope: 'root' } } })
         factories.set(PANEL, component)
-        return () => { factories.delete(PANEL); copies.clear() }
-      } }),
-      subscribe: (name, fn) => listen(`slot:${name}`, fn),
-      entriesOfSlot: name => name === 'main' ? pages : name === 'plugins.bundle.config' ? panels : [],
-      entries: name => name === 'settings.section' ? sections.map(item => typeof item === 'string' ? { options: { id: item } } : item)
-        : name === 'plugins.row.config' ? parts.map(key => ({ options: { key } })) : [],
-    },
-    pluginNavigation: { openBundle: name => opened.push(name), openList: () => opened.push('list') },
-  }
+        return ctx.effect(() => () => { factories.delete(PANEL); copies.clear() })
+      },
+    }),
+    subscribe: (name, fn) => ctx.on(`slot:${name}`, fn),
+    entriesOfSlot: name => name === 'main' ? pages : name === 'plugins.bundle.config' ? panels : [],
+    entries: name => name === 'settings.section' ? sections.map(item => typeof item === 'string' ? { options: { id: item } } : item)
+      : name === 'plugins.row.config' ? parts.map(key => ({ options: { key } })) : [],
+  })
+  Object.defineProperty(ctx, 'slots', { get: () => slotsAdapter, enumerable: true, configurable: true })
   const transport = globalThis.__DSH_TRANSPORT__
   globalThis.__DSH_TRANSPORT__ = { async fetch(route, options) {
     requests.push({ route, ...JSON.parse(options.body) })
@@ -126,7 +126,7 @@ function mount(context, initial = base, { factoryless = false } = {}) {
     await act(async () => input.props.onChange({ target: { checked: !input.props.checked } }))
   }
   async function render(mode = 'plugins.tab', allow = () => true, { node = () => null, factory } = {}) {
-    const Panel = slots.get(mode).component
+    const Panel = baseSlots.get(mode).component
     await act(async () => { tree = create(h(Panel, {
       ...(mode === 'plugins.tab' ? { openPackage: ctx.pluginNavigation.openBundle } : { view: 'page' }),
       ...(factory && { renderFactorySlot: factory }), useRemoteAccess: allow,
@@ -149,8 +149,11 @@ function mount(context, initial = base, { factoryless = false } = {}) {
     await act(async () => { all('button').find(node => node.props.role === 'menuitemradio' && text(node) === label).props.onClick() })
   }
   const dispose = async () => {
+    if (disposed) return
+    disposed = true
     await act(async () => { tree?.unmount() })
-    while (effects.length) effects.pop()?.()
+    await ctx.dispose()
+    ctx.assertClean()
     globalThis.__DSH_TRANSPORT__ = transport
   }
   context.after(dispose)
@@ -164,20 +167,19 @@ function mount(context, initial = base, { factoryless = false } = {}) {
   }
   /** Other plugins register before or after Universe. */
   const contribute = (...entries) => { panels.push(...entries); return changed('plugins.bundle.config') }
-  const changed = slot => act(async () => ui.events.get(slot === 'bundles' ? 'plugin-manager/changed' : `slot:${slot}`)())
+  const changed = slot => act(async () => ctx.emit(slot === 'bundles' ? 'plugin-manager/changed' : `slot:${slot}`))
   /** The part beneath a row, and whether the row says that it is open. */
   const inside = name => {
     const item = front().flatMap(node => node.findAllByProps({ className: 'uv-row' })).find(node => node.findAll(part => part.type === 'button' && part.props['data-package'] === name).length)
     const [body] = item.findAllByProps({ className: 'uv-unfold' })
     return { body, open: item.findAll(part => part.props['data-package'] === name && typeof part.type === 'string')[0].props['aria-expanded'], text: body && text(body) }
   }
-  const ui = { factory, changed, contribute, inside, panels, parts, copies, factories, documents, views, show, view, cards, names, open, choose, render, dispose, requests, replies, api, all, click, toggle, button, slots, events, opened, language, bundles, services, sections, pages, unmount,
-    labels: () => labels, content: () => text(tree.root) }
+  const ui = { ctx, factory, changed, contribute, inside, panels, parts, copies, factories, documents, views, show, view, cards, names, open, choose, render, dispose, requests, replies, api, all, click, toggle, button, slots: baseSlots, emit: (...args) => ctx.emit(...args), opened, bundles, sections, pages, unmount,
+    labels: () => ctx.locale.getNamespace('dsh-atlas-universe'), content: () => text(tree.root) }
   return ui
 }
 
 test('native tab, package navigation and all eight complete dictionaries dispose cleanly', async context => {
-  assert.equal(registration.id, pkg)
   const ui = mount(context)
   const { options } = ui.slots.get('plugins.tab')
   assert.equal(options.id, 'dsh-atlas-universe')
@@ -187,16 +189,9 @@ test('native tab, package navigation and all eight complete dictionaries dispose
   assert.equal(overlay.priority, options.order)
   assert.equal(ui.slots.get('plugins.bundle.config').options.key, pkg)
   assert.equal(options.label(), '万物')
-  ui.language.active = 'en'
+  ui.ctx.locale.setLocale('en')
   assert.equal(options.label(), 'Universe')
-  assert.equal(Object.keys(ui.labels()).length, 8)
-  for (const dict of Object.values(ui.labels())) {
-    assert.deepEqual(Object.keys(dict).sort(), Object.keys(ui.labels().en).sort())
-    for (const [key, label] of Object.entries(dict)) {
-      assert.ok(label.trim())
-      assert.deepEqual(label.match(/\{\w+\}/g), ui.labels().en[key].match(/\{\w+\}/g))
-    }
-  }
+  assertEightLocaleParity(ui.labels())
   assert.deepEqual(ui.requests, [])
   ui.api.open('draft')
   assert.deepEqual(ui.opened, [pkg])
@@ -340,11 +335,11 @@ test('single check, invalidation and transport errors never send a stale or repe
   assert.equal(ui.requests.at(-1).name, 'jobs')
   await ui.click('查看更改')
   ui.replies.push({ ...checked, members: [...checked.members, row('another')] })
-  await act(async () => ui.events.get('plugin-manager/changed')())
+  await act(async () => ui.emit('plugin-manager/changed'))
   assert.equal(ui.all('dialog').length, 1)
   assert.equal(ui.button('应用 1 项').props.disabled, false)
   ui.replies.push({ ...base, error: 'stale' })
-  await act(async () => ui.events.get('plugin-manager/changed')())
+  await act(async () => ui.emit('plugin-manager/changed'))
   assert.equal(ui.all('dialog').length, 0)
   assert.match(ui.content(), /插件状态已变化/)
   ui.replies.push(new Error('offline'))
@@ -699,7 +694,7 @@ test('Profile offers only missing experiences and opens a read-only preview with
 test('the search service answers the one field with its own results, statuses and switches', async context => {
   const ui = mount(context, { ...base, members: [row(draft), row(history, { enabled: false })] })
   await ui.render()
-  let detach, props
+  let props
   const states = [{ id: 'all', label: '全部' }, { id: 'local', label: '本地' }]
   function Engine(value) {
     props = value
@@ -708,9 +703,9 @@ test('the search service answers the one field with its own results, statuses an
       ...applies && { results: h('main', {}, value.offer('@miorin/dsh-session-unread')) } })
   }
   const fields = () => ui.all('input').filter(node => node.props.type === 'search')
-  await act(async () => { detach = ui.services.get('atlasPluginSearch')({ Panel: Engine }) })
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Panel: Engine }) })
   assert.equal(props, undefined, 'an earlier search plugin leaves basic search in place')
-  await act(async () => { detach = ui.services.get('atlasPluginSearch')({ Engine }) })
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine }) })
   assert.equal(fields().length, 1)
   assert.equal(ui.all('i').length, 1)
   assert.ok(!ui.content().includes('已停用'), 'a switch that is still loading leaves its place empty')
@@ -735,7 +730,7 @@ test('the search service answers the one field with its own results, statuses an
   assert.match(text(ui.all('dialog')[0]), /查询安装版本/)
   await act(async () => ui.all('dialog')[0].props.onCancel())
   await search(ui, '草稿')
-  await act(async () => detach())
+  await act(async () => ui.ctx.removeService('atlasPluginSearch'))
   assert.equal(fields()[0].props.value, '草稿', 'basic search takes over the same question')
   assert.ok(ui.names().includes(draft))
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
@@ -753,7 +748,7 @@ test('the search service unfolds a result, and follows clicks to Profile while b
   await ui.contribute(panel(draft))
   ui.sections.push('atlas-profile')
   await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: ui.factory })
-  await act(async () => { ui.services.get('atlasPluginSearch')({ Engine }) })
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine }) })
   await ui.show('series')
   await search(ui, '草稿')
   const main = () => ui.all('main')[0]
@@ -829,12 +824,11 @@ for (const mode of ['plugins.bundle.config', 'plugins.tab']) test(`only confirm 
 
 const profileNode = width => element => element.props.className === 'dsh-universe' ? { clientWidth: width } : null
 const settingsPage = calls => (name, props) => { calls.push([name, props.id]); return h('form', { id: props.id, onReset: props.close }) }
-function withBrowser(context, store = {}) {
+function withBrowser(context, initial = {}) {
+  const store = createMemoryStorage(initial)
   const previous = { ResizeObserver: globalThis.ResizeObserver, localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage') }
   globalThis.ResizeObserver = class { observe() {} disconnect() {} }
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
-    getItem: key => store[key] ?? null, setItem(key, value) { store[key] = value }, removeItem(key) { delete store[key] },
-  } })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: store })
   context.after(() => {
     globalThis.ResizeObserver = previous.ResizeObserver
     if (previous.localStorage) Object.defineProperty(globalThis, 'localStorage', previous.localStorage)
@@ -857,15 +851,15 @@ test('a wide page shows Profile beside the list, remembers the choice and follow
   assert.equal(ui.all('aside').length, 1)
   await ui.click('对照配置')
   assert.equal(ui.all('aside').length, 0)
-  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' })
+  assert.deepEqual(store.snapshot(), { 'dsh.atlas-universe.compare.v1': 'off' })
   await ui.unmount()
   await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: settingsPage(calls) })
   assert.equal(ui.all('aside').length, 0)
   await ui.click('对照配置')
   assert.equal(ui.all('aside').length, 1)
-  assert.deepEqual(store, {})
+  assert.deepEqual(store.snapshot(), {})
   ui.sections.pop()
-  await act(async () => ui.events.get('slot:settings.section')())
+  await act(async () => ui.emit('slot:settings.section'))
   assert.equal(ui.all('aside').length, 0)
   assert.ok(!ui.content().includes('对照配置'))
 })
@@ -900,7 +894,7 @@ test('the list and the Profile column move as one, both ways', async context => 
   const closed = start()
   await ui.click('对照配置')
   assert.equal(ui.button('对照配置').props['aria-pressed'], false)
-  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' }, 'the choice does not wait for the motion')
+  assert.deepEqual(store.snapshot(), { 'dsh.atlas-universe.compare.v1': 'off' }, 'the choice does not wait for the motion')
   assert.deepEqual([ui.all('aside')[0].props.inert, target(), split()], [true, false, true], 'the list sets off with the column')
   const both = [['36px', '36px', ''], ['170px', '450px', '']]
   assert.deepEqual(ends(), both, 'both ends are known before the first frame')
@@ -942,7 +936,7 @@ test('the list and the Profile column move as one, both ways', async context => 
   start()
   await ui.click('对照配置')
   ui.sections.pop()
-  await act(async () => ui.events.get('slot:settings.section')())
+  await act(async () => ui.emit('slot:settings.section'))
   assert.deepEqual([ui.all('aside').length, split()], [0, false], 'a disabled Profile does not linger')
   assert.deepEqual(ends(), ['free', 'free'], 'and leaves no height behind')
 })
@@ -958,7 +952,7 @@ test('opening Universe from Profile unfolds the column without replacing the sav
   await act(async () => ui.api.openHome())
   assert.equal(ui.all('aside').length, 1)
   assert.equal(ui.button('对照配置').props['aria-pressed'], true)
-  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' })
+  assert.deepEqual(store.snapshot(), { 'dsh.atlas-universe.compare.v1': 'off' })
   await ui.click('对照配置')
   assert.equal(ui.all('aside').length, 0)
 })
@@ -1091,7 +1085,7 @@ test('a narrow page turns Profile into one more view and drops it with the plugi
   assert.ok(ui.names().includes('list'))
   await ui.show('settings')
   ui.sections.pop()
-  await act(async () => ui.events.get('slot:settings.section')())
+  await act(async () => ui.emit('slot:settings.section'))
   assert.equal(ui.all('form').length, 0)
   assert.equal(ui.view(), 'series')
 })
@@ -1140,7 +1134,7 @@ test('an open tab answers Profile links in place, whatever covers the list', asy
   await ui.render('plugins.tab', undefined, { node })
   assert.deepEqual(focused, [], 'a visited target does not come back')
   const Engine = ({ query, children }) => children(query ? { results: h('main') } : {})
-  await act(async () => { ui.services.get('atlasPluginSearch')({ Engine }) })
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine }) })
   await search(ui, '草稿')
   await act(async () => ui.api.open('list'))
   assert.equal(ui.all('main').length, 0)
@@ -1284,7 +1278,7 @@ test('choosing a starter route opens Profile transiently without overwriting sav
   await ui.click('对照配置')
   assert.equal(ui.all('aside').length, 0)
   await act(async () => route().props.onClick())
-  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' })
+  assert.deepEqual(store.snapshot(), { 'dsh.atlas-universe.compare.v1': 'off' })
   const useBtn = ui.all('button').find(n => n.props?.['data-atlas-route-action'] === 'sidebar-inbox')
   assert.ok(useBtn)
   await act(async () => useBtn.props.onClick())
@@ -1292,7 +1286,7 @@ test('choosing a starter route opens Profile transiently without overwriting sav
   assert.equal(route(), undefined)
   assert.equal(ui.names().length, 4, 'the list still shows the plugins of the route')
   assert.deepEqual(asked, [['preset:sidebar-inbox', 0]], 'scrolls Profile to that preset')
-  assert.deepEqual(store, { 'dsh.atlas-universe.compare.v1': 'off' }, 'transient open did not overwrite saved preference')
+  assert.deepEqual(store.snapshot(), { 'dsh.atlas-universe.compare.v1': 'off' }, 'transient open did not overwrite saved preference')
 })
 
 test('the map narrows the series to one place, together with the filter and the cards', async context => {
