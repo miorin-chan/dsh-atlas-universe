@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { compare, valid } from 'semver'
 import { members } from './catalog.js'
-import { formatErrorDetail } from './diagnostic.js'
+import { formatErrorDetail, sanitizeDiagnostic } from './diagnostic.js'
 import { sameSources, type DriverStepResult, type DshDriver, type Installed } from './driver.js'
 import type { Action, Direction, InstallOutcome, InstallState, Member, Outcome, Snapshot, Step } from './protocol.js'
 
@@ -94,16 +94,44 @@ export class Maintenance {
     const saved = store.get()
     for (const entry of saved.interrupted) this.interrupted.set(entry.before.name, entry)
     for (const entry of saved.checks) {
-      if (entry.runtime === runtime && !this.interrupted.has(entry.name)) this.checks.set(entry.name, entry)
+      if (entry.runtime === runtime && !this.interrupted.has(entry.name)) {
+        const cleanDetail = entry.detail ? sanitizeDiagnostic(entry.detail) : undefined
+        const { detail: _drop, ...rest } = entry
+        this.checks.set(entry.name, cleanDetail ? { ...rest, detail: cleanDetail } : rest)
+      }
     }
-    this.steps = saved.remaining.map(step => step.outcome === 'running' ? { ...step, outcome: 'verify' } : step)
+    this.steps = saved.remaining.map(step => {
+      const cleanDetail = step.detail ? sanitizeDiagnostic(step.detail) : undefined
+      const { detail: _drop, ...rest } = step
+      return {
+        ...rest,
+        ...(step.outcome === 'running' ? { outcome: 'verify' as const } : {}),
+        ...(cleanDetail ? { detail: cleanDetail } : {}),
+      }
+    })
   }
 
   private async persist() {
     try {
+      const checks = [...this.checks.values()].map(check => {
+        if (!check.detail) return check
+        const clean = sanitizeDiagnostic(check.detail)
+        if (clean) return clean === check.detail ? check : { ...check, detail: clean }
+        const { detail: _drop, ...rest } = check
+        return rest
+      })
+      const remaining = this.steps
+        .filter(step => step.outcome !== 'done' && step.outcome !== 'restart')
+        .map(step => {
+          if (!step.detail) return { ...step }
+          const clean = sanitizeDiagnostic(step.detail)
+          if (clean) return { ...step, detail: clean }
+          const { detail: _drop, ...rest } = step
+          return rest
+        })
       await this.store.set({
-        checks: [...this.checks.values()], interrupted: [...this.interrupted.values()],
-        remaining: this.steps.filter(step => step.outcome !== 'done' && step.outcome !== 'restart').map(step => ({ ...step })),
+        checks, interrupted: [...this.interrupted.values()],
+        remaining,
       })
     } catch (error) {
       this.error = 'storage'
@@ -331,7 +359,9 @@ export class Maintenance {
       }
       if (signal.aborted) return
       started = true
-      const { outcome: status, detail } = unpack<InstallOutcome>(await this.driver.install(name, version, plan.tag, plan.preview, signal))
+      const { outcome: rawStatus, detail: rawDetail } = unpack<InstallOutcome>(await this.driver.install(name, version, plan.tag, plan.preview, signal))
+      const status = rawStatus
+      const detail = rawDetail ? sanitizeDiagnostic(rawDetail) : undefined
       await this.refresh()
       const after = this.inventory.find(item => item.name === name)
       if ((status === 'restart' || status === 'done') && (after?.version !== version || !after.enabled)) {
@@ -424,7 +454,8 @@ export class Maintenance {
         : unpack<Outcome>(await this.driver.replace(before, target, registry, direction === 'restore', plan.tag)
           .catch(error => ({ outcome: 'verify' as const, detail: formatErrorDetail(error) })))
       step.outcome = stepResult.outcome
-      if (stepResult.detail) step.detail = stepResult.detail
+      const cleanDetail = stepResult.detail ? sanitizeDiagnostic(stepResult.detail) : undefined
+      if (cleanDetail) step.detail = cleanDetail
       else delete step.detail
       const actual = await this.driver.inventory()
       const after = actual.find(item => item.name === before.name)

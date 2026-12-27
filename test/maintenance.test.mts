@@ -138,17 +138,62 @@ test('restart-required stays visible after dismiss and rechecking until a new Ho
 })
 
 test('only the retried member is checking and a timeout surfaces sanitized error detail', async () => {
-  const { create } = setup()
+  const { create, store } = setup()
   const host = create(async () => {
-    throw new DOMException('request timed out at https://user:secret@registry.example/pkg from /Users/alice/.dsh', 'TimeoutError')
+    throw new DOMException(
+      'request timed out at https://user:secret@registry.example/pkg?token=leaked#frag from /home/alice/My Documents/pkg dir',
+      'TimeoutError',
+    )
   })
   const state = await host.handle({ ...check, name: names[0] })
   assert.deepEqual(state.members.filter(m => m.check === 'checking').map(m => m.name), [names[0]])
   const done = await finish(host, snapshot)
   assert.equal(done.members[0].failure, 'timeout')
   assert.equal(done.members[0].detail, 'request timed out at https://registry.example/pkg from <local-path>')
-  assert.ok(!JSON.stringify(done).includes('secret'))
-  assert.ok(!JSON.stringify(done).includes('/Users/alice'))
+  const serialized = JSON.stringify(done) + JSON.stringify(store.get())
+  assert.ok(!serialized.includes('secret'))
+  assert.ok(!serialized.includes('leaked'))
+  assert.ok(!serialized.includes('/home/alice'))
+  assert.ok(!serialized.includes('My Documents'))
+})
+
+test('maintenance sanitizes persisted details when saving and reloading records', async () => {
+  const { create, store } = setup()
+  const dirtyStore = {
+    get: () => ({
+      ...store.get(),
+      checks: [{
+        name: names[0], runtime: '0.3.0-rc.4', fingerprint: 'fp-0', checkedAt: Date.now(),
+        registry: 'https://registry.example/', failed: true, failure: 'registryError' as const,
+        detail: 'failed reading C:\\Users\\Alice Smith\\AppData\\Local\\pkg and https://registry.example/a?auth=tok',
+      }],
+      remaining: [{
+        name: names[1], from: '0.1.0', to: '0.2.0', direction: 'upgrade' as const, outcome: 'failed' as const,
+        detail: '/home/bob/My Workspace/secret',
+      }],
+    }),
+    set: value => store.set(value),
+  }
+  const host = create(async () => ({ version: '0.2.0', tag: 'latest' }))
+  await host.close()
+  const reloaded = new (await import('../lib/maintenance.js')).Maintenance('0.3.0-rc.4', {
+    inventory: async () => [],
+    registry: async () => 'https://registry.example/',
+    installSources: async () => ({ registry: 'https://registry.example/', fallbacks: [] }),
+    canInstall: async () => false,
+    install: async () => 'failed',
+    replace: async () => 'failed',
+  }, dirtyStore, async () => undefined)
+  try {
+    const view = await reloaded.handle({ action: 'dismiss' })
+    assert.deepEqual(view.steps, [])
+    const saved = JSON.stringify(store.get())
+    assert.ok(!saved.includes('Alice Smith'))
+    assert.ok(!saved.includes('auth=tok'))
+    assert.ok(!saved.includes('/home/bob'))
+  } finally {
+    await reloaded.close()
+  }
 })
 
 test('stopping during replacement lets that member settle and does not repeat it', async () => {
