@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
 import { test } from 'node:test'
+import { setImmediate as settle } from 'node:timers/promises'
 import { createElement as h } from 'react'
 import { act, create } from 'react-test-renderer'
 import {
@@ -29,10 +31,11 @@ const primitives = new Proxy({
   useDetailDocumentLabels: labels => labels,
 }, { get: (known, name) => known[name] ?? 'svg' })
 const pkg = '@miorin/dsh-atlas-universe'
-const { plugin } = loadClientBundle(new URL('../client.js', import.meta.url), {
+const load = () => loadClientBundle(new URL('../client.js', import.meta.url), {
   expectedId: pkg,
   primitives,
 })
+const shared = load()
 const history = '@miorin/dsh-session-title-history'
 const draft = '@miorin/dsh-session-draft'
 const row = (name, extra = {}) => ({ name, title: { en: name, zh: name }, source: 'npm', version: '1.0.0', enabled: true, compatibility: 'compatible', ...extra })
@@ -51,7 +54,7 @@ const active = (phase, snapshot = base) => ({ ...snapshot, phase, progress: { to
 function text(node) { return typeof node === 'string' ? node : node.children?.map(text).join('') ?? '' }
 
 const PANEL = 'dsh-atlas-universe.plugin-panel', COPY = 'dsh-atlas-universe.plugin-config'
-function mount(context, initial = base, { factoryless = false } = {}) {
+function mount(context, initial = base, { factoryless = false, plugin = shared.plugin } = {}) {
   const requests = [], replies = [], opened = [], bundles = [], sections = [], pages = [], documents = []
   const panels = [], parts = [], factories = new Map(), copies = new Map()
   let api, tree, disposed = false
@@ -131,6 +134,8 @@ function mount(context, initial = base, { factoryless = false } = {}) {
       ...(mode === 'plugins.tab' ? { openPackage: ctx.pluginNavigation.openBundle } : { view: 'page' }),
       ...(factory && { renderFactorySlot: factory }), useRemoteAccess: allow,
     }), { createNodeMock: node }) })
+    // Only the first appearance waits for `client.panel.js`.
+    await act(async () => { await settle() })
   }
   const unmount = () => act(async () => { tree.unmount() })
   const views = () => all('button').filter(node => node.props['data-view'])
@@ -175,7 +180,7 @@ function mount(context, initial = base, { factoryless = false } = {}) {
     return { body, open: item.findAll(part => part.props['data-package'] === name && typeof part.type === 'string')[0].props['aria-expanded'], text: body && text(body) }
   }
   const ui = { ctx, factory, changed, contribute, inside, panels, parts, copies, factories, documents, views, show, view, cards, names, open, choose, render, dispose, requests, replies, api, all, click, toggle, button, slots: baseSlots, emit: (...args) => ctx.emit(...args), opened, bundles, sections, pages, unmount,
-    labels: () => ctx.locale.getNamespace('dsh-atlas-universe'), content: () => text(tree.root) }
+    labels: () => ctx.locale.getNamespace('dsh-atlas-universe.panel'), content: () => text(tree.root) }
   return ui
 }
 
@@ -191,11 +196,16 @@ test('native tab, package navigation and all eight complete dictionaries dispose
   assert.equal(options.label(), '万物')
   ui.ctx.locale.setLocale('en')
   assert.equal(options.label(), 'Universe')
-  assertEightLocaleParity(ui.labels())
   assert.deepEqual(ui.requests, [])
   ui.api.open('draft')
   assert.deepEqual(ui.opened, [pkg])
   await ui.render('plugins.bundle.config')
+  assertEightLocaleParity(ui.labels())
+  // The tab shows its name before these dictionaries load, so the entry repeats it.
+  assert.deepEqual(
+    ui.ctx.locale.getNamespace('dsh-atlas-universe'),
+    Object.fromEntries(Object.entries(ui.labels()).map(([locale, { tab }]) => [locale, { tab }])),
+  )
   assert.equal(ui.cards().filter(node => node.props.tabIndex === -1).length, 0)
   await ui.open('draft')
   assert.deepEqual(ui.opened, [pkg, 'draft'])
@@ -207,6 +217,18 @@ test('native tab, package navigation and all eight complete dictionaries dispose
   assert.equal(ui.api.getSnapshot(), undefined)
   await ui.api.refresh()
   assert.equal(ui.requests.length, 1)
+})
+
+test('neither startup nor a link to a plugin loads the page and the offline catalog, but a request for suggestions does', async context => {
+  const { size } = statSync(new URL('../client.js', import.meta.url))
+  assert.ok(size < 48 * 1024, `client.js should hold only the entry (<48 KiB), got ${size} bytes`)
+  const { plugin, loadedChunks } = load(), ui = mount(context, base, { plugin })
+  ui.api.open('draft')
+  await settle()
+  assert.deepEqual(loadedChunks, [])
+  await ui.api.refresh()
+  assert.deepEqual(loadedChunks, ['client.panel.js'])
+  assert.ok(ui.api.suggestions('zh').length)
 })
 
 test('idle, check, stop and polling only until idle, no remote icon loads or skipped actions', async context => {

@@ -3,6 +3,20 @@
 本页记录依赖 DSH 内部细节的实现，供升级时复查。
 离线目录和联动接口见[项目文档](README.md)，跳转体验见[产品设计](../DESIGN.md#与配置可选联动)。
 
+## 页面按需加载
+
+每个页面都会加载所有插件的 `client.js`，而多数访问不打开万物。
+因此 `client.js` 只含页签、其他插件调用的 `atlasUniverse` 服务，以及它们用到的本机状态。
+页面、全部词条和离线目录由 [panel-chunk.ts](../src/client/panel-chunk.ts) 汇总，构建为 `client.panel.js`，
+启动后在后台下载，万物首次显示时才执行。
+
+- 配置打开时会调用 `refresh()`，随后读取 `suggestions()`。
+  建议来自离线目录，所以 `refresh()` 也会执行这个文件；下载失败时没有建议，兼容提示不受影响。
+- [lazy-panel.tsx](../src/client/lazy-panel.tsx) 决定何时下载，并在文件到达前显示等待、失败与重试，原因写在文件开头。
+- 页签名先于页面出现，[tab-label.ts](../src/client/tab-label.ts) 因此重复了 `tab` 词条，由客户端测试保证两者一致。
+- 两个文件都用到的模块只打包进 `client.js`，页面从那里读取它们的导出，因此本机状态只有一份。
+  拆分方法写在 [client-panel.mts](../scripts/client-panel.mts)。
+
 ## 与配置互相跳转
 
 `atlasUniverse` 服务为配置标题旁的链接提供两个方法：

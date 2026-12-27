@@ -1,3 +1,10 @@
+/**
+ * The Client entry: the tab, the settings of Universe's own package, and the service for other plugins.
+ *
+ * Every page loads this module, so what the page itself shows stays out of it: `panel-chunk.ts`
+ * brings the page, its dictionaries and the offline catalog when they are first needed.
+ */
+
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -5,37 +12,58 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-connection/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { createElement, useSyncExternalStore } from 'react'
 import { TAB } from '../lib/protocol.js'
-import { LABELS, type Key } from './labels.js'
-import { createStore, type Store } from './store.js'
-import { Browser, type Session } from './browser.js'
+import type { Session } from './browser.js'
+import type { Key } from './labels.js'
+import { createLazyPart, LazyPanel, type PanelFile } from './lazy-panel.js'
 import { tabSelector } from './open-tab.js'
 import { createPanels } from './panels.js'
 import { registerPluginTab } from './plugin-tab.js'
 import { createProfileSection, type RenderFactory } from './profile.js'
 import type { SearchExtension } from './search.js'
+import { createStore, type Store } from './store.js'
+import { TAB_LABEL } from './tab-label.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Context { atlasUniverse: Store['service'] }
 }
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
-  interface LocaleNamespaceMap { 'dsh-atlas-universe': Key }
+  interface LocaleNamespaceMap {
+    'dsh-atlas-universe': 'tab'
+    'dsh-atlas-universe.panel': Key
+  }
 }
 
+type PanelChunk = typeof import('./panel-chunk.js')
+/** `panel-chunk.ts`, which the build writes to `client.panel.js`. */
+declare const __DSH_LOAD_PANEL__: PanelFile<PanelChunk>
+
 const PACKAGE = '@miorin/dsh-atlas-universe'
+/** Dictionaries of the page. They are registered when it loads. */
+const PANEL_NS = 'dsh-atlas-universe.panel'
 export const inject = ['locale', 'slots', 'pluginNavigation', 'remote', 'remote.pluginManager']
 
 export function apply(ctx: Context) {
-  ctx.effect(() => ctx.locale.register(TAB, LABELS))
-  const t = ctx.locale.bind(TAB)
+  ctx.effect(() => ctx.locale.register(TAB, TAB_LABEL))
+  const tabText = ctx.locale.bind(TAB)
+  const t = ctx.locale.bind(PANEL_NS)
+  const panel = createLazyPart(__DSH_LOAD_PANEL__, page => [page, ctx.locale.register(PANEL_NS, page.LABELS)])
+  ctx.effect(() => () => panel.dispose())
   const openPackagePage = () => ctx.pluginNavigation.openBundle(PACKAGE)
   const store = createStore(openPackagePage, () => {
     const select = tabSelector(ctx.slots)
     if (!select) return openPackagePage()
     ctx.pluginNavigation.openList()
     select(TAB)
+  }, {
+    load: panel.load,
+    discover(locale) {
+      const state = panel.getSnapshot()
+      return state.status === 'ready' ? state.part.discover(locale) : []
+    },
   })
   const session: Session = { query: '' }
   const useProfileSection = createProfileSection(ctx)
@@ -77,14 +105,14 @@ export function apply(ctx: Context) {
     const panels = usePanels()
     const detail = 'view' in props
     if (!list || (detail && props.view !== 'page')) return null
-    return createElement(Browser, {
+    return createElement(LazyPanel<PanelChunk>, { part: panel, t, Button, children: ({ Browser }) => createElement(Browser, {
       ctx, search, session, useRemoteAccess: props.useRemoteAccess, canInstall: install,
       profile: detail || !profile ? undefined : props.renderFactorySlot, panels, render: props.renderFactorySlot,
       t, store, detail, locale: locale.active, canApply: install && remove,
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,
-    })
+    }) })
   }
-  registerPluginTab(ctx, { id: TAB, label: () => t('tab'), Panel })
+  registerPluginTab(ctx, { id: TAB, label: () => tabText('tab'), Panel })
   // Profile deep links to one plugin use the public package navigation. Show the same store and panel there.
   ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
     name: 'plugins.bundle.config', key: PACKAGE,

@@ -1,6 +1,6 @@
 import { fetchBridge } from '@miorin/dsh-http-bridge/client'
 import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.js'
-import { discover } from '../lib/discovery.js'
+import type { DiscoveryEntry } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 
 /**
@@ -67,11 +67,19 @@ async function post(action: Action, signal: AbortSignal): Promise<Snapshot> {
   return data
 }
 
+/** The offline catalog. It loads with the page, or when another plugin needs its suggestions. */
+export interface Catalog {
+  /** Resolves once it is there or could not be loaded. */
+  load(): Promise<void>
+  /** Empty until then. */
+  discover(locale: string): readonly DiscoveryEntry[]
+}
+
 /** Leaving Settings has no meaning inside this page. The function also identifies the embedded copy. */
 export const stay = () => {}
 
 /** One request at a time. Only active operations schedule another read, even after leaving the tab. */
-export function createStore(navigate: () => void, home: () => void) {
+export function createStore(navigate: () => void, home: () => void, catalog: Catalog) {
   let state: State = { selection: new Set(), compare: readCompare(), link: false }
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -176,12 +184,14 @@ export function createStore(navigate: () => void, home: () => void) {
     },
     service: {
       getSnapshot: () => state.snapshot,
-      subscribe, refresh,
+      subscribe,
+      /** Afterwards both the snapshot and the suggestions are current. */
+      async refresh() { await Promise.all([refresh(), catalog.load()]) },
       suggestions(locale: string) {
         const snapshot = state.snapshot
         if (!snapshot || snapshot.error || snapshot.phase !== 'idle') return []
         const present = new Set(snapshot.members.map(member => member.name))
-        return discover(locale).flatMap(({ name, suggestion }) =>
+        return catalog.discover(locale).flatMap(({ name, suggestion }) =>
           suggestion && !present.has(name) ? [{ name, text: suggestion }] : [])
       },
       /** Show the whole page with Profile beside the list. A column folded by hand stays folded after a reload. */
