@@ -21,7 +21,7 @@ import type { Key } from './labels.js'
 import { createLazyPart, LazyPanel, type PanelFile } from './lazy-panel.js'
 import { tabSelector } from './open-tab.js'
 import { createPanels } from './panels.js'
-import { registerPluginTab } from './plugin-tab.js'
+import { registerPluginTab } from '@miorin/dsh-plugin-manager-ui/plugin-tab'
 import { createProfileSection, type RenderFactory } from './profile.js'
 import type { SearchExtension } from './search.js'
 import { createStore, type Store } from './store.js'
@@ -34,6 +34,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'dsh-atlas-universe': 'tab'
     'dsh-atlas-universe.panel': Key
+  }
+}
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface SlotMap {
+    'shell.overlay': { kind: 'list'; scope: 'root' }
   }
 }
 
