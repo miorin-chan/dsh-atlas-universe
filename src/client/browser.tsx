@@ -317,7 +317,7 @@ function Home({ props, catalog, wide, start, startable: tell, starters: room, as
   }
   function trailing(entry: Entry, control: SearchAnswer['control']) {
     if (entry.status === 'notInstalled' && members.has(entry.name) && canInstall && snapshot && !snapshot.error) {
-      return <Button variant="outline" size="sm" disabled={sending || snapshot.phase !== 'idle'} aria-label={`${t('install')} ${entry.title}`}
+      return <Button variant="outline" size="sm" className="uv-install" disabled={sending || snapshot.phase !== 'idle'} aria-label={`${t('install')} ${entry.title}`}
         onClick={() => store.preview(entry.name, true)}>{t('install')}</Button>
     }
     const own = entry.status === 'missing' || entry.status === 'notInstalled' ? undefined : control?.(entry.name, entry.title)

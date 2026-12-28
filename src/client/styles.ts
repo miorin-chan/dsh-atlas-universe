@@ -148,6 +148,9 @@ export const styles = `
 .uv-card:has(> .uv-action > [data-workflow]) > :is(.uv-open, .uv-static) { flex-basis: 136px; }
 .uv-action:has(> [data-workflow]) { margin-inline-start: auto; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
 .uv-action:has(> [data-workflow]) > button { max-width: 100%; height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
+/* As large as the native switch that takes its place later, so that the badges beside both form one column. Longer words widen it.
+   Search results show the same button outside .uv-action. */
+.dsh-universe .uv-install.uv-install { position: relative; min-width: 36px; height: auto; min-height: 20px; padding: 0 6px; border: 0; vertical-align: top; }
 .uv-check { padding: 8px 0 8px 4px; }
 .uv-check > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .uv-art {
@@ -219,6 +222,7 @@ export const styles = `
   .uv-choice { min-height: 36px; }
   .uv-places button { height: 36px; }
   .uv-input input { font-size: 16px; }
+  .uv-install::before { content: ''; position: absolute; inset: -8px 0; }
 }
 /* Folds and the side column move both ways, at the pace of the native dialogs and the native sidebar. Arriving content fades.
    useSettled waits for the end. */
