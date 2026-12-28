@@ -1,6 +1,6 @@
-/** DSH map surfaces and starter routes for Atlas Universe (aligned with Atlas Profile). */
+/** DSH map surfaces for Atlas Universe (aligned with Atlas Profile). */
 
-import { locales, prefix, routes, type Language } from './discovery-data.js'
+import { locales, type Language } from './discovery-data.js'
 
 const SURFACES = [
   'sidebar-list', 'sidebar-bottom', 'titlebar', 'chat', 'composer', 'right', 'pages', 'mobile', 'none',
@@ -132,20 +132,3 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
 }
 
 export const surfacesOf = (id: string): readonly SurfaceId[] => BY_ID[id] ?? ['none']
-
-export interface StarterRoute {
-  presetId: string
-  title: string
-  description: string
-  members: readonly string[]
-  surfaces: readonly SurfaceId[]
-}
-
-/** Presets of Profile that greet a first visit. The map shows every place where their plugins appear. */
-export function starterRoutes(locale: string): readonly StarterRoute[] {
-  const lang = langOf(locale)
-  return routes.map(({ presetId, members, text: { [lang]: [title, description] } }) => ({
-    presetId, title, description, members,
-    surfaces: [...new Set(members.flatMap(name => surfacesOf(name.slice(prefix.length))))].filter(id => id !== 'none'),
-  }))
-}

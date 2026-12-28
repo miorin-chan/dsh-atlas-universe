@@ -94,7 +94,7 @@ export const styles = `
   font: inherit; font-size: 12.5px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; cursor: pointer;
 }
 .uv-places button[aria-current] { font-weight: 500; color: var(--dsw-alias-label-primary); }
-:is(.uv-places button, .uv-route, .uv-region):focus-visible { ${ring} outline-offset: -2px; }
+:is(.uv-places button, .uv-region):focus-visible { ${ring} outline-offset: -2px; }
 .uv-views { display: flex; flex-wrap: wrap; order: -1; gap: 4px; margin-inline: -9px 4px; }
 .uv-choice { padding-inline: 9px; color: var(--dsw-alias-label-secondary); }
 .uv-choice[aria-pressed=true] { color: var(--dsw-alias-label-primary); font-weight: 600; background: var(--dsw-alias-interactive-bg-active); }
@@ -209,7 +209,7 @@ export const styles = `
 .uv-changes small { flex-basis: 100%; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
 
 @media (hover: hover) {
-  .uv-card:has(> .uv-open):hover, .uv-route:hover, .uv-places button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .uv-card:has(> .uv-open):hover, .uv-places button:hover { background: var(--dsw-alias-interactive-bg-hover); }
   .uv-region:enabled:hover { border-color: var(--uv-lit); background: color-mix(in srgb, var(--uv-lit) 10%, transparent); }
   .uv-where:hover { text-decoration: underline; }
 }
@@ -249,34 +249,12 @@ export const styles = `
   }
 }
 
-/* ---- The map and the starter routes, above the tools. The keyboard still reaches the tools first. ---- */
-.uv-start { order: -1; display: flex; flex-wrap: wrap; gap: 12px 32px; margin-bottom: 16px; }
-/* The map is as wide as half the page, so it stays where it is when the Profile column takes the place of the routes. */
-.uv-map { --uv-lit: var(--dsw-alias-state-business-primary, #4d6bfe); position: relative; flex: 1 1 300px; min-width: 0; }
+/* ---- The map, above the tools. The keyboard still reaches the tools first. ---- */
+.uv-start { order: -1; margin-bottom: 16px; }
+/* On a wide page the map takes half of it, so it stays where it is when the Profile column slides in beside it. */
+.uv-map { --uv-lit: var(--dsw-alias-state-business-primary, #4d6bfe); position: relative; max-width: 400px; }
+.dsh-universe[data-wide] .uv-map { max-width: none; width: var(--uv-half); }
 .uv-map > svg { display: block; width: 100%; height: auto; }
-/* Like the rows of the list, a route reaches 8px past its text. */
-.uv-routes { display: grid; flex: 1 1 240px; grid-template: auto / repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 2px; min-width: 0; margin-inline: -8px; }
-.dsh-universe[data-wide] .uv-start { flex-wrap: nowrap; }
-.dsh-universe[data-wide] .uv-map { flex: none; width: var(--uv-half); }
-.dsh-universe[data-wide] .uv-routes { flex-basis: 0; }
-/* Four rows fit beside the map down to the narrowest wide page, so the list stays where it is when they leave. */
-.dsh-universe[data-wide] .uv-route { min-height: 26px; }
-.uv-start[data-sliding] > .uv-routes { --uv-split: inherit; overflow: clip; opacity: calc(1 - var(--uv-split)); }
-/* Names leave on one line instead of piling up while the column squeezes them. */
-.uv-start[data-sliding] .uv-route { overflow: hidden; white-space: nowrap; }
-.uv-routes-title { grid-column: 1 / -1; overflow: hidden; padding-inline: 8px; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
-.uv-route {
-  min-width: 0; min-height: 34px; padding: 0 8px; border: 0; border-radius: var(--dsw-radius-md); background: none; color: inherit;
-  font: inherit; font-size: 13.5px; line-height: 17px; font-weight: 500; text-align: start; cursor: pointer;
-}
-.uv-route[aria-pressed=true], .uv-chosen { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent); }
-.uv-chosen { display: flex; align-items: center; gap: 8px; margin-bottom: -8px; padding: 6px 6px 6px 14px; border-radius: var(--dsw-radius-md); font-size: 13px; }
-.uv-chosen p { flex: 1; min-width: 0; margin: 0; }
-.uv-chosen strong { font-weight: 500; }
-.uv-chosen :is(p > span, small) { color: var(--dsw-alias-label-secondary); }
-.uv-chosen small { display: block; margin-top: 2px; font-size: 12px; line-height: 17px; }
-.uv-chosen > button { flex: none; }
-.uv-chosen-close { width: 28px; padding: 0; }
 .uv-region {
   position: absolute; display: grid; place-items: center; box-sizing: border-box; padding: 0; border: 1.5px solid transparent;
   border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer;

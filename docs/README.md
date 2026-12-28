@@ -8,8 +8,7 @@
 ## 维护离线目录
 
 在多仓工作区更新[成员清单](../src/lib/catalog.ts)后，同步[用途分类、别称和建议](../src/lib/discovery.ts)。
-成员资料、预设或插件的包级标志有变化时，在完整工作区重新生成目录。
-页首的路线取自配置的预设，因此先在 `dsh-atlas-profile` 中运行 `npm run build`，再在万物仓库运行以下命令。
+成员资料或插件的包级标志有变化时，在完整工作区的万物仓库运行以下命令，重新生成目录。
 
 ```sh
 node scripts/generate-discovery.mts

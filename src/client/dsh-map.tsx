@@ -32,13 +32,11 @@ export function createPointer() {
 }
 export type Pointer = ReturnType<typeof createPointer>
 
-export function DshMap({ labels, label, counts, selected, lit = [], pointer, onSelect }: {
+export function DshMap({ labels, label, counts, selected, pointer, onSelect }: {
   labels: Readonly<Record<SurfaceId, string>>; label: string
   /** Entries that a click would leave in the list. */
   counts: Partial<Record<SurfaceId, number>>
   selected?: SurfaceId
-  /** Places that the chosen route touches. */
-  lit?: readonly SurfaceId[]
   pointer: Pointer
   onSelect: (surface: SurfaceId) => void
 }) {
@@ -61,7 +59,7 @@ export function DshMap({ labels, label, counts, selected, lit = [], pointer, onS
     </svg>
     {REGIONS.map(([id, x, y, width, height]) => <button key={id} type="button" className="uv-region" data-map-region={id}
       aria-pressed={selected === id} aria-label={`${labels[id]} (${counts[id] ?? 0})`} disabled={!counts[id] && selected !== id}
-      data-lit={selected === id || lit.includes(id) ? '' : undefined} data-near={near.includes(id) ? '' : undefined}
+      data-lit={selected === id ? '' : undefined} data-near={near.includes(id) ? '' : undefined}
       style={{ left: share(x, WIDTH), top: share(y, HEIGHT), width: share(width, WIDTH), height: share(height, HEIGHT) }}
       onClick={() => onSelect(id)}><span>{labels[id]}</span></button>)}
   </div>
