@@ -300,7 +300,7 @@ export const styles = `
   font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); cursor: pointer;
 }
 .uv-filter-list button[aria-checked="true"] { font-weight: 600; color: var(--dsw-alias-state-business-primary, #4d6bfe); }
-.uv-filter-list button:hover, .uv-filter-foot button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+@media (hover: hover) { .uv-filter-list button:hover, .uv-filter-foot button:hover { background: var(--dsw-alias-interactive-bg-hover); } }
 .uv-filter-sep { border: 0; border-top: 1px solid var(--dsw-alias-border-l2); margin: 4px 0; }
 .uv-filter-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .uv-chip {
