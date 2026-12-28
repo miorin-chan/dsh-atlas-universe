@@ -8,19 +8,40 @@
 ## 维护离线目录
 
 在多仓工作区更新[成员清单](../src/lib/catalog.ts)后，同步[用途分类、别称和建议](../src/lib/discovery.ts)。
-运行 `node scripts/generate-discovery.mts` 从各成员的本地化资料更新目录，
-再用 `node scripts/generate-discovery.mts --check` 核对。
-页首的路线取自配置的预设，因此先在 `dsh-atlas-profile` 中运行 `npm run build`。
+成员资料、预设或插件的工作方式提醒有变化时，在完整工作区重新生成目录。
+页首的路线取自配置的预设，因此先在 `dsh-atlas-profile` 中运行 `npm run build`，再在万物仓库运行以下命令。
+
+```sh
+node scripts/generate-discovery.mts
+node scripts/generate-discovery.mts --check
+```
+
 脚本同时把各成员的 `icon.svg` 收进[离线图标](../src/client/discovery-icons.ts)，未安装的成员也能显示图标。
-正常安装、构建和搜索只用本仓保存的目录。
+将生成结果随万物提交。单仓构建、测试和用户端搜索只用本仓保存的目录。
 推荐从中选取未安装且没有中断恢复记录的日常功能。
 
-每个新成员在[工作方式判断表](../src/lib/workflow.ts)中按[提醒标准](../DESIGN.md#工作方式变化)选择一次。
-`null` 不提醒，`summary` 复用已明确写出变化的八语简介，`note` 使用[专门说明](../src/lib/workflow-notes.ts)。
-系列外的插件可以单独列入 `Other`，不因此进入版本清单。
+### 工作方式提醒
+
+插件作者按[提醒标准](../DESIGN.md#工作方式变化)决定是否在自己的仓库中添加 `atlas/workflow.json`。
+省略文件即不显示提醒。该文件只供生成目录时读取，无需列入插件的打包清单，也无需接入配置的设置项。
+
+声明只含 `version` 和 `text`。`version` 固定为 `1`，`text` 按 `en zh ja de es fr pt ru` 分别填写非空正文。
+标题由万物统一提供。即使说明和插件简介相同，也在声明中写全八语，生成时自动复用相同的字符串。
+插件行为变化时，同步改动声明和译文。
+撤下提醒时移除声明，再重新生成目录。
+
+[收集脚本](../scripts/discovery-inputs.mts)读取同级 `dsh-*` 仓库，核对目录与 `@miorin/dsh-*` 包名、版本和译文。
+遇到缺译、空白、英文占位或多余字段时，生成会在写入前停止并指出来源。
+系列外插件也可声明提醒，安装和版本维护范围仍由成员清单决定。
+
+[生成脚本](../scripts/generate-discovery.mts)写出两份数据。
+入口使用[标识清单](../src/lib/workflow-ids.ts)按完整包名匹配。
+[离线正文](../src/lib/discovery-data.ts)随页面按需加载，无需启用目标插件。
+
+### 与搜索和配置联动
+
 万物向增强搜索和配置提供 `workflowBadge(name, title)`，按完整包名返回独立按钮或 `null`。
 原生 `plugins.detail.badge` 仅在插件包详情页显示文字标签。
-说明与页面一起按需加载，无需启用目标插件。
 
 万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。
 地图、搜索框、「筛选」菜单、视图和它们的状态都由万物持有，因此有没有插件搜索，页面布局都相同。

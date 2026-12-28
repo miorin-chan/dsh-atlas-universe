@@ -10,7 +10,8 @@
 页面、全部词条和离线目录由 [panel-chunk.ts](../src/client/panel-chunk.ts) 汇总，构建为 `client.panel.js`，
 启动后在后台下载，首次显示万物或使用目录内容时执行。
 
-- 打开需要提醒的原生插件详情或配置安装核对时，也会加载[提醒说明](README.md#维护离线目录)，无需先打开万物。
+- [标识清单](../src/lib/workflow-ids.ts)用于判断是否需要提醒。
+  打开命中的原生插件详情或配置安装核对时，也会加载[提醒说明](README.md#工作方式提醒)，无需先打开万物。
 - 配置打开时会调用 `refresh()`，随后读取 `suggestions()`。
   建议来自离线目录，所以 `refresh()` 也会执行这个文件；下载失败时没有建议，兼容提示不受影响。
 - [lazy-panel.tsx](../src/client/lazy-panel.tsx) 决定何时下载，并在文件到达前显示等待、失败与重试，原因写在文件开头。

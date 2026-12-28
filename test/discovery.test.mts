@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { members, protectedServices } from '../lib/catalog.js'
 import { discover, matches } from '../lib/discovery.js'
+import { workflowText } from '../lib/discovery-data.js'
 import { workflowId } from '../lib/workflow.js'
+import { workflowIds } from '../lib/workflow-ids.js'
 import { workflowNotice } from '../lib/workflow-notes.js'
 
 const languages = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru']
@@ -38,15 +40,18 @@ test('workflow notices follow exact package names independently of version manag
   const fbcc = '@miorin/dsh-file-based-context-continuation'
   assert.ok(!members.has(fbcc))
   assert.equal(workflowId(fbcc), 'file-based-context-continuation')
+  assert.equal(workflowId('@miorin/dsh-desktop-input'), 'desktop-input')
   for (const name of ['@other/dsh-session-rewind', '@miorin/dsh-constructor', `${fbcc}@latest`, '@miorin/dsh-session-draft']) {
     assert.equal(workflowId(name), undefined)
   }
-  for (const name of [...members, fbcc, '@miorin/dsh-desktop-input']) {
-    const id = workflowId(name)
-    if (!id) continue
+  assert.deepEqual(Object.keys(workflowText).sort(), workflowIds)
+  for (const id of workflowIds) {
+    const name = `@miorin/dsh-${id}`
+    assert.equal(workflowId(name), id)
     for (const locale of languages) {
       const { label, text } = workflowNotice(id, locale)
       assert.ok(label.trim() && text.trim(), `${name} ${locale}`)
+      assert.equal(text, workflowText[id][locale])
     }
     assert.deepEqual(workflowNotice(id, 'ZH_Hant'), workflowNotice(id, 'zh'))
     assert.deepEqual(workflowNotice(id, 'unknown'), workflowNotice(id, 'en'))
