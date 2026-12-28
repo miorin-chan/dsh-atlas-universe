@@ -12,7 +12,6 @@ export const workflowIds = [
   "repo-atelier",
   "session-caesura",
   "session-list-toggle",
-  "session-unread",
   "workspace-after-archive",
   "workspace-switcher",
 ] as const

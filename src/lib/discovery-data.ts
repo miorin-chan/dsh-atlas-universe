@@ -566,7 +566,7 @@ export const metadata = {
   },
   "session-unread": {
     en: ["Unread? No rush.","Keeps unread marks on sessions after DSH restarts, and lets you decide when a session counts as read."],
-    zh: ["未读呢，别急","重启 DSH 后仍保留未读会话标记，并由你决定怎样才算已读。"],
+    zh: ["未读别急","重启 DSH 后仍保留未读会话标记，并由你决定怎样才算已读。"],
     ja: ["未読、急がないで","DSH を再起動しても未読の目印を残し、どの時点で既読にするかを自分で決められます。"],
     de: ["Ungelesen? Nur keine Eile.","Behält Ungelesen-Markierungen nach einem DSH-Neustart bei. Sie legen fest, wann eine Sitzung als gelesen gilt."],
     es: ["¿No leído? Sin prisa.","Conserva las marcas de sesión no leída tras reiniciar DSH y le permite decidir cuándo una sesión se considera leída."],
@@ -928,16 +928,6 @@ export const workflowText: Record<WorkflowId, Record<Language, string>> = {
     fr: "La vue par défaut « À suivre » masque certaines sessions inactives. Cliquez sur le titre du volet pour réafficher toutes les sessions ou changez la vue par défaut dans les réglages.",
     pt: "A visualização padrão “Exigem atenção” oculta algumas sessões inativas. Clique no título da barra lateral para ver todas ou mude o padrão nas configurações.",
     ru: "В режиме «Требуют внимания», выбранном по умолчанию, часть неактивных сеансов скрыта. Нажмите заголовок боковой панели, чтобы снова увидеть все сеансы, или измените вид по умолчанию в настройках.",
-  },
-  "session-unread": {
-    en: "By default, a session is marked as read when you’ve stayed in it for at least one second and the bottom is visible, or when you send a reply. Unread marks survive restarts. You can adjust the rules.",
-    zh: "默认在会话中连续停留满 1 秒且页面位于底部时标为已读。发送回复也会标为已读。重启后保留未读标记，已读条件可调。",
-    ja: "既定では、セッションに1秒以上滞在して末尾が表示されている場合、または返信を送信した場合に既読になります。未読マークは再起動後も残り、既読の条件は変更できます。",
-    de: "Standardmäßig gilt eine Sitzung als gelesen, wenn Sie mindestens eine Sekunde darin waren und das Ende sichtbar ist oder wenn Sie eine Antwort senden. Ungelesen-Markierungen bleiben nach Neustarts erhalten. Die Regeln sind anpassbar.",
-    es: "Por defecto, la sesión se marca como leída si lleva al menos un segundo en ella y se ve el final, o si envía una respuesta. Las marcas de sesión no leída se conservan al reiniciar. Puede ajustar las condiciones.",
-    fr: "Par défaut, la session est marquée comme lue si vous y restez au moins une seconde et que la fin est visible, ou si vous envoyez une réponse. Les marques de session non lue persistent au redémarrage. Les critères sont réglables.",
-    pt: "Por padrão, a sessão é marcada como lida quando você está nela há pelo menos um segundo e o fim está visível ou quando você envia uma resposta. As marcas de sessão não lida persistem após reiniciar. Os critérios são ajustáveis.",
-    ru: "По умолчанию сеанс считается прочитанным, если вы провели в нём хотя бы секунду и видите конец чата или если вы отправили ответ. Отметки о непрочитанных сеансах сохраняются после перезапуска. Условия можно изменить.",
   },
   "workspace-after-archive": {
     en: "Archiving just the current session automatically opens a new conversation in the same workspace. If a draft is available there, it reopens with its text and attachments intact.",
