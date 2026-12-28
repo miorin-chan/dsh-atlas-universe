@@ -13,7 +13,6 @@ export const workflowIds = [
   "mobile-composer-focus",
   "mobile-full-sidebar",
   "question-inbox",
-  "session-list-toggle",
 ] as const
 
 export const experimentalIds = ["behavior-tree","the-harness"] as const
