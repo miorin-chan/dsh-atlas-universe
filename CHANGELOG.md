@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.3 — 2026-12-28
+
+- Mark plugins that significantly change everyday actions with a pinwheel.
+  Hover over it, focus it or tap it to read what changes, or select **Heads up** in plugin details.
+  The installation preview shows the explanation directly.
+- Mark plugins that are still being tried out as **Experimental**, and find them by searching for that word.
+- Show phone, macOS, Windows and Linux icons beside plugins made for those platforms, and find them by platform name.
+- Keep phone plugins in a folded **Mobile** group at the end of the list on tablets and computers.
+  On a phone they stay in their usual groups.
+- Remove the starter routes. The guide in Atlas Profile covers them.
+- Follow the rename of **Swipe back** to `@miorin/dsh-mobile-swipe-back`.
+- Load the page from its own file on first opening, so DSH starts with less to load.
+- Redact more kinds of file paths and queries in saved diagnostics.
+
 ## 0.1.2 — 2026-12-26
 
 - Install and update plugins by the exact version you reviewed instead of a moving dist-tag,
