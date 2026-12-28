@@ -32,7 +32,9 @@ node scripts/generate-discovery.mts --check
 
 撤下标志时删除对应的键，保留原设置项和偏好。
 增删标志或修改译文后都要重新生成目录。设置声明仍随插件打包。
-配置插件忽略包级标志，内置设置目录也省去它们。
+配置插件把带标志的设置移到[需要先了解的设置](../../dsh-atlas-profile/DESIGN.md#需要先了解的设置单独放)，
+内置设置目录也收录这些标志。
+因此增删标志后，还要用 `node tools/dsh-release/cli.mts catalog` 重新生成配置插件的内置目录。
 
 [收集脚本](../scripts/discovery-inputs.mts)读取同级 `dsh-*` 仓库的设置声明，核对版本 `1`、目录名、包名和 `owner`。
 遇到未知标志、错误的标志值、缺译、空白、英文占位或多余语言时，生成会在写入前停止并指出来源。
