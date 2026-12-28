@@ -40,8 +40,9 @@ test('workflow notices follow exact package names independently of version manag
   const fbcc = '@miorin/dsh-file-based-context-continuation'
   assert.ok(!members.has(fbcc))
   assert.equal(workflowId(fbcc), 'file-based-context-continuation')
-  assert.equal(workflowId('@miorin/dsh-desktop-input'), 'desktop-input')
-  for (const name of ['@other/dsh-session-rewind', '@miorin/dsh-constructor', `${fbcc}@latest`, '@miorin/dsh-session-draft']) {
+  assert.equal(workflowId('@miorin/dsh-workspace-switcher'), 'workspace-switcher')
+  for (const name of ['@other/dsh-workspace-switcher', '@miorin/dsh-constructor', `${fbcc}@latest`,
+    '@miorin/dsh-desktop-input', '@miorin/dsh-sidebar-shortcut-swap', '@miorin/dsh-workspace-default-preset']) {
     assert.equal(workflowId(name), undefined)
   }
   assert.deepEqual(Object.keys(workflowText).sort(), workflowIds)

@@ -5,9 +5,17 @@ import { z } from 'zod'
 export const locales = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru'] as const
 export const prefix = '@miorin/dsh-'
 
-const workflow = z.strictObject({
-  version: z.literal(1),
-  text: z.record(z.enum(locales), z.string().trim().min(1)),
+const explanation = z.record(z.enum(locales), z.string().trim().min(1)).superRefine((text, ctx) => {
+  for (const locale of locales) {
+    if (locale !== 'en' && text[locale] === text.en) {
+      ctx.addIssue({ code: 'custom', path: [locale], message: 'Translation repeats English' })
+    }
+  }
+})
+
+// The presence of a flag is the opt-in. Its value explains the effect in every locale.
+const pluginFlags = z.strictObject({
+  significantWorkflowChange: explanation.optional(),
 })
 
 function readJson(path: string) {
@@ -16,26 +24,26 @@ function readJson(path: string) {
   catch (cause) { throw new Error(`Invalid JSON in ${path}`, { cause }) }
 }
 
-/** A notice can belong to a plugin outside the installation and update catalog. */
-export function readWorkflows(plugins: string) {
-  const notices = new Map<string, z.infer<typeof workflow>['text']>()
+/** Flags are independent of membership in the installation and update catalog. */
+export function readPluginFlags(plugins: string) {
+  const flags = new Map<string, z.infer<typeof pluginFlags>>()
   const dirs = readdirSync(plugins, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && entry.name.startsWith('dsh-'))
     .map(entry => entry.name).sort()
   for (const dir of dirs) {
-    const path = join(plugins, dir, 'atlas/workflow.json')
+    const path = join(plugins, dir, 'atlas/settings.json')
     if (!existsSync(path)) continue
     const id = dir.slice('dsh-'.length)
-    if (!/^[a-z0-9-]+$/.test(id) || readJson(join(plugins, dir, 'package.json'))?.name !== prefix + id) {
+    const owner = prefix + id
+    if (!/^[a-z0-9-]+$/.test(id) || readJson(join(plugins, dir, 'package.json'))?.name !== owner) {
       throw new Error(`Wrong package for ${path}`)
     }
-    const result = workflow.safeParse(readJson(path))
+    // Profile owns the settings and preferences. Universe only consumes package metadata.
+    const result = z.object({
+      version: z.literal(1), owner: z.literal(owner), flags: pluginFlags.optional(),
+    }).safeParse(readJson(path))
     if (!result.success) throw new Error(`${path}\n${z.prettifyError(result.error)}`)
-    const { text } = result.data
-    for (const locale of locales) {
-      if (locale !== 'en' && text[locale] === text.en) throw new Error(`${path}: text.${locale} repeats English`)
-    }
-    notices.set(id, text)
+    if (result.data.flags && Object.keys(result.data.flags).length) flags.set(id, result.data.flags)
   }
-  return notices
+  return flags
 }
