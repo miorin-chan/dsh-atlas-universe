@@ -20,15 +20,15 @@ node scripts/generate-discovery.mts --check
 将生成结果随万物提交。单仓构建、测试和用户端搜索只用本仓保存的目录。
 推荐从中选取未安装且没有中断恢复记录的日常功能。
 
-### 工作流显著改变
+### 插件须知
 
-符合[判断标准](../DESIGN.md#工作流显著改变)的插件在自己的 `atlas/settings.json` 顶层添加 `flags`，
-与 `owner` 和 `items` 并列。
+符合[判断标准](../DESIGN.md#插件须知)的插件在自己的 `atlas/settings.json` 顶层添加 `flags`，与 `owner` 和 `items` 并列。
 `flags.significantWorkflowChange` 的值直接放 `en zh ja de es fr pt ru` 八种语言的说明。
 提供这组文字即显示风车。撤下提醒时删除这个键，保留原设置项和偏好。
 增删标志或修改译文后都要重新生成目录。
 
-万物统一提供标题。说明和插件简介相同时也要写全八语，生成时自动复用相同的字符串。
+万物统一提供[「须知」的八语标题](../src/lib/workflow-notes.ts)。
+说明和插件简介相同时也要写全八语，生成时自动复用相同的字符串。
 设置声明仍随插件打包。配置插件忽略包级标志，内置设置目录也省去这部分文字。
 
 [收集脚本](../scripts/discovery-inputs.mts)读取同级 `dsh-*` 仓库的设置声明，核对版本 `1`、目录名、包名和 `owner`。

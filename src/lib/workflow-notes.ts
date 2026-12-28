@@ -3,10 +3,8 @@ import { langOf } from './surfaces.js'
 import type { WorkflowId } from './workflow.js'
 
 const heading: Record<Language, string> = {
-  zh: '工作流显著改变', en: 'Major workflow change', ja: '操作手順の大きな変更',
-  de: 'Deutliche Änderung des Arbeitsablaufs', es: 'Cambio importante en el flujo de trabajo',
-  fr: 'Changement majeur du mode de travail', pt: 'Mudança significativa no fluxo de trabalho',
-  ru: 'Существенное изменение порядка работы',
+  en: 'Heads up', zh: '须知', ja: '留意点', de: 'Hinweis',
+  es: 'Aviso', fr: 'À savoir', pt: 'Aviso', ru: 'Важно',
 }
 
 export function workflowNotice(id: WorkflowId, locale: string) {

@@ -24,7 +24,7 @@ Atlas version checks exclude these plugins.
 To uninstall a plugin or manage its components, choose **View plugin details** at the end of the unfolded part.
 
 The pinwheel marks plugins whose default settings significantly change what happens during everyday tasks.
-Hover over, focus or tap the icon, or select **Major workflow change** beside the title in plugin details.
+Hover over, focus or tap the icon, or select **Heads up** beside the title in plugin details.
 The installation preview shows the explanation directly.
 
 - Enable the updated **Plugin search** for a switch on every installed row,
