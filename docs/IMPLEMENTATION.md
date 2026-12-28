@@ -14,10 +14,10 @@
   直接打开命中的原生插件详情或配置安装核对时，也会加载[标签和说明](README.md#插件须知)，无需先打开万物。
 - 配置打开时会调用 `refresh()`，随后读取 `suggestions()`。
   建议来自离线目录，所以 `refresh()` 也会执行这个文件；下载失败时没有建议，兼容提示不受影响。
-- [lazy-panel.tsx](../src/client/lazy-panel.tsx) 决定何时下载，并在文件到达前显示等待、失败与重试，原因写在文件开头。
+- `@miorin/dsh-client-micro-ui/lazy-panel` 决定何时下载，并在文件到达前显示等待、失败与重试。
 - 页签名先于页面出现，[tab-label.ts](../src/client/tab-label.ts) 因此重复了 `tab` 词条，由客户端测试保证两者一致。
 - 两个文件都用到的模块只打包进 `client.js`，页面从那里读取它们的导出，因此本机状态只有一份。
-  拆分方法写在 [client-panel.mts](../scripts/client-panel.mts)。
+  拆分方法写在 [build.mts](../scripts/build.mts)。
 
 ## 与配置互相跳转
 
