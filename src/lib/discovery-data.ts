@@ -314,6 +314,16 @@ export const metadata = {
     pt: ["Barra lateral móvel em largura total","No celular, a barra lateral de sessões abre em largura total."],
     ru: ["Полноширинная боковая панель на мобильных","На телефоне боковая панель сеансов открывается на всю ширину."],
   },
+  "mobile-swipe-back": {
+    en: ["Swipe back","In the phone web interface, swipe right from the left edge to go back, or to open the session list when there is nowhere to go back to."],
+    zh: ["侧滑返回","在手机网页版中，从左边缘向右滑即可返回；没有可返回的页面时，打开会话列表。"],
+    ja: ["スワイプで戻る","スマートフォン向けのWeb画面で左端から右にスワイプすると、戻る操作が行われます。戻る先がなければセッション一覧を開きます。"],
+    de: ["Zurückwischen","Wischen Sie in der Weboberfläche auf dem Smartphone vom linken Rand nach rechts, um zurückzugehen oder, falls das nicht möglich ist, die Sitzungsliste zu öffnen."],
+    es: ["Deslizar para volver","En la interfaz web del teléfono, deslice hacia la derecha desde el borde izquierdo para volver o, si no hay adónde volver, abrir la lista de sesiones."],
+    fr: ["Balayer pour revenir","Sur l’interface web pour téléphone, balayez vers la droite depuis le bord gauche pour revenir en arrière ou, à défaut, ouvrir la liste des sessions."],
+    pt: ["Deslizar para voltar","Na interface web do celular, deslize para a direita a partir da borda esquerda para voltar ou, se não houver para onde voltar, abrir a lista de sessões."],
+    ru: ["Смахивание назад","В веб-интерфейсе на телефоне смахните вправо от левого края, чтобы вернуться назад или открыть список сеансов, если возвращаться некуда."],
+  },
   "model-presets": {
     en: ["Model presets","Save a model and its reasoning effort together, then switch presets in the model menu."],
     zh: ["模型预设","把常用的模型和推理等级存为预设，在输入框的模型菜单中一键切换。"],
@@ -623,16 +633,6 @@ export const metadata = {
     fr: ["Barre latérale discrète","Replie la barre latérale gauche au démarrage."],
     pt: ["Barra lateral discreta","Recolhe a barra lateral esquerda ao iniciar."],
     ru: ["Ненавязчивая боковая панель","Сворачивает левую боковую панель при запуске."],
-  },
-  "swipe-back": {
-    en: ["Swipe back","In the phone web interface, swipe right from the left edge to go back, or to open the session list when there is nowhere to go back to."],
-    zh: ["侧滑返回","在手机网页版中，从左边缘向右滑即可返回；没有可返回的页面时，打开会话列表。"],
-    ja: ["スワイプで戻る","スマートフォン向けのWeb画面で左端から右にスワイプすると、戻る操作が行われます。戻る先がなければセッション一覧を開きます。"],
-    de: ["Zurückwischen","Wischen Sie in der Weboberfläche auf dem Smartphone vom linken Rand nach rechts, um zurückzugehen oder, falls das nicht möglich ist, die Sitzungsliste zu öffnen."],
-    es: ["Deslizar para volver","En la interfaz web del teléfono, deslice hacia la derecha desde el borde izquierdo para volver o, si no hay adónde volver, abrir la lista de sesiones."],
-    fr: ["Balayer pour revenir","Sur l’interface web pour téléphone, balayez vers la droite depuis le bord gauche pour revenir en arrière ou, à défaut, ouvrir la liste des sessions."],
-    pt: ["Deslizar para voltar","Na interface web do celular, deslize para a direita a partir da borda esquerda para voltar ou, se não houver para onde voltar, abrir a lista de sessões."],
-    ru: ["Смахивание назад","В веб-интерфейсе на телефоне смахните вправо от левого края, чтобы вернуться назад или открыть список сеансов, если возвращаться некуда."],
   },
   "the-harness": {
     en: ["The Harness Companion","Watch The Harness running on this computer: its behavior tree, state and dry runs, and hand its wake-ups to an ACP session. Requires The Harness."],

@@ -110,7 +110,7 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'close-shortcuts': ['none'],
   'sidebar-shortcut-swap': ['pages', 'none'],
   'quiet-context-menu': ['none'],
-  'swipe-back': ['mobile'],
+  'mobile-swipe-back': ['mobile'],
   'mobile-composer-collapse': ['composer'],
   'mobile-composer-focus': ['composer'],
   'mobile-full-sidebar': ['mobile'],

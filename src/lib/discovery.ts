@@ -76,7 +76,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Atajos y gestos', fr: 'Raccourcis et gestes', pt: 'Atalhos e gestos', ru: 'Сочетания клавиш и жесты',
     },
     ids: [
-      'close-shortcuts', 'sidebar-shortcut-swap', 'quiet-context-menu', 'swipe-back', 'mobile-composer-collapse',
+      'close-shortcuts', 'sidebar-shortcut-swap', 'quiet-context-menu', 'mobile-swipe-back', 'mobile-composer-collapse',
       'mobile-composer-focus', 'mobile-full-sidebar', 'ios-top-clearance',
     ],
   },

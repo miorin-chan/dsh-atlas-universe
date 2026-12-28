@@ -302,7 +302,7 @@ test('experimental tags appear in installed and missing headings and once in the
 test('platforms are named icons in rows, and words in native details and the install preview', async context => {
   let tree
   context.after(() => act(async () => tree?.unmount()))
-  const swipe = '@miorin/dsh-swipe-back', desktop = '@miorin/dsh-desktop-input', projection = '@miorin/dsh-macos-window-projection'
+  const swipe = '@miorin/dsh-mobile-swipe-back', desktop = '@miorin/dsh-desktop-input', projection = '@miorin/dsh-macos-window-projection'
   const ui = mount(context, { ...base, members: [row(swipe), row(draft)] })
   ui.bundles.push({ name: desktop, installed: true, enabled: true, meta: { title: { zh: '桌面输入' } } })
   await ui.render()
@@ -1360,7 +1360,7 @@ test('the map folds from the heading, stays folded, and is missing from the deta
 
 test('phone plugins wait in one folded group at the end, except on a phone', async context => {
   withBrowser(context)
-  const ids = ['swipe-back', 'mobile-composer-collapse', 'mobile-composer-focus', 'mobile-full-sidebar', 'ios-top-clearance'].map(id => `@miorin/dsh-${id}`)
+  const ids = ['mobile-swipe-back', 'mobile-composer-collapse', 'mobile-composer-focus', 'mobile-full-sidebar', 'ios-top-clearance'].map(id => `@miorin/dsh-${id}`)
   const [swipe, collapse] = ids
   const ui = mount(context, { ...base, members: [row(draft), row(swipe)] })
   await ui.render()
@@ -1397,7 +1397,7 @@ test('asking for the mobile place opens the group of phone plugins', async conte
   await act(async () => { ui.all('button').find(node => node.props['aria-haspopup'] === 'menu').props.onClick() })
   await act(async () => { ui.all('button').find(node => node.props['data-uv-filter-tab'] === 'surface').props.onClick() })
   await act(async () => { ui.all('button').find(node => node.props['data-uv-surface'] === 'mobile').props.onClick() })
-  assert.deepEqual(ui.names().sort(), ['compact-topbar', 'ios-top-clearance', 'mobile-full-sidebar', 'swipe-back'].map(id => `@miorin/dsh-${id}`))
+  assert.deepEqual(ui.names().sort(), ['compact-topbar', 'ios-top-clearance', 'mobile-full-sidebar', 'mobile-swipe-back'].map(id => `@miorin/dsh-${id}`))
 })
 
 test('the map narrows the series to one place, together with the filter and the cards', async context => {

@@ -23,5 +23,5 @@ export const platformIds = {
   "mobile-composer-collapse": ["mobile"],
   "mobile-composer-focus": ["mobile"],
   "mobile-full-sidebar": ["mobile"],
-  "swipe-back": ["mobile"],
+  "mobile-swipe-back": ["mobile"],
 } as const

@@ -31,7 +31,7 @@ node scripts/generate-discovery.mts --check
 - 只为一部分设备设计的插件用 `flags.platforms` 列出适用平台，显示[平台图标](../DESIGN.md#平台图标)。
   可选 `mobile`、`macos`、`windows`、`linux`，按这个顺序写且不重复。
   适用于所有平台时不写。只写 `mobile` 的插件要在自己的客户端入口判断设备，不是手机就不注册任何内容。
-  判断方法照抄[侧滑返回的 `phone.ts`](../../dsh-swipe-back/src/client/phone.ts)，
+  判断方法照抄[侧滑返回的 `phone.ts`](../../dsh-mobile-swipe-back/src/client/phone.ts)，
   与[万物的 `isPhone`](../src/lib/platform.ts) 和配置插件的
   [`devicePlatform`](../../dsh-atlas-profile/src/lib/platform.ts) 一致，修改时要同步各手机插件和这两处。
 
