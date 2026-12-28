@@ -30,6 +30,10 @@ The installation preview shows the explanation directly.
 **Experimental** marks plugins whose features and controls may still change.
 Search for `Experimental` to find them.
 
+A phone, macOS, Windows or Linux icon beside a title marks plugins made for those platforms.
+Plugins without an icon suit every platform.
+Hover over an icon for its name, or search for a platform by name to find the series members made for it.
+
 - Enable the updated **Plugin search** for a switch on every installed row,
   and a way to uninstall disabled third-party plugins there.
   It also searches components and aliases, and adds statuses to **Filter**.

@@ -15,3 +15,13 @@ export const workflowIds = [
 ] as const
 
 export const experimentalIds = ["behavior-tree","the-harness"] as const
+
+export const platformIds = {
+  "desktop-input": ["macos","windows","linux"],
+  "ios-top-clearance": ["mobile"],
+  "macos-window-projection": ["macos"],
+  "mobile-composer-collapse": ["mobile"],
+  "mobile-composer-focus": ["mobile"],
+  "mobile-full-sidebar": ["mobile"],
+  "swipe-back": ["mobile"],
+} as const

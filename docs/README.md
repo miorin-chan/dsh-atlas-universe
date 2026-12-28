@@ -22,16 +22,20 @@ node scripts/generate-discovery.mts --check
 ### 插件须知
 
 各插件在自己的 `atlas/settings.json` 顶层声明 `flags`，与 `owner` 和 `items` 并列。
-两个标志可以分开或同时使用。
+三个标志可以分开或同时使用。
 
 - 符合[须知标准](../DESIGN.md#插件须知)时，把 `en zh ja de es fr pt ru` 八语说明直接填入 `flags.workflowImpact`。
   提供这组文字即显示风车。与插件简介相同的说明也要写全八语，生成时自动复用相同的字符串。
 - 仍在试验阶段的插件声明 `flags.experimental: true`，显示[「实验性」标签](../DESIGN.md#实验性标签)。
-  万物统一提供[两种标志的八语标题](../src/lib/workflow-notes.ts)。
+  万物统一提供[各种标志的八语文字](../src/lib/workflow-notes.ts)。
+- 只为一部分设备设计的插件用 `flags.platforms` 列出适用平台，显示[平台图标](../DESIGN.md#平台图标)。
+  可选 `mobile`、`macos`、`windows`、`linux`，按这个顺序写且不重复。
+  适用于所有平台时不写。
 
 撤下标志时删除对应的键，保留原设置项和偏好。
 增删标志或修改译文后都要重新生成目录。设置声明仍随插件打包。
-配置插件把带标志的设置移到[需要先了解的设置](../../dsh-atlas-profile/DESIGN.md#需要先了解的设置单独放)，
+配置插件把带前两种标志的设置移到[需要先了解的设置](../../dsh-atlas-profile/DESIGN.md#需要先了解的设置单独放)，
+把只标了平台的设置移到[平台专属设置](../../dsh-atlas-profile/DESIGN.md#平台专属的设置收在最底下)，
 内置设置目录也收录这些标志。
 因此增删标志后，还要用 `node tools/dsh-release/cli.mts catalog` 重新生成配置插件的内置目录。
 
@@ -40,14 +44,16 @@ node scripts/generate-discovery.mts --check
 系列外插件也可声明提醒，安装和版本维护范围仍由成员清单决定。
 
 [生成脚本](../scripts/generate-discovery.mts)写出两份数据。
-入口使用[标识清单](../src/lib/flag-ids.ts)按完整包名分别匹配两种标志。
+入口使用[标识清单](../src/lib/flag-ids.ts)按完整包名分别匹配三种标志。
 [离线正文](../src/lib/discovery-data.ts)随页面按需加载，无需启用目标插件。
 
 ### 与搜索和配置联动
 
-增强搜索通过 `packageTag(name)` 在标题旁显示只读标签，通过 `workflowBadge(name, title)` 在行尾显示风车。
-配置核对安装项时通过 `atlasUniverse.workflowBadge(name, title)` 一次取得该包的标签和风车。
-原生 `plugins.detail.badge` 只在插件包详情页显示文字标签。
+增强搜索通过 `packageTag(name)` 在标题旁显示平台图标和「实验性」标签，通过 `workflowBadge(name, title)` 在行尾显示风车。
+配置核对安装项时通过 `atlasUniverse.workflowBadge(name, title)` 一次取得该包的图标、标签和风车。
+原生 `plugins.detail.badge` 只在插件包详情页显示，图标旁写出名称。
+DSH 没有设备和操作系统图标，因此自绘在 [platform-icon.tsx](../src/client/platform-icon.tsx) 中。
+配置插件有一份相同的文件，需要一起修改。
 未命中的包不占位置。
 
 万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。

@@ -299,6 +299,34 @@ test('experimental tags appear in installed and missing headings and once in the
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
+test('platforms are named icons in rows, and words in native details and the install preview', async context => {
+  let tree
+  context.after(() => act(async () => tree?.unmount()))
+  const swipe = '@miorin/dsh-swipe-back', desktop = '@miorin/dsh-desktop-input', projection = '@miorin/dsh-macos-window-projection'
+  const ui = mount(context, { ...base, members: [row(swipe), row(draft)] })
+  ui.bundles.push({ name: desktop, installed: true, enabled: true, meta: { title: { zh: '桌面输入' } } })
+  await ui.render()
+  const icons = () => new Map(ui.cards().flatMap(card => card.findAll(node => node.type === 'span' && node.props['data-platforms'])
+    .map(node => [card.props['data-package'], node])))
+  assert.equal(icons().get(swipe).props['aria-label'], '面向平台：移动端')
+  assert.equal(text(icons().get(swipe)), '', 'the words stay in the name and the tooltip')
+  assert.ok(!icons().has(draft))
+
+  await ui.open(projection)
+  const tags = root => root.findAllByType(primitives.Tag).filter(tag => tag.findAllByType('svg').length).map(text)
+  assert.deepEqual(tags(ui.all('dialog')[0]), ['macOS'])
+  await ui.show('others')
+  assert.equal(icons().get(desktop).props['aria-label'], '面向平台：macOS、Windows、Linux')
+  assert.equal(icons().get(desktop).findAllByType('svg').length, 3)
+
+  const Detail = ui.slots.get('plugins.detail.badge').component
+  await act(async () => { tree = create(h('section', {},
+    h(Detail, { subject: { kind: 'bundle', pkg: { name: desktop } } }), ui.api.workflowBadge(swipe, 'Swipe'))) })
+  await act(async () => { await settle() })
+  assert.deepEqual(tags(tree.root).filter(label => label !== '须知'), ['macOS', 'Windows', 'Linux'], 'a row elsewhere, such as in Profile, keeps the icon alone')
+  assert.equal(tree.root.findAll(node => node.type === 'span' && node.props['data-platforms']).length, 1)
+})
+
 test('workflow notices stay separate from switch and row, with full impact visible before install', async context => {
   const ui = mount(context, { ...base, members: [row(draft)] })
   ui.bundles.push({ name: fbcc, installed: true, enabled: false, meta: { title: { zh: 'FBCC' } } })

@@ -16,7 +16,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { createElement, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { TAB } from '../lib/protocol.js'
-import { isExperimental, workflowId } from '../lib/package-flags.js'
+import { isFlagged } from '../lib/package-flags.js'
 import type { Session } from './browser.js'
 import type { Key } from './labels.js'
 import { createLazyPart, LazyPanel, type PanelFile } from './lazy-panel.js'
@@ -108,7 +108,7 @@ export function apply(ctx: Context) {
     return state.status === 'ready' ? createElement(state.part.PackageBadges, { name, title, locale: locale.active }) : null
   }
   function workflowBadge(name: string, title?: string) {
-    return workflowId(name) || isExperimental(name) ? createElement(Notice, { name, title }) : null
+    return isFlagged(name) ? createElement(Notice, { name, title }) : null
   }
   ctx.provide('atlasUniverse', { ...store.service, workflowBadge })
   ctx.effect(() => ctx.slots.inject('plugins.detail.badge', () => ctx.slots.register({

@@ -4,8 +4,8 @@ import { members, protectedServices } from '../lib/catalog.js'
 import { discover, matches } from '../lib/discovery.js'
 import { workflowText } from '../lib/discovery-data.js'
 import { isExperimental, workflowId } from '../lib/package-flags.js'
-import { experimentalIds, workflowIds } from '../lib/flag-ids.js'
-import { experimentalLabel, workflowNotice } from '../lib/workflow-notes.js'
+import { experimentalIds, platformIds, workflowIds } from '../lib/flag-ids.js'
+import { experimentalLabel, platformLabel, workflowNotice } from '../lib/workflow-notes.js'
 
 const languages = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru']
 const get = (language: string, id: string) => {
@@ -78,6 +78,20 @@ test('the experimental label finds both plugins across languages', () => {
     assert.ok(label.trim())
     assert.deepEqual(entries.filter(row => matches(row, label)).map(row => row.name).sort(),
       experimentalIds.map(id => `@miorin/dsh-${id}`))
+  }
+})
+
+test('the name of a platform finds the plugins made for it in every language', () => {
+  const entries = discover('en')
+  for (const platform of ['mobile', 'macos'] as const) {
+    // Flags also cover plugins outside the catalog, which only show up once installed.
+    const made = Object.entries(platformIds).filter(([, list]) => (list as readonly string[]).includes(platform))
+      .map(([id]) => `@miorin/dsh-${id}`).filter(name => entries.some(row => row.name === name))
+    assert.ok(made.length, platform)
+    for (const language of languages) {
+      const found = entries.filter(row => matches(row, platformLabel[platform][language])).map(row => row.name)
+      assert.deepEqual(made.filter(name => !found.includes(name)), [], `${platform} ${language}`)
+    }
   }
 })
 

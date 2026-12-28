@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { PLATFORMS } from '../src/lib/platform.ts'
 
 export const locales = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru'] as const
 export const prefix = '@miorin/dsh-'
@@ -13,8 +14,11 @@ const explanation = z.record(z.enum(locales), z.string().trim().min(1)).superRef
   }
 })
 
-// Maturity and changes to everyday use are independent. Omit flags that do not apply.
+// Platforms, maturity and changes to everyday use are independent. Omit flags that do not apply.
 const pluginFlags = z.strictObject({
+  // One fixed order keeps the icons in the same place everywhere. A plugin for every platform has no flag.
+  platforms: z.array(z.enum(PLATFORMS)).min(1).refine(list => list.every((id, i) => !i || PLATFORMS.indexOf(list[i - 1]) < PLATFORMS.indexOf(id)),
+    { message: `Expected unique platforms in the order ${PLATFORMS.join(', ')}` }).optional(),
   workflowImpact: explanation.optional(),
   experimental: z.literal(true).optional(),
 })

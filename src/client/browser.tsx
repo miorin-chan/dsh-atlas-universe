@@ -24,7 +24,7 @@ import { Status } from './status.js'
 import type { Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
-import { packageTag, workflowBadge, WorkflowTag } from './workflow-badge.js'
+import { PackageTags, packageTag, workflowBadge, WorkflowTag } from './workflow-badge.js'
 
 const self = '@miorin/dsh-atlas-universe'
 const PROFILE = '@miorin/dsh-atlas-profile'
@@ -175,7 +175,7 @@ function Preview({ entry, member, lookup, close, props }: {
   return <Modal open title={entry.title} closeLabel={t('close')} onClose={close} className="uv-dialog" contentClassName="uv-scroll" footer={actions}>
     <div className="uv-intro"><Artwork src={entry.icon} /><div>
       <p>{entry.description}</p><Tag>{entry.category}</Tag><Tag tone="neutral">{t(entry.status)}</Tag>
-      {packageTag(entry.name, locale)}
+      <PackageTags name={entry.name} locale={locale} />
       {notice && <WorkflowTag label={notice.label} />}
     </div></div>
     {notice && notice.text !== entry.description && <Message>{notice.text}</Message>}

@@ -34,8 +34,8 @@ test('collect only package flags from settings, independent of catalog membershi
   plugin('dsh-empty')({ flags: {} })
   const other = { workflowImpact: { ...text, zh: '另一条说明' }, experimental: true }
   plugin('dsh-alpha')({ flags: other })
-  plugin('dsh-beta')({ flags: { experimental: true } })
-  assert.deepEqual([...readPluginFlags(root)], [['alpha', other], ['beta', { experimental: true }], ['zulu', flags]])
+  plugin('dsh-beta')({ flags: { experimental: true, platforms: ['mobile', 'linux'] } })
+  assert.deepEqual([...readPluginFlags(root)], [['alpha', other], ['beta', { experimental: true, platforms: ['mobile', 'linux'] }], ['zulu', flags]])
 })
 
 test('reject flags under the wrong package identity', t => {
@@ -54,6 +54,11 @@ test('report the source file and the invalid field instead of falling back to an
     ['unknown', { flags: { unknown: text } }],
     ['experimental', { flags: { experimental: false } }],
     ['experimental', { flags: { ...flags, experimental: 'true' } }],
+    ['platforms', { flags: { platforms: 'mobile' } }],
+    ['platforms', { flags: { platforms: [] } }],
+    ['platforms', { flags: { platforms: ['ios'] } }],
+    ['platforms', { flags: { platforms: ['macos', 'macos'] } }],
+    ['platforms', { flags: { platforms: ['windows', 'macos'] } }],
     ['workflowImpact', { flags: { workflowImpact: true } }],
     ['fr', { flags: { workflowImpact: { ...text, fr: undefined } } }],
     ['zh', { flags: { workflowImpact: { ...text, zh: ' \n' } } }],

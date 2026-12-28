@@ -1,7 +1,7 @@
 import { metadata, prefix, type Language } from './discovery-data.js'
-import { isExperimental } from './package-flags.js'
+import { isExperimental, platformsOf } from './package-flags.js'
 import { langOf, SURFACE_LABELS, surfacesOf, type SurfaceId } from './surfaces.js'
-import { experimentalLabel } from './workflow-notes.js'
+import { experimentalLabel, platformLabel } from './workflow-notes.js'
 
 export interface DiscoveryEntry {
   name: string
@@ -203,6 +203,8 @@ const items = categories.flatMap(({ title, ids }) => ids.map(id => {
   const keywords = Array.from(new Set([
     ...(aliases[id] ?? []), ...Object.values(metadata[id]).flat(), ...Object.values(labels ?? {}), ...Object.values(title),
     ...surfaces.flatMap(s => Object.values(SURFACE_LABELS[s])),
+    // Rows show platforms as icons, so a match by name still needs its reason in words. Tag labels would drop it.
+    ...platformsOf(prefix + id).flatMap(platform => Object.values(platformLabel[platform])),
   ]))
   return { id, category: title, surfaces, keywords, labels }
 }))
