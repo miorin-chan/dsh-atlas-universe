@@ -98,16 +98,18 @@ export function Unfold({ open, still, keep, children }: { open: boolean; still?:
     data-opening={open && !settled && !still ? '' : undefined}>{children}</div>
 }
 
-export function Group({ title, count, open, still, toggle, children }: {
-  title: string; count?: ReactNode; open?: boolean; still?: boolean; toggle?: () => void; children?: ReactNode
+export function Group({ title, count, open, still, keep, quiet, toggle, children }: {
+  title: string; count?: ReactNode; open?: boolean; still?: boolean; keep?: boolean; toggle?: () => void; children?: ReactNode
+  /** Of little use here. It steps back behind the other groups. */
+  quiet?: boolean
 }) {
   const label = <>{title}{count !== undefined && <span className="uv-count">{count}</span>}</>
-  return <section className="uv-group">
+  return <section className="uv-group" data-quiet={quiet ? '' : undefined}>
     <h3 className="uv-group-title">{toggle
       ? <button type="button" className="uv-fold" aria-expanded={open} onClick={toggle}>{label}
         <span className="uv-chevron" aria-hidden="true"><IconChevronDownOutlineRegular size={14} className={open ? 'uv-turned' : undefined} /></span></button>
       : label}</h3>
-    {toggle ? <Unfold open={!!open} still={still}>{children}</Unfold> : children}
+    {toggle ? <Unfold open={!!open} still={still} keep={keep}>{children}</Unfold> : children}
   </section>
 }
 

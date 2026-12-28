@@ -118,6 +118,7 @@ export const styles = `
 
 .uv-group { min-width: 0; }
 .uv-group-title { display: flex; margin: 0 0 4px; font-size: 14px; line-height: 22px; font-weight: 500; }
+.uv-group[data-quiet] > .uv-group-title { font-weight: 400; color: var(--dsw-alias-label-secondary); }
 .uv-fold {
   display: flex; align-items: center; margin: 0; padding: 0; border: 0; border-radius: var(--dsw-radius-xs); background: none;
   color: inherit; font: inherit; text-align: start; cursor: pointer;

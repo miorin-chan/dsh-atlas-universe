@@ -22,6 +22,12 @@ export function platformsOf(name: string): readonly Platform[] {
   return platforms.get(name) ?? []
 }
 
+/** Whether a plugin has an effect on phones only. */
+export function isForPhones(name: string): boolean {
+  const list = platformsOf(name)
+  return list.length > 0 && list.every(platform => platform === 'mobile')
+}
+
 export function isFlagged(name: string): boolean {
   return workflows.has(name) || experimental.has(name) || platforms.has(name)
 }

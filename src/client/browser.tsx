@@ -7,10 +7,11 @@ import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
-import { workflowId } from '../lib/package-flags.js'
-import { workflowNotice } from '../lib/workflow-notes.js'
+import { isForPhones, workflowId } from '../lib/package-flags.js'
+import { isPhone } from '../lib/platform.js'
+import { platformLabel, workflowNotice } from '../lib/workflow-notes.js'
 import type { Member } from '../lib/protocol.js'
-import { surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
+import { langOf, surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
 import { createPointer, DshMap } from './dsh-map.js'
 import { Inside } from './inside.js'
 import { useInstall } from './install.js'
@@ -39,7 +40,11 @@ export interface Session {
   query: string; view?: View; topic?: number; surface?: SurfaceId; state?: string
   /** Rows that are open in the list, and in the results that cover it. */
   unfolded?: readonly string[]; found?: readonly string[]
+  /** Whether the group of phone plugins is open on another device. Until someone decides, the filter does. */
+  phones?: boolean
 }
+/** Phone plugins do nothing on this device, so the list neither offers them nor hides them. */
+const isElsewhere = ({ name }: { name: string }) => isForPhones(name) && !isPhone(navigator)
 function readStartOpen(): boolean {
   try { return localStorage.getItem(START_KEY) !== 'folded' } catch { return true }
 }
@@ -202,7 +207,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall, panels, render } = props
   const { snapshot, sending, disconnected, destination, link, compare } = useSyncExternalStore(store.subscribe, store.read)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
-  const [{ query, view: chosen, topic, surface, state, unfolded = [], found = [] }, mirror] = useState<Session>(() => ({ ...session }))
+  const [{ query, view: chosen, topic, surface, state, unfolded = [], found = [], phones }, mirror] = useState<Session>(() => ({ ...session }))
   const asking = (request: Session) => !!request.query.trim() || !!request.state
   function update(patch: Partial<Session>) {
     Object.assign(session, patch)
@@ -262,7 +267,8 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
       props.openPackage(name)
       return
     }
-    leave({ view: landing(destination), ...destination.unfold && !open.includes(name) && { unfolded: [...open, name] } })
+    leave({ view: landing(destination), ...isElsewhere({ name }) && { phones: true },
+      ...destination.unfold && !open.includes(name) && { unfolded: [...open, name] } })
   }, [destination])
   // The view on its way out must not answer.
   const target = destination?.here && view === landing(destination) ? destination : undefined
@@ -355,13 +361,20 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     if (view === 'others') return feedback || (others.length ? rows(others, control) : <p className="uv-note">{t('noMatches')}</p>)
     // The heading already says that the inventory is being read.
     if (!snapshot && !disconnected) return null
-    return groups.length ? groups.map(([name, entries]) => <Group key={name} title={name}
-      count={t('groupInstalled', { installed: entries.filter(entry => entry.installed).length, total: entries.length })}>{rows(entries, control)}</Group>)
-      : <p className="uv-note">{t('noMatches')}</p>
+    if (!shown.length) return <p className="uv-note">{t('noMatches')}</p>
+    const count = (entries: readonly Entry[]) => t('groupInstalled', { installed: entries.filter(entry => entry.installed).length, total: entries.length })
+    const open = phones ?? (surface === 'mobile' || !groups.length)
+    return <>
+      {groups.map(([name, entries]) => <Group key={name} title={name} count={count(entries)}>{rows(entries, control)}</Group>)}
+      {!!elsewhere.length && <Group quiet keep title={platformLabel.mobile[langOf(locale)]} count={count(elsewhere)}
+        open={open} still={!!target} toggle={() => update({ phones: !open })}>
+        <p className="uv-note">{t('phonesOnly')}</p>{rows(elsewhere, control)}</Group>}
+    </>
   }
+  const shown = catalog.filter(entry => (category === undefined || entry.category === category) && (!surface || entry.surfaces.includes(surface)))
+  const elsewhere = shown.filter(isElsewhere)
   const groups = topics.flatMap((name): [string, readonly Entry[]][] => {
-    if (category !== undefined && category !== name) return []
-    const entries = catalog.filter(entry => entry.category === name && (!surface || entry.surfaces.includes(surface)))
+    const entries = shown.filter(entry => entry.category === name && !elsewhere.includes(entry))
     return entries.length ? [[name, entries]] : []
   })
   function page({ results, states, onKeyDown, control }: SearchAnswer) {
@@ -459,7 +472,11 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
     try { if (start) localStorage.setItem(START_KEY, 'folded'); else localStorage.removeItem(START_KEY) } catch { /* memory only */ }
   }
   useEffect(() => { void store.refresh() }, [store])
-  const entries = useMemo(() => discover(locale), [locale])
+  const entries = useMemo(() => {
+    const all = discover(locale)
+    // Results of equal rank keep this order.
+    return [...all.filter(entry => !isElsewhere(entry)), ...all.filter(isElsewhere)]
+  }, [locale])
   const about = useMemo(() => new Map(entries.map(entry => [entry.name, entry])), [entries])
   const catalog = useMemo(() => {
     const installed = new Map(snapshot?.members.map(member => [member.name, member]))
