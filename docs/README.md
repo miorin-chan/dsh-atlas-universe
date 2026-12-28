@@ -8,11 +8,11 @@
 ## 维护离线目录
 
 在多仓工作区更新[成员清单](../src/lib/catalog.ts)后，同步[用途分类、别称和建议](../src/lib/discovery.ts)。
-成员资料或插件的包级标志有变化时，在完整工作区的万物仓库运行以下命令，重新生成目录。
+成员资料或插件的包级标志有变化时，在工作区根目录运行以下命令，统一重新生成配置与万物的离线目录。
 
 ```sh
-node scripts/generate-discovery.mts
-node scripts/generate-discovery.mts --check
+node tools/dsh-release/cli.mts catalog
+node tools/dsh-release/cli.mts catalog --check
 ```
 
 脚本同时把各成员的 `icon.svg` 收进[离线图标](../src/client/discovery-icons.ts)，未安装的成员也能显示图标。
@@ -40,14 +40,14 @@ node scripts/generate-discovery.mts --check
 配置插件把带前两种标志的设置移到[需要先了解的设置](../../dsh-atlas-profile/DESIGN.md#需要先了解的设置单独放)，
 把只标了平台的设置，以及不适合当前设备的设置，
 移到[平台专属设置](../../dsh-atlas-profile/DESIGN.md#平台专属的设置收在最底下)，内置设置目录也收录这些标志。
-因此增删标志后，还要用 `node tools/dsh-release/cli.mts catalog` 重新生成配置插件的内置目录。
+因此增删标志后，在工作区根目录运行 `node tools/dsh-release/cli.mts catalog` 即可同时刷新配置与万物的离线目录。
 
-[收集脚本](../scripts/discovery-inputs.mts)读取同级 `dsh-*` 仓库的设置声明，核对版本 `1`、目录名、包名和 `owner`。
+统一生成工具 `tools/dsh-release/catalog.mts` 读取同级 `dsh-*` 仓库的设置声明，核对版本 `1`、目录名、
+包名和 `owner`，并检查全部 `plugins/*/icon.svg` 是否存在跨插件重复的内联 SVG `id`。
 遇到未知标志、错误的标志值、缺译、空白、英文占位或多余语言时，生成会在写入前停止并指出来源。
 系列外插件也可声明提醒，安装和版本维护范围仍由成员清单决定。
 
-[生成脚本](../scripts/generate-discovery.mts)写出两份数据。
-入口使用[标识清单](../src/lib/flag-ids.ts)按完整包名分别匹配三种标志。
+该命令同时写出万物的离线产物：入口使用[标识清单](../src/lib/flag-ids.ts)按完整包名分别匹配三种标志。
 [离线正文](../src/lib/discovery-data.ts)随页面按需加载，无需启用目标插件。
 
 ### 与搜索和配置联动
