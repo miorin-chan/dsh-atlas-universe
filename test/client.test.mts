@@ -16,6 +16,7 @@ globalThis.document ??= { baseURI: 'http://dsh.test/' }
 // Keep each native primitive's contract (labels, roles, callbacks) and drop only its styling.
 const primitives = new Proxy({
   Button: ({ variant, size, icon, ...props }) => h('button', props),
+  IconPluginPinwheelOutlineRegular: () => h('svg'),
   Input: ({ icon, className, ...props }) => h('input', props),
   Tag: ({ tone, ...props }) => h('span', props),
   Tooltip: ({ label, openOnClick, children }) => h('span', { 'data-tooltip': label, 'data-pin': openOnClick }, children),
@@ -248,7 +249,9 @@ test('workflow notices in native details and Profile are package-level, offline 
   await act(async () => { await settle() })
   const buttons = () => tree.root.findAllByType('button')
   assert.equal(text(buttons()[0]), '工作方式变化')
+  assert.equal(buttons()[0].findByType(primitives.Tag).props.tone, 'info')
   assert.equal(buttons()[1].props['aria-label'], '工作方式变化 · FBCC')
+  for (const button of buttons()) assert.ok(button.findByType(primitives.IconPluginPinwheelOutlineRegular))
   const tips = tree.root.findAllByProps({ 'data-pin': true })
   assert.equal(tips.length, 2)
   for (const node of tips) {
@@ -269,7 +272,10 @@ test('workflow notices stay separate from switch and row, with full impact visib
   assert.equal(ui.all('span').filter(node => node.props.className === 'uv-action')
     .flatMap(node => node.findAllByType('button')).filter(node => node.props['data-workflow']).length, badges().length)
   await ui.open('@miorin/dsh-session-rewind')
-  assert.match(text(ui.all('dialog')[0]), /工作方式变化.*自动归档原会话.*查询安装版本/)
+  const dialog = ui.all('dialog')[0]
+  assert.match(text(dialog), /工作方式变化.*自动归档原会话.*查询安装版本/)
+  assert.equal(dialog.findAllByType(primitives.Tag).find(tag => text(tag) === '工作方式变化')?.props.tone, 'info')
+  assert.ok(!dialog.findAllByType(primitives.StateDot).some(dot => dot.props.state === 'warning'))
   await act(async () => ui.all('dialog')[0].props.onCancel())
   await ui.open('@miorin/dsh-auto-pin-session')
   const preview = text(ui.all('dialog')[0])

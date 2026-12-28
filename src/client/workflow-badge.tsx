@@ -1,6 +1,14 @@
-import { Button, IconWarningOutlineRegular, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconPluginPinwheelOutlineRegular, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import { workflowId, type WorkflowId } from '../lib/workflow.js'
 import { workflowNotice } from '../lib/workflow-notes.js'
+
+/** Pair the row glyph with its meaning in both details and the install preview. */
+export function WorkflowTag({ label }: { label: string }) {
+  return <Tag tone="info">
+    <IconPluginPinwheelOutlineRegular size={13} aria-hidden="true" />
+    <span style={{ marginInlineStart: 4, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{label}</span>
+  </Tag>
+}
 
 /** Keep the button independent of the row action and usable outside the Universe stylesheet. */
 export function WorkflowBadge({ id, title, locale }: { id: WorkflowId; title?: string; locale: string }) {
@@ -8,9 +16,8 @@ export function WorkflowBadge({ id, title, locale }: { id: WorkflowId; title?: s
   return <Tooltip label={`${label} · ${text}`} side="top" portal openOnClick maxWidth={320} delayMs={200}>
     <Button size="sm" variant="ghost" data-workflow={id} aria-label={title ? `${label} · ${title}` : label}
       style={{ position: 'relative', zIndex: 1, flex: 'none', padding: 0, width: title ? 28 : undefined,
-        color: 'var(--dsw-alias-state-warn-primary)' }}>
-      {title ? <IconWarningOutlineRegular size={16} aria-hidden="true" />
-        : <Tag tone="warning">{label}</Tag>}
+        maxWidth: '100%', minHeight: 28, height: 'auto', color: 'var(--dsw-alias-state-business-primary)' }}>
+      {title ? <IconPluginPinwheelOutlineRegular size={16} aria-hidden="true" /> : <WorkflowTag label={label} />}
     </Button>
   </Tooltip>
 }

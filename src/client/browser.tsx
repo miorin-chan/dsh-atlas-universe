@@ -25,7 +25,7 @@ import { Status } from './status.js'
 import type { Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
-import { workflowBadge } from './workflow-badge.js'
+import { workflowBadge, WorkflowTag } from './workflow-badge.js'
 
 const self = '@miorin/dsh-atlas-universe'
 const PROFILE = '@miorin/dsh-atlas-profile'
@@ -181,9 +181,9 @@ function Preview({ entry, member, lookup, close, props }: {
   return <Modal open title={entry.title} closeLabel={t('close')} onClose={close} className="uv-dialog" contentClassName="uv-scroll" footer={actions}>
     <div className="uv-intro"><Artwork src={entry.icon} /><div>
       <p>{entry.description}</p><Tag>{entry.category}</Tag><Tag tone="neutral">{t(entry.status)}</Tag>
-      {notice && <Tag tone="warning">{notice.label}</Tag>}
+      {notice && <WorkflowTag label={notice.label} />}
     </div></div>
-    {notice && notice.text !== entry.description && <Message state="warning">{notice.text}</Message>}
+    {notice && notice.text !== entry.description && <Message>{notice.text}</Message>}
     <Facts rows={[[t('package'), <code>{entry.name}</code>]]} />
     {failure ? <Message state="warning" role="alert">{t(failure === 'unavailable' ? 'offline' : failure)}</Message>
       : !snapshot ? <Message state="ongoing" role="status">{t('loading')}</Message>

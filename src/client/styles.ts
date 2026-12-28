@@ -200,7 +200,6 @@ export const styles = `
 .uv-intro { display: flex; align-items: flex-start; gap: 14px; }
 .uv-intro > div { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .uv-intro p { flex-basis: 100%; margin: 0; }
-.uv-intro [data-tone=warning] { white-space: normal; overflow-wrap: anywhere; }
 .uv-changes > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 8px 0; }
 .uv-changes > li:first-child { padding-top: 0; }
 .uv-changes > li + li { border-top: .5px solid var(--dsw-alias-border-l2); }
