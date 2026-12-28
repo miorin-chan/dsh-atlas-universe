@@ -2,7 +2,7 @@ import { Button, IconPluginPinwheelOutlineRegular, Tag, Tooltip } from '@deepsee
 import { isExperimental, platformsOf, workflowId, type WorkflowId } from '../lib/package-flags.js'
 import { langOf } from '../lib/surfaces.js'
 import { experimentalLabel, platformLabel, platformNote, workflowNotice } from '../lib/workflow-notes.js'
-import { PlatformIcon } from './platform-icon.js'
+import { PlatformIcon } from '@miorin/dsh-client-micro-ui/platform-icon'
 
 const experimentalTag = (name: string, locale: string) => isExperimental(name) && <Tag tone="neutral">
   <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{experimentalLabel[langOf(locale)]}</span>

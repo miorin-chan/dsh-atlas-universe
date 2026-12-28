@@ -51,6 +51,9 @@ importers:
       '@miorin/dsh-client-micro-ui':
         specifier: link:../../packages/dsh-client-micro-ui
         version: link:../../packages/dsh-client-micro-ui
+      '@miorin/dsh-client-preferences':
+        specifier: 0.1.0
+        version: 0.1.0
       '@miorin/dsh-http-bridge':
         specifier: 0.1.0
         version: 0.1.0
@@ -562,6 +565,10 @@ packages:
   '@eslint-community/regexpp@4.12.4':
     resolution: {integrity: sha512-1qH3WeISXHFS8P3QI0lntHlMrlfTh1OarxlRbPNDEkSCqoyXC3apBE7MDyRKOL8HpuW48aQtff30wvEFww/4ww==}
     engines: {node: ^12.0.0 || ^14.0.0 || >=16.0.0}
+
+  '@miorin/dsh-client-preferences@0.1.0':
+    resolution: {integrity: sha512-pvtLdXMoSD4gyFZYK7k2eaAOOK4JMvdg8mNxsjU303Q88z7Pi5dFUuqxFh+CU3t5IGZWEm+p0kIL6+eWWyGbOw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@miorin/dsh-http-bridge@0.1.0':
     resolution: {integrity: sha512-02V5r4sP9oNd2WmQR5/uyxKd7ELdz9Uxl+L5OWKJ/TNdgC2UanCP/M84tb4YtSypHdslyPAENYVCMyljLRbv0g==}
@@ -1232,6 +1239,8 @@ snapshots:
     optional: true
 
   '@eslint-community/regexpp@4.12.4': {}
+
+  '@miorin/dsh-client-preferences@0.1.0': {}
 
   '@miorin/dsh-http-bridge@0.1.0': {}
 

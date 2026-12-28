@@ -39,6 +39,11 @@
     "dsh": ">=0.3.0-rc.4"
   },
   "dsh": {
+    "build": {
+      "bundledLib": [
+        "platform.ts"
+      ]
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -80,6 +85,7 @@
     "@deepseek-ai/dsh-plugin-manager": "0.4.0-rc.1",
     "@deepseek-ai/dsh-storage-domain": "0.4.0-rc.1",
     "@miorin/dsh-client-micro-ui": "link:../../packages/dsh-client-micro-ui",
+    "@miorin/dsh-client-preferences": "0.1.0",
     "@miorin/dsh-http-bridge": "0.1.0",
     "@miorin/dsh-plugin-manager-ui": "0.1.0",
     "@miorin/dsh-plugin-test-kit": "0.1.1",

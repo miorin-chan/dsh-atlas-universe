@@ -8,7 +8,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 import { isForPhones, workflowId } from '../lib/package-flags.js'
-import { isPhone } from '../lib/platform.js'
+import { isPhone } from '@miorin/dsh-client-micro-ui/device'
+import { createPreferenceField, watchStorageKeys, type PreferenceCodec } from '@miorin/dsh-client-preferences'
 import { platformLabel, workflowNotice } from '../lib/workflow-notes.js'
 import type { Member } from '../lib/protocol.js'
 import { langOf, surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
@@ -31,6 +32,12 @@ const self = '@miorin/dsh-atlas-universe'
 const PROFILE = '@miorin/dsh-atlas-profile'
 /** Remembers a folded map. A new name would lose the choices people already made. */
 const START_KEY = 'dsh.atlas-universe.routes.v1'
+const startOpenCodec: PreferenceCodec<boolean> = {
+  parse: raw => raw !== 'folded',
+  format: open => open ? null : 'folded',
+  validate: (value): value is boolean => typeof value === 'boolean',
+  equals: Object.is,
+}
 const NOWHERE: readonly SurfaceId[] = []
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
@@ -45,9 +52,6 @@ export interface Session {
 }
 /** Phone plugins do nothing on this device, so the list neither offers them nor hides them. */
 const isElsewhere = ({ name }: { name: string }) => isForPhones(name) && !isPhone(navigator)
-function readStartOpen(): boolean {
-  try { return localStorage.getItem(START_KEY) !== 'folded' } catch { return true }
-}
 interface BrowserProps extends Omit<Props, 'about'> {
   ctx: Context
   search?: SearchExtension
@@ -465,11 +469,20 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const root = useRef<HTMLDivElement>(null)
   const wide = useWide(root)
   const [asked, ask] = useState(false)
-  const [start, setStart] = useState(readStartOpen)
+  const [startPref] = useState(() => createPreferenceField({
+    key: START_KEY,
+    codec: startOpenCodec,
+    onWriteFailure: 'temporary',
+    listenStorage: false,
+  }))
+  const start = useSyncExternalStore(startPref.subscribe, startPref.getSnapshot)
+  useEffect(() => {
+    startPref.sync()
+    return watchStorageKeys([START_KEY], () => startPref.sync())
+  }, [startPref])
   const [startable, tellStartable] = useState(false)
   const toggleStart = () => {
-    setStart(!start)
-    try { if (start) localStorage.setItem(START_KEY, 'folded'); else localStorage.removeItem(START_KEY) } catch { /* memory only */ }
+    startPref.set(!start)
   }
   useEffect(() => { void store.refresh() }, [store])
   const entries = useMemo(() => {

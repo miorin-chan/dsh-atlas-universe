@@ -1,3 +1,4 @@
+import { createPreferenceField, type PreferenceCodec } from '@miorin/dsh-client-preferences'
 import { fetchBridge } from '@miorin/dsh-http-bridge/client'
 import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.js'
 import type { DiscoveryEntry } from '../lib/discovery.js'
@@ -32,9 +33,11 @@ interface State {
 }
 
 const COMPARE = 'dsh.atlas-universe.compare.v1'
-// Storage can be blocked. The choice then lasts until the page reloads.
-function readCompare() {
-  try { return localStorage.getItem(COMPARE) !== 'off' } catch { return true }
+const compareCodec: PreferenceCodec<boolean> = {
+  parse: raw => raw !== 'off',
+  format: open => open ? null : 'off',
+  validate: (value): value is boolean => typeof value === 'boolean',
+  equals: Object.is,
 }
 
 export function selectable(m: Member): boolean {
@@ -80,7 +83,12 @@ export const stay = () => {}
 
 /** One request at a time. Only active operations schedule another read, even after leaving the tab. */
 export function createStore(navigate: () => void, home: () => void, catalog: Catalog) {
-  let state: State = { selection: new Set(), compare: readCompare(), link: false }
+  const comparePref = createPreferenceField({
+    key: COMPARE,
+    codec: compareCodec,
+    onWriteFailure: 'temporary',
+  })
+  let state: State = { selection: new Set(), compare: comparePref.getSnapshot(), link: false }
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let current: AbortController | undefined
@@ -143,15 +151,16 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
     listeners.add(notify)
     return () => { listeners.delete(notify) }
   }
+  const stopCompareSync = comparePref.subscribe(() => {
+    const nextCompare = comparePref.getSnapshot()
+    if (!disposed && state.compare !== nextCompare) publish({ compare: nextCompare })
+  })
   return {
     read: () => state, subscribe, refresh, request,
     select(selection: ReadonlySet<string>) { publish({ selection }) },
     compare(compare: boolean) {
-      publish({ compare })
-      try {
-        if (compare) localStorage.removeItem(COMPARE)
-        else localStorage.setItem(COMPARE, 'off')
-      } catch { /* Keep the choice in memory. */ }
+      comparePref.set(compare)
+      if (!disposed && state.compare !== compare) publish({ compare })
     },
     link(link: boolean) {
       if (link === state.link) return
@@ -231,6 +240,8 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
     },
     dispose() {
       disposed = true
+      stopCompareSync()
+      comparePref.dispose()
       clearTimeout(timer)
       current?.abort()
       reveal = undefined

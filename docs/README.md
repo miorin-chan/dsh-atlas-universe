@@ -54,9 +54,9 @@ node tools/dsh-release/cli.mts catalog --check
 
 增强搜索通过 `packageTag(name)` 在标题旁显示平台图标和「实验性」标签，通过 `workflowBadge(name, title)` 在行尾显示风车。
 配置核对安装项时通过 `atlasUniverse.workflowBadge(name, title)` 一次取得该包的图标、标签和风车。
-原生 `plugins.detail.badge` 只在插件包详情页显示，图标旁写出名称。
-DSH 没有设备和操作系统图标，因此自绘在 [platform-icon.tsx](../src/client/platform-icon.tsx) 中。
-配置插件有一份相同的文件，需要一起修改。
+原生 `plugins.detail.badge` 只在插件包详情页显示，图标旁写出名称。DSH 没有设备和操作系统图标，
+因此由 [`@miorin/dsh-client-micro-ui/platform-icon`](../../../packages/dsh-client-micro-ui/src/platform-icon.tsx)
+统一提供，与配置插件共用同一实现。
 未命中的包不占位置。
 
 万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。
