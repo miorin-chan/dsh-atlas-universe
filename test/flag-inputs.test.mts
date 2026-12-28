@@ -6,7 +6,7 @@ import test, { type TestContext } from 'node:test'
 import { readPluginFlags } from '../scripts/discovery-inputs.mts'
 
 const text = { en: 'Change', zh: '变化', ja: '変更', de: 'Änderung', es: 'Cambio', fr: 'Changement', pt: 'Mudança', ru: 'Изменение' }
-const flags = { significantWorkflowChange: text }
+const flags = { workflowImpact: text }
 
 function workspace(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'atlas-flags-'))
@@ -32,9 +32,10 @@ test('collect only package flags from settings, independent of catalog membershi
   plugin('dsh-silent')
   plugin('dsh-ordinary')({})
   plugin('dsh-empty')({ flags: {} })
-  const other = { significantWorkflowChange: { ...text, zh: '另一条说明' } }
+  const other = { workflowImpact: { ...text, zh: '另一条说明' }, experimental: true }
   plugin('dsh-alpha')({ flags: other })
-  assert.deepEqual([...readPluginFlags(root)], [['alpha', other], ['zulu', flags]])
+  plugin('dsh-beta')({ flags: { experimental: true } })
+  assert.deepEqual([...readPluginFlags(root)], [['alpha', other], ['beta', { experimental: true }], ['zulu', flags]])
 })
 
 test('reject flags under the wrong package identity', t => {
@@ -51,12 +52,14 @@ test('report the source file and the invalid field instead of falling back to an
     ['owner', { flags, owner: '@miorin/dsh-another' }],
     ['flags', { flags: true }],
     ['unknown', { flags: { unknown: text } }],
-    ['significantWorkflowChange', { flags: { significantWorkflowChange: true } }],
-    ['fr', { flags: { significantWorkflowChange: { ...text, fr: undefined } } }],
-    ['zh', { flags: { significantWorkflowChange: { ...text, zh: ' \n' } } }],
-    ['ja', { flags: { significantWorkflowChange: { ...text, ja: 1 } } }],
-    ['ru', { flags: { significantWorkflowChange: { ...text, ru: text.en } } }],
-    ['it', { flags: { significantWorkflowChange: { ...text, it: 'Cambio' } } }],
+    ['experimental', { flags: { experimental: false } }],
+    ['experimental', { flags: { ...flags, experimental: 'true' } }],
+    ['workflowImpact', { flags: { workflowImpact: true } }],
+    ['fr', { flags: { workflowImpact: { ...text, fr: undefined } } }],
+    ['zh', { flags: { workflowImpact: { ...text, zh: ' \n' } } }],
+    ['ja', { flags: { workflowImpact: { ...text, ja: 1 } } }],
+    ['ru', { flags: { workflowImpact: { ...text, ru: text.en } } }],
+    ['it', { flags: { workflowImpact: { ...text, it: 'Cambio' } } }],
   ] as const) {
     save(data)
     assert.throws(() => readPluginFlags(root), (error: Error) => {

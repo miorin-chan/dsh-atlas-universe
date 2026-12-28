@@ -13,9 +13,10 @@ const explanation = z.record(z.enum(locales), z.string().trim().min(1)).superRef
   }
 })
 
-// The presence of a flag is the opt-in. Its value explains the effect in every locale.
+// Maturity and changes to everyday use are independent. Omit flags that do not apply.
 const pluginFlags = z.strictObject({
-  significantWorkflowChange: explanation.optional(),
+  workflowImpact: explanation.optional(),
+  experimental: z.literal(true).optional(),
 })
 
 function readJson(path: string) {

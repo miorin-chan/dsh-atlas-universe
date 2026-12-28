@@ -6,7 +6,7 @@ import type { Text } from './labels.js'
 import { Exceptions, exceptions, groupOf, groups, groupTitle, isNotable, memberTitle, versions, type GroupKey } from './members.js'
 import { artwork, Card, Facts, Group, Message } from './parts.js'
 import { selectable, type Store } from './store.js'
-import { workflowBadge } from './workflow-badge.js'
+import { packageTag, workflowBadge } from './workflow-badge.js'
 
 export interface Props {
   store: Store
@@ -47,7 +47,7 @@ function MemberCard({ member: m, store, t, locale, about, openPackage, canApply,
   // A failed lookup can be repeated beside retained results. Every other lookup waits for the list to settle.
   const lookup = snapshot?.phase !== 'idle' || m.skip ? undefined : key === 'error' ? 'retry'
     : readOnly ? undefined : key === 'recovery' && !m.ticket ? 'recover' : key === 'other' ? 'one' : undefined
-  return <Card name={m.name} icon={artwork(m.name, m.icon)} title={label} focus={focus}
+  return <Card name={m.name} locale={locale} icon={artwork(m.name, m.icon)} title={label} focus={focus}
     note={versions(m.recovery ? '' : m.version, m.target)} description={reasonFor(m, t) || about.get(m.name)?.description}
     tags={<><Exceptions member={m} t={t} />{!m.enabled && !m.recovery && <Tag tone="neutral">{t('off')}</Tag>}</>}
     open={m.recovery && !link ? undefined : () => openPackage(m.name)}
@@ -76,6 +76,9 @@ function Confirm({ review, close, t, locale, store }: Pick<Props, 'store' | 't' 
   const rollback = members.some(m => m.direction === 'rollback')
   const restore = members.some(m => m.direction === 'restore')
   const registry = members.every(m => m.registry === members[0]?.registry) ? members[0]?.registry : undefined
+  const heading = (m: Member) => <span className="uv-heading">
+    <span className="uv-title">{memberTitle(m, locale)}</span>{packageTag(m.name, locale)}
+  </span>
   const [rolled, setRolled] = useState(false)
   const [restored, setRestored] = useState(false)
   const [listing, setListing] = useState(false)
@@ -96,7 +99,7 @@ function Confirm({ review, close, t, locale, store }: Pick<Props, 'store' | 't' 
       const list = members.filter(m => m.direction === direction)
       return !!list.length && <Group key={direction} title={t(direction)} count={list.length}>
         <ul className="uv-changes">{list.map(m => <li key={m.name}>
-          <span className="uv-title">{memberTitle(m, locale)}</span>{versions(m.recovery ? '' : m.version, m.target)}
+          {heading(m)}{versions(m.recovery ? '' : m.version, m.target)}
           <small>{m.name} · {t(m.enabled ? 'on' : 'off')}{!registry && m.registry && ` · ${m.registry}`}</small>
         </li>)}</ul>
         {direction === 'rollback' && <>
@@ -108,7 +111,7 @@ function Confirm({ review, close, t, locale, store }: Pick<Props, 'store' | 't' 
     })}
     <p className="uv-note">{t('preserve')}</p>
     {!!others.length && <Group title={t('unchanged')} count={others.length} open={listing} toggle={() => setListing(!listing)}>
-      <ul className="uv-changes">{others.map(m => <li key={m.name}><span className="uv-title">{memberTitle(m, locale)}</span><small>{
+      <ul className="uv-changes">{others.map(m => <li key={m.name}>{heading(m)}<small>{
         [...m.skip ? [t(m.skip)] : [], ...exceptions(m).map(([, key]) => t(key)), ...m.enabled ? [] : [t('off')]].join(' · ') || t(m.check === 'aligned' ? 'aligned' : 'other')
       }</small></li>)}</ul>
     </Group>}
@@ -122,7 +125,7 @@ function Results({ snapshot, locale, t }: Pick<Props, 'locale' | 't'> & { snapsh
   return <Group title={t('results')} count={snapshot.steps.length}>
     <ul className="uv-list">{snapshot.steps.map(s => {
       const member = snapshot.members.find(m => m.name === s.name)
-      return <Card key={s.name} name={s.name} icon={artwork(s.name, member?.icon)} title={member ? memberTitle(member, locale) : s.name}
+      return <Card key={s.name} name={s.name} locale={locale} icon={artwork(s.name, member?.icon)} title={member ? memberTitle(member, locale) : s.name}
         note={versions(s.from, s.to)} action={<Tag tone={outcomes[s.outcome]}>{t(s.outcome)}</Tag>}
         unfolding={s.detail && s.outcome !== 'done' && s.outcome !== 'restart' ? { toggle: () => {}, body: <pre className="uv-diagnostic" data-uv-diagnostic="">{s.detail}</pre> } : undefined}
         description={[t(s.direction), member && s.outcome === 'done' && t(member.enabled ? 'on' : 'off')].filter(Boolean).join(' · ')} />

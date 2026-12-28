@@ -7,7 +7,7 @@ import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
-import { workflowId } from '../lib/workflow.js'
+import { workflowId } from '../lib/package-flags.js'
 import { workflowNotice } from '../lib/workflow-notes.js'
 import type { Member } from '../lib/protocol.js'
 import { starterRoutes, surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
@@ -25,7 +25,7 @@ import { Status } from './status.js'
 import type { Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
-import { workflowBadge, WorkflowTag } from './workflow-badge.js'
+import { packageTag, workflowBadge, WorkflowTag } from './workflow-badge.js'
 
 const self = '@miorin/dsh-atlas-universe'
 const PROFILE = '@miorin/dsh-atlas-profile'
@@ -181,6 +181,7 @@ function Preview({ entry, member, lookup, close, props }: {
   return <Modal open title={entry.title} closeLabel={t('close')} onClose={close} className="uv-dialog" contentClassName="uv-scroll" footer={actions}>
     <div className="uv-intro"><Artwork src={entry.icon} /><div>
       <p>{entry.description}</p><Tag>{entry.category}</Tag><Tag tone="neutral">{t(entry.status)}</Tag>
+      {packageTag(entry.name, locale)}
       {notice && <WorkflowTag label={notice.label} />}
     </div></div>
     {notice && notice.text !== entry.description && <Message>{notice.text}</Message>}
@@ -339,7 +340,7 @@ function Home({ props, catalog, wide, start, startable: tell, starters: room, as
     const member = installed.get(entry.name), unfolding = unfold(entry.name, where)
     const places = members.has(entry.name) ? entry.surfaces : NOWHERE
     const primary = surface && surface !== 'none' && places.includes(surface) ? surface : places.find(s => s !== 'none')
-    return <Card key={entry.name} name={entry.name} icon={entry.icon} title={entry.title} description={entry.description}
+    return <Card key={entry.name} name={entry.name} locale={locale} icon={entry.icon} title={entry.title} description={entry.description}
       // A shortcut for the mouse, inside the button that opens the row. The map and the filter offer the same to the keyboard.
       note={primary && <span className="uv-where" onClick={link ? undefined : event => { event.stopPropagation(); locate(primary) }}>{sLabels[primary]}</span>}
       tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry, unfolding)} unfolding={unfolding}
@@ -426,7 +427,7 @@ function Home({ props, catalog, wide, start, startable: tell, starters: room, as
   const request = { query, state, topic: category, lead, catalog: enhanced, children: page } as const
   return search
     ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
-      workflowBadge={(name, title) => workflowBadge(name, title, locale)}
+      packageTag={name => packageTag(name, locale)} workflowBadge={(name, title) => workflowBadge(name, title, locale)}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
       openPackage={openPackage} unfold={name => unfold(name, 'found')} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
     : <BasicSearch {...request} others={others} feedback={feedback} rows={entries => rows(entries, undefined, 'found')}

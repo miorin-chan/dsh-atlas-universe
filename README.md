@@ -27,6 +27,9 @@ The pinwheel marks plugins whose default settings significantly change what happ
 Hover over, focus or tap the icon, or select **Heads up** beside the title in plugin details.
 The installation preview shows the explanation directly.
 
+**Experimental** marks plugins whose features and controls may still change.
+Search for `Experimental` to find them.
+
 - Enable the updated **Plugin search** for a switch on every installed row,
   and a way to uninstall disabled third-party plugins there.
   It also searches components and aliases, and adds statuses to **Filter**.

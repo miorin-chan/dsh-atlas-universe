@@ -1,6 +1,7 @@
 import { IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, PluginArtworkDefault, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { icons } from './discovery-icons.js'
+import { packageTag } from './workflow-badge.js'
 
 /** Prefer the installed icon. Uninstalled series members use the offline copy. Remote images are never loaded. */
 export function artwork(name: string, installed?: string): string | undefined {
@@ -34,8 +35,8 @@ export interface Unfolding { expanded?: boolean; toggle: () => void; body: React
  * One card for every list. The whole row unfolds or opens details, and the trailing slot holds the one action that fits.
  * A card without `open` has nowhere to go, but can still be the target of a jump.
  */
-export function Card({ name, icon, title, note, tags, description, lead, badge, action, open, unfolding, focus }: {
-  name: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
+export function Card({ name, locale, icon, title, note, tags, description, lead, badge, action, open, unfolding, focus }: {
+  name: string; locale: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
   lead?: ReactNode; badge?: ReactNode; action?: ReactNode; open?: () => void; unfolding?: Unfolding; focus?: { linked?: boolean; unfold?: boolean }
 }) {
   const head = useRef<HTMLElement>(null)
@@ -54,7 +55,8 @@ export function Card({ name, icon, title, note, tags, description, lead, badge, 
     <span className="uv-copy">
       <span className="uv-heading"><span className="uv-title">{title}</span>
         {unfolding?.expanded !== undefined && <span className="uv-chevron" aria-hidden="true">
-          <IconChevronRightOutlineRegular size={12} className={unfolding.expanded ? 'uv-lowered' : undefined} /></span>}{note}{tags}</span>
+          <IconChevronRightOutlineRegular size={12} className={unfolding.expanded ? 'uv-lowered' : undefined} /></span>}
+        {packageTag(name, locale)}{note}{tags}</span>
       {description && <span className="uv-description">{description}</span>}
     </span>
   </>

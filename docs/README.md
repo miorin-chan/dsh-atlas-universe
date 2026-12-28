@@ -22,27 +22,32 @@ node scripts/generate-discovery.mts --check
 
 ### 插件须知
 
-符合[判断标准](../DESIGN.md#插件须知)的插件在自己的 `atlas/settings.json` 顶层添加 `flags`，与 `owner` 和 `items` 并列。
-`flags.significantWorkflowChange` 的值直接放 `en zh ja de es fr pt ru` 八种语言的说明。
-提供这组文字即显示风车。撤下提醒时删除这个键，保留原设置项和偏好。
-增删标志或修改译文后都要重新生成目录。
+各插件在自己的 `atlas/settings.json` 顶层声明 `flags`，与 `owner` 和 `items` 并列。
+两个标志可以分开或同时使用。
 
-万物统一提供[「须知」的八语标题](../src/lib/workflow-notes.ts)。
-说明和插件简介相同时也要写全八语，生成时自动复用相同的字符串。
-设置声明仍随插件打包。配置插件忽略包级标志，内置设置目录也省去这部分文字。
+- 符合[须知标准](../DESIGN.md#插件须知)时，把 `en zh ja de es fr pt ru` 八语说明直接填入 `flags.workflowImpact`。
+  提供这组文字即显示风车。与插件简介相同的说明也要写全八语，生成时自动复用相同的字符串。
+- 仍在试验阶段的插件声明 `flags.experimental: true`，显示[「实验性」标签](../DESIGN.md#实验性标签)。
+  万物统一提供[两种标志的八语标题](../src/lib/workflow-notes.ts)。
+
+撤下标志时删除对应的键，保留原设置项和偏好。
+增删标志或修改译文后都要重新生成目录。设置声明仍随插件打包。
+配置插件忽略包级标志，内置设置目录也省去它们。
 
 [收集脚本](../scripts/discovery-inputs.mts)读取同级 `dsh-*` 仓库的设置声明，核对版本 `1`、目录名、包名和 `owner`。
-遇到未知标志、缺译、空白、英文占位或多余语言时，生成会在写入前停止并指出来源。
+遇到未知标志、错误的标志值、缺译、空白、英文占位或多余语言时，生成会在写入前停止并指出来源。
 系列外插件也可声明提醒，安装和版本维护范围仍由成员清单决定。
 
 [生成脚本](../scripts/generate-discovery.mts)写出两份数据。
-入口使用[标识清单](../src/lib/workflow-ids.ts)按完整包名匹配。
+入口使用[标识清单](../src/lib/flag-ids.ts)按完整包名分别匹配两种标志。
 [离线正文](../src/lib/discovery-data.ts)随页面按需加载，无需启用目标插件。
 
 ### 与搜索和配置联动
 
-万物向增强搜索和配置提供 `workflowBadge(name, title)`，按完整包名返回独立按钮或 `null`。
-原生 `plugins.detail.badge` 仅在插件包详情页显示文字标签。
+增强搜索通过 `packageTag(name)` 在标题旁显示只读标签，通过 `workflowBadge(name, title)` 在行尾显示风车。
+配置核对安装项时通过 `atlasUniverse.workflowBadge(name, title)` 一次取得该包的标签和风车。
+原生 `plugins.detail.badge` 只在插件包详情页显示文字标签。
+未命中的包不占位置。
 
 万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。
 地图、搜索框、「筛选」菜单、视图和它们的状态都由万物持有，因此有没有插件搜索，页面布局都相同。

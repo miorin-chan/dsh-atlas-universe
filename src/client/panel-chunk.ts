@@ -6,5 +6,5 @@
 
 export { discover } from '../lib/discovery.js'
 export { Browser } from './browser.js'
-export { WorkflowBadge } from './workflow-badge.js'
+export { PackageBadges } from './workflow-badge.js'
 export { LABELS } from './labels.js'

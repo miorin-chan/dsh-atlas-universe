@@ -3,9 +3,9 @@ import test from 'node:test'
 import { members, protectedServices } from '../lib/catalog.js'
 import { discover, matches } from '../lib/discovery.js'
 import { workflowText } from '../lib/discovery-data.js'
-import { workflowId } from '../lib/workflow.js'
-import { workflowIds } from '../lib/workflow-ids.js'
-import { workflowNotice } from '../lib/workflow-notes.js'
+import { isExperimental, workflowId } from '../lib/package-flags.js'
+import { experimentalIds, workflowIds } from '../lib/flag-ids.js'
+import { experimentalLabel, workflowNotice } from '../lib/workflow-notes.js'
 
 const languages = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru']
 const get = (language: string, id: string) => {
@@ -56,6 +56,28 @@ test('workflow notices follow exact package names independently of version manag
     }
     assert.deepEqual(workflowNotice(id, 'ZH_Hant'), workflowNotice(id, 'zh'))
     assert.deepEqual(workflowNotice(id, 'unknown'), workflowNotice(id, 'en'))
+  }
+})
+
+test('only the two behavior tree packages are experimental and neither has a workflow notice', () => {
+  assert.deepEqual(experimentalIds, ['behavior-tree', 'the-harness'])
+  for (const id of experimentalIds) {
+    const name = `@miorin/dsh-${id}`
+    assert.ok(isExperimental(name))
+    assert.equal(workflowId(name), undefined)
+    assert.ok(!isExperimental(`@other/dsh-${id}`))
+    assert.ok(!isExperimental(`${name}@latest`))
+  }
+  assert.ok(!isExperimental('@miorin/dsh-acp-agents'))
+})
+
+test('the experimental label finds both plugins across languages', () => {
+  const entries = discover('en')
+  for (const language of languages) {
+    const label = experimentalLabel[language]
+    assert.ok(label.trim())
+    assert.deepEqual(entries.filter(row => matches(row, label)).map(row => row.name).sort(),
+      experimentalIds.map(id => `@miorin/dsh-${id}`))
   }
 })
 

@@ -1,5 +1,7 @@
 import { metadata, prefix, type Language } from './discovery-data.js'
+import { isExperimental } from './package-flags.js'
 import { langOf, SURFACE_LABELS, surfacesOf, type SurfaceId } from './surfaces.js'
+import { experimentalLabel } from './workflow-notes.js'
 
 export interface DiscoveryEntry {
   name: string
@@ -8,6 +10,7 @@ export interface DiscoveryEntry {
   category: string
   surfaces: readonly SurfaceId[]
   keywords: readonly string[]
+  tagLabels?: readonly string[]
   suggestion?: string
 }
 
@@ -194,6 +197,7 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'plugin-search': ['搜索插件', '查找插件', 'find plugins'],
 }
 
+const experimentalLabels = [...new Set(Object.values(experimentalLabel))]
 const items = categories.flatMap(({ title, ids }) => ids.map(id => {
   const labels = suggestions[id], surfaces = surfacesOf(id)
   const keywords = Array.from(new Set([
@@ -209,6 +213,7 @@ export function discover(locale: string): readonly DiscoveryEntry[] {
     const [title, description] = metadata[id][language]
     return {
       name: prefix + id, title, description, category: category[language], surfaces, keywords,
+      ...(isExperimental(prefix + id) && { tagLabels: experimentalLabels }),
       ...(labels && { suggestion: labels[language] }),
     }
   })
@@ -221,6 +226,7 @@ export function matches(entry: DiscoveryEntry, query: string): boolean {
   if (!search) return true
   const text = normalize([
     entry.name, entry.title, entry.description, entry.category, entry.suggestion, ...entry.keywords,
+    ...(entry.tagLabels ?? []),
   ].join('\n'))
   return search.split(/\s+/).every(term => text.includes(term))
 }

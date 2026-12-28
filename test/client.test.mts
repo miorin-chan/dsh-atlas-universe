@@ -234,6 +234,8 @@ test('neither startup nor a link to a plugin loads the page and the offline cata
 })
 
 const fbcc = '@miorin/dsh-file-based-context-continuation'
+const behaviorTree = '@miorin/dsh-behavior-tree'
+const harness = '@miorin/dsh-the-harness'
 
 test('workflow notices in native details and Profile are package-level, offline and reactive before opening Universe', async context => {
   let tree
@@ -262,6 +264,39 @@ test('workflow notices in native details and Profile are package-level, offline 
   assert.equal(buttons()[1].props['aria-label'], 'Heads up · FBCC')
   assert.deepEqual(loadedChunks, ['client.panel.js'])
   assert.deepEqual(ui.requests, [])
+})
+
+test('experimental tags in native details and Profile load independently of workflow notices', async context => {
+  let tree
+  context.after(() => act(async () => tree?.unmount()))
+  const { plugin, loadedChunks } = load(), ui = mount(context, base, { plugin })
+  const Detail = ui.slots.get('plugins.detail.badge').component
+  const subject = (kind, name) => h(Detail, { subject: { kind, pkg: { name } } })
+  await act(async () => { tree = create(h('section', {}, subject('row', harness), subject('bundle', '@other/dsh-behavior-tree'))) })
+  assert.deepEqual(loadedChunks, [])
+  await act(async () => { tree.update(h('section', {}, subject('bundle', harness), ui.api.workflowBadge(behaviorTree, 'Tree'))) })
+  await act(async () => { await settle() })
+  const labels = () => tree.root.findAllByType(primitives.Tag).map(text)
+  assert.deepEqual(labels(), ['实验性', '实验性'])
+  assert.equal(tree.root.findAllByType('button').length, 0)
+  assert.equal(tree.root.findAllByType(primitives.Tooltip).length, 0)
+  await act(async () => ui.ctx.locale.setLocale('en'))
+  assert.deepEqual(labels(), ['Experimental', 'Experimental'])
+  assert.deepEqual(loadedChunks, ['client.panel.js'])
+  assert.deepEqual(ui.requests, [])
+})
+
+test('experimental tags appear in installed and missing headings and once in the offline preview', async context => {
+  const ui = mount(context, { ...base, members: [row(behaviorTree)] })
+  await ui.render()
+  const marked = ui.cards().filter(card => card.findByProps({ className: 'uv-heading' })
+    .findAllByType(primitives.Tag).some(tag => text(tag) === '实验性'))
+  assert.deepEqual(marked.map(card => card.props['data-package']).sort(), [behaviorTree, harness])
+  await ui.open(harness)
+  const dialog = ui.all('dialog')[0]
+  assert.equal(dialog.findAllByType(primitives.Tag).filter(tag => text(tag) === '实验性').length, 1)
+  assert.doesNotMatch(text(dialog), /须知/)
+  assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
 test('workflow notices stay separate from switch and row, with full impact visible before install', async context => {
@@ -794,6 +829,9 @@ test('the search service answers the one field with its own results, statuses an
   assert.equal(entry(pkg).installed, true)
   assert.ok(props.workflowBadge(fbcc, 'FBCC'))
   assert.equal(props.workflowBadge(draft, 'Draft'), null)
+  assert.equal(props.workflowBadge(harness, 'Harness'), null)
+  assert.ok(props.packageTag(harness))
+  assert.equal(props.packageTag(draft), null)
 
   await ui.choose('本地')
   assert.equal(props.state, 'local')

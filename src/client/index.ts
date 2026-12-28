@@ -16,7 +16,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { createElement, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { TAB } from '../lib/protocol.js'
-import { workflowId, type WorkflowId } from '../lib/workflow.js'
+import { isExperimental, workflowId } from '../lib/package-flags.js'
 import type { Session } from './browser.js'
 import type { Key } from './labels.js'
 import { createLazyPart, LazyPanel, type PanelFile } from './lazy-panel.js'
@@ -101,15 +101,14 @@ export function apply(ctx: Context) {
   const subscribeLocale = (notify: () => void) => ctx.locale.subscribe(notify)
   const getLocale = () => ctx.locale.getSnapshot()
   // Native details and Profile can open before the tab. Only matching packages need the dictionaries.
-  function Notice({ id, title }: { id: WorkflowId; title?: string }) {
+  function Notice({ name, title }: { name: string; title?: string }) {
     const locale = useSyncExternalStore(subscribeLocale, getLocale)
     const state = useSyncExternalStore(panel.subscribe, panel.getSnapshot)
     useEffect(() => { void panel.load() }, [])
-    return state.status === 'ready' ? createElement(state.part.WorkflowBadge, { id, title, locale: locale.active }) : null
+    return state.status === 'ready' ? createElement(state.part.PackageBadges, { name, title, locale: locale.active }) : null
   }
   function workflowBadge(name: string, title?: string) {
-    const id = workflowId(name)
-    return id ? createElement(Notice, { id, title }) : null
+    return workflowId(name) || isExperimental(name) ? createElement(Notice, { name, title }) : null
   }
   ctx.provide('atlasUniverse', { ...store.service, workflowBadge })
   ctx.effect(() => ctx.slots.inject('plugins.detail.badge', () => ctx.slots.register({
