@@ -48,7 +48,7 @@ export const SURFACE_LABELS: Readonly<Record<SurfaceId, Labels>> = {
   },
 }
 
-const langOf = (locale: string): Language => {
+export const langOf = (locale: string): Language => {
   const base = locale.toLowerCase().split(/[-_]/, 1)[0]
   return locales.find(code => code === base) ?? 'en'
 }

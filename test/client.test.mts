@@ -18,6 +18,7 @@ const primitives = new Proxy({
   Button: ({ variant, size, icon, ...props }) => h('button', props),
   Input: ({ icon, className, ...props }) => h('input', props),
   Tag: ({ tone, ...props }) => h('span', props),
+  Tooltip: ({ label, openOnClick, children }) => h('span', { 'data-tooltip': label, 'data-pin': openOnClick }, children),
   StateDot: () => null,
   Checkbox: ({ checked, disabled, label, onChange }) => h('label', {},
     h('input', { type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), label),
@@ -229,6 +230,55 @@ test('neither startup nor a link to a plugin loads the page and the offline cata
   await ui.api.refresh()
   assert.deepEqual(loadedChunks, ['client.panel.js'])
   assert.ok(ui.api.suggestions('zh').length)
+})
+
+const fbcc = '@miorin/dsh-file-based-context-continuation'
+
+test('workflow notices in native details and Profile are package-level, offline and reactive before opening Universe', async context => {
+  let tree
+  context.after(() => act(async () => tree?.unmount()))
+  const { plugin, loadedChunks } = load(), ui = mount(context, base, { plugin })
+  const Detail = ui.slots.get('plugins.detail.badge').component
+  const subject = (kind, name) => h(Detail, { subject: { kind, pkg: { name } } })
+  await act(async () => { tree = create(h('section', {}, subject('item', fbcc), subject('row', fbcc), subject('bundle', draft))) })
+  assert.ok(!tree.root.findAllByType('button').length)
+  assert.deepEqual(loadedChunks, [])
+  assert.equal(ui.api.workflowBadge('@other/dsh-file-based-context-continuation', 'FBCC'), null)
+  await act(async () => { tree.update(h('section', {}, subject('bundle', fbcc), ui.api.workflowBadge(fbcc, 'FBCC'))) })
+  await act(async () => { await settle() })
+  const buttons = () => tree.root.findAllByType('button')
+  assert.equal(text(buttons()[0]), '工作方式变化')
+  assert.equal(buttons()[1].props['aria-label'], '工作方式变化 · FBCC')
+  const tips = tree.root.findAllByProps({ 'data-pin': true })
+  assert.equal(tips.length, 2)
+  for (const node of tips) {
+    assert.match(node.props['data-tooltip'], /tasks\/.*归档.*设置/)
+  }
+  await act(async () => ui.ctx.locale.setLocale('en'))
+  assert.equal(text(buttons()[0]), 'Workflow change')
+  assert.deepEqual(loadedChunks, ['client.panel.js'])
+  assert.deepEqual(ui.requests, [])
+})
+
+test('workflow notices stay separate from switch and row, with full impact visible before install', async context => {
+  const ui = mount(context, { ...base, members: [row(draft)] })
+  ui.bundles.push({ name: fbcc, installed: true, enabled: false, meta: { title: { zh: 'FBCC' } } })
+  await ui.render()
+  const badges = () => ui.all('button').filter(node => node.props['data-workflow'])
+  assert.ok(badges().some(node => node.props['data-workflow'] === 'session-rewind'))
+  assert.equal(ui.all('span').filter(node => node.props.className === 'uv-action')
+    .flatMap(node => node.findAllByType('button')).filter(node => node.props['data-workflow']).length, badges().length)
+  await ui.open('@miorin/dsh-session-rewind')
+  assert.match(text(ui.all('dialog')[0]), /工作方式变化.*自动归档原会话.*查询安装版本/)
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  await ui.open('@miorin/dsh-auto-pin-session')
+  const preview = text(ui.all('dialog')[0])
+  assert.match(preview, /工作方式变化/)
+  assert.equal(preview.match(/首条消息/g)?.length, 1, 'the summary already explains the change')
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  await ui.show('others')
+  assert.deepEqual(badges().map(node => node.props['aria-label']), ['工作方式变化 · FBCC'])
+  assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
 test('idle, check, stop and polling only until idle, no remote icon loads or skipped actions', async context => {
@@ -734,6 +784,8 @@ test('the search service answers the one field with its own results, statuses an
   const entry = name => props.catalog.find(item => item.name === name)
   assert.ok(entry(history).installed && entry(history).keywords.includes('会话整理') && entry(history).category)
   assert.equal(entry(pkg).installed, true)
+  assert.ok(props.workflowBadge(fbcc, 'FBCC'))
+  assert.equal(props.workflowBadge(draft, 'Draft'), null)
 
   await ui.choose('本地')
   assert.equal(props.state, 'local')

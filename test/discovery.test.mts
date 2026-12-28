@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { members, protectedServices } from '../lib/catalog.js'
 import { discover, matches } from '../lib/discovery.js'
+import { workflowId } from '../lib/workflow.js'
+import { workflowNotice } from '../lib/workflow-notes.js'
 
 const languages = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'pt', 'ru']
 const get = (language: string, id: string) => {
@@ -30,6 +32,25 @@ test('each language covers the exact reviewed catalog once with localized catego
   assert.equal(get('ja', 'claudelike-ui').title, 'Claude 風 UI スキン')
   assert.match(get('ja', 'claudelike-ui').description, /配色/)
   assert.deepEqual(discover('unknown'), discover('en'))
+})
+
+test('workflow notices follow exact package names independently of version management in every locale', () => {
+  const fbcc = '@miorin/dsh-file-based-context-continuation'
+  assert.ok(!members.has(fbcc))
+  assert.equal(workflowId(fbcc), 'file-based-context-continuation')
+  for (const name of ['@other/dsh-session-rewind', '@miorin/dsh-constructor', `${fbcc}@latest`, '@miorin/dsh-session-draft']) {
+    assert.equal(workflowId(name), undefined)
+  }
+  for (const name of [...members, fbcc, '@miorin/dsh-desktop-input']) {
+    const id = workflowId(name)
+    if (!id) continue
+    for (const locale of languages) {
+      const { label, text } = workflowNotice(id, locale)
+      assert.ok(label.trim() && text.trim(), `${name} ${locale}`)
+    }
+    assert.deepEqual(workflowNotice(id, 'ZH_Hant'), workflowNotice(id, 'zh'))
+    assert.deepEqual(workflowNotice(id, 'unknown'), workflowNotice(id, 'en'))
+  }
 })
 
 test('the search enhancement points to Universe in every locale', () => {

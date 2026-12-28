@@ -1,5 +1,5 @@
-import { locales, metadata, prefix, type Language } from './discovery-data.js'
-import { SURFACE_LABELS, surfacesOf, type SurfaceId } from './surfaces.js'
+import { metadata, prefix, type Language } from './discovery-data.js'
+import { langOf, SURFACE_LABELS, surfacesOf, type SurfaceId } from './surfaces.js'
 
 export interface DiscoveryEntry {
   name: string
@@ -204,8 +204,7 @@ const items = categories.flatMap(({ title, ids }) => ids.map(id => {
 }))
 
 export function discover(locale: string): readonly DiscoveryEntry[] {
-  const base = locale.toLowerCase().split(/[-_]/, 1)[0]
-  const language = locales.find(code => code === base) ?? 'en'
+  const language = langOf(locale)
   return items.map(({ id, category, surfaces, keywords, labels }) => {
     const [title, description] = metadata[id][language]
     return {

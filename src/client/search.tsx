@@ -39,6 +39,7 @@ export interface SearchExtension {
     openDiscovery: (name: string) => void
     /** The end of a row for a series member that is not installed. */
     offer: (name: string) => ReactNode
+    workflowBadge: (name: string, title: string) => ReactNode
     useRemoteAccess: PropsRuntime<'plugins.tab'>['useRemoteAccess']
     busy: boolean
   }>

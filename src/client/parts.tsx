@@ -34,9 +34,9 @@ export interface Unfolding { expanded?: boolean; toggle: () => void; body: React
  * One card for every list. The whole row unfolds or opens details, and the trailing slot holds the one action that fits.
  * A card without `open` has nowhere to go, but can still be the target of a jump.
  */
-export function Card({ name, icon, title, note, tags, description, lead, action, open, unfolding, focus }: {
+export function Card({ name, icon, title, note, tags, description, lead, badge, action, open, unfolding, focus }: {
   name: string; icon?: string; title: string; note?: ReactNode; tags?: ReactNode; description?: string
-  lead?: ReactNode; action?: ReactNode; open?: () => void; unfolding?: Unfolding; focus?: { linked?: boolean; unfold?: boolean }
+  lead?: ReactNode; badge?: ReactNode; action?: ReactNode; open?: () => void; unfolding?: Unfolding; focus?: { linked?: boolean; unfold?: boolean }
 }) {
   const head = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -63,7 +63,7 @@ export function Card({ name, icon, title, note, tags, description, lead, action,
     {open ? <button type="button" className="uv-open" data-package={name} ref={head as RefObject<HTMLButtonElement | null>}
       aria-expanded={unfolding?.expanded} onClick={open}>{content}</button>
       : <span className="uv-static" data-package={name} ref={head} tabIndex={focus && -1}>{content}</span>}
-    {action && <span className="uv-action">{action}</span>}
+    {(badge || action) && <span className="uv-action">{badge}{action}</span>}
   </div>{unfolding?.body}</li>
 }
 

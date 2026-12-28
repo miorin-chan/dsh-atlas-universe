@@ -10,12 +10,13 @@ import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+import type { PluginDetailProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-connection/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { createElement, useSyncExternalStore } from 'react'
+import { createElement, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { TAB } from '../lib/protocol.js'
+import { workflowId, type WorkflowId } from '../lib/workflow.js'
 import type { Session } from './browser.js'
 import type { Key } from './labels.js'
 import { createLazyPart, LazyPanel, type PanelFile } from './lazy-panel.js'
@@ -28,7 +29,7 @@ import { createStore, type Store } from './store.js'
 import { TAB_LABEL } from './tab-label.js'
 
 declare module '@deepseek-ai/cordis' {
-  interface Context { atlasUniverse: Store['service'] }
+  interface Context { atlasUniverse: Store['service'] & { workflowBadge(name: string, title: string): ReactNode } }
 }
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
@@ -90,7 +91,6 @@ export function apply(ctx: Context) {
     return () => { if (extension === value) update() }
   })
   ctx.effect(() => () => store.dispose())
-  ctx.provide('atlasUniverse', store.service)
   function refresh() {
     if (store.read().snapshot?.phase === 'idle' || store.read().disconnected) void store.refresh()
   }
@@ -100,6 +100,21 @@ export function apply(ctx: Context) {
   type Props = (PropsRuntime<'plugins.tab'> | PropsRuntime<'plugins.bundle.config'>) & { renderFactorySlot?: RenderFactory }
   const subscribeLocale = (notify: () => void) => ctx.locale.subscribe(notify)
   const getLocale = () => ctx.locale.getSnapshot()
+  // Native details and Profile can open before the tab. Only matching packages need the dictionaries.
+  function Notice({ id, title }: { id: WorkflowId; title?: string }) {
+    const locale = useSyncExternalStore(subscribeLocale, getLocale)
+    const state = useSyncExternalStore(panel.subscribe, panel.getSnapshot)
+    useEffect(() => { void panel.load() }, [])
+    return state.status === 'ready' ? createElement(state.part.WorkflowBadge, { id, title, locale: locale.active }) : null
+  }
+  function workflowBadge(name: string, title?: string) {
+    const id = workflowId(name)
+    return id ? createElement(Notice, { id, title }) : null
+  }
+  ctx.provide('atlasUniverse', { ...store.service, workflowBadge })
+  ctx.effect(() => ctx.slots.inject('plugins.detail.badge', () => ctx.slots.register({
+    name: 'plugins.detail.badge', id: PACKAGE,
+  }, ({ subject }: PluginDetailProps) => subject.kind === 'bundle' ? workflowBadge(subject.pkg.name) : null)))
   function Panel(props: Props) {
     const locale = useSyncExternalStore(subscribeLocale, getLocale)
     const search = useSyncExternalStore(subscribe, () => extension)

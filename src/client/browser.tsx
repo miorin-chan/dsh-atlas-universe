@@ -7,6 +7,8 @@ import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
+import { workflowId } from '../lib/workflow.js'
+import { workflowNotice } from '../lib/workflow-notes.js'
 import type { Member } from '../lib/protocol.js'
 import { starterRoutes, surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
 import { createPointer } from './dsh-map.js'
@@ -23,6 +25,7 @@ import { Status } from './status.js'
 import type { Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
+import { workflowBadge } from './workflow-badge.js'
 
 const self = '@miorin/dsh-atlas-universe'
 const PROFILE = '@miorin/dsh-atlas-profile'
@@ -165,6 +168,8 @@ function Preview({ entry, member, lookup, close, props }: {
   const { snapshot, disconnected, sending } = store.read()
   const failure = disconnected ? 'offline' : snapshot?.error
   const install = useInstall({ name: entry.name, store, locale, canInstall, lookup })
+  const id = workflowId(entry.name)
+  const notice = id && workflowNotice(id, locale)
   const ready = !failure && snapshot && (!member || snapshot.install?.name === entry.name)
   const actions = <>
     {member && !member.recovery && <Button variant="outline" onClick={() => { close(); openPackage(entry.name) }}>
@@ -176,7 +181,9 @@ function Preview({ entry, member, lookup, close, props }: {
   return <Modal open title={entry.title} closeLabel={t('close')} onClose={close} className="uv-dialog" contentClassName="uv-scroll" footer={actions}>
     <div className="uv-intro"><Artwork src={entry.icon} /><div>
       <p>{entry.description}</p><Tag>{entry.category}</Tag><Tag tone="neutral">{t(entry.status)}</Tag>
+      {notice && <Tag tone="warning">{notice.label}</Tag>}
     </div></div>
+    {notice && notice.text !== entry.description && <Message state="warning">{notice.text}</Message>}
     <Facts rows={[[t('package'), <code>{entry.name}</code>]]} />
     {failure ? <Message state="warning" role="alert">{t(failure === 'unavailable' ? 'offline' : failure)}</Message>
       : !snapshot ? <Message state="ongoing" role="status">{t('loading')}</Message>
@@ -335,7 +342,8 @@ function Home({ props, catalog, wide, start, startable: tell, starters: room, as
     return <Card key={entry.name} name={entry.name} icon={entry.icon} title={entry.title} description={entry.description}
       // A shortcut for the mouse, inside the button that opens the row. The map and the filter offer the same to the keyboard.
       note={primary && <span className="uv-where" onClick={link ? undefined : event => { event.stopPropagation(); locate(primary) }}>{sLabels[primary]}</span>}
-      tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry, unfolding)} unfolding={unfolding} action={trailing(entry, control)}
+      tags={member && !member.recovery && <Exceptions member={member} t={t} />} open={() => openEntry(entry, unfolding)} unfolding={unfolding}
+      badge={workflowBadge(entry.name, entry.title, locale)} action={trailing(entry, control)}
       focus={target?.name === entry.name ? target : undefined} />
   })}</ul>
   const feedback = list === null ? <div className="uv-alert" role="alert"><StateDot state="warning" /><span>{t('offline')}</span>
@@ -418,6 +426,7 @@ function Home({ props, catalog, wide, start, startable: tell, starters: room, as
   const request = { query, state, topic: category, lead, catalog: enhanced, children: page } as const
   return search
     ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
+      workflowBadge={(name, title) => workflowBadge(name, title, locale)}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
       openPackage={openPackage} unfold={name => unfold(name, 'found')} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
     : <BasicSearch {...request} others={others} feedback={feedback} rows={entries => rows(entries, undefined, 'found')}

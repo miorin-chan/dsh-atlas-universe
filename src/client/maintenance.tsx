@@ -6,6 +6,7 @@ import type { Text } from './labels.js'
 import { Exceptions, exceptions, groupOf, groups, groupTitle, isNotable, memberTitle, versions, type GroupKey } from './members.js'
 import { artwork, Card, Facts, Group, Message } from './parts.js'
 import { selectable, type Store } from './store.js'
+import { workflowBadge } from './workflow-badge.js'
 
 export interface Props {
   store: Store
@@ -52,6 +53,7 @@ function MemberCard({ member: m, store, t, locale, about, openPackage, canApply,
     open={m.recovery && !link ? undefined : () => openPackage(m.name)}
     unfolding={m.detail ? { toggle: () => {}, body: <pre className="uv-diagnostic" data-uv-diagnostic="">{m.detail}</pre> } : undefined}
     lead={allowed && <Checkbox className="uv-check" label={`${t('select')} ${label}`} disabled={sending} checked={checked} onChange={toggle} />}
+    badge={workflowBadge(m.name, label, locale)}
     action={lookup && <Button variant="outline" size="sm" disabled={sending} aria-label={`${t(lookup)} ${label}`}
       onClick={() => void store.request({ action: 'check', name: m.name })}>{t(lookup)}</Button>} />
 }

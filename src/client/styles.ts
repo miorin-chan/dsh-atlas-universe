@@ -143,6 +143,11 @@ export const styles = `
 /* A read-only state is part of the row. Only real controls take the pointer away from it. */
 .uv-action { display: inline-flex; align-items: center; gap: 8px; pointer-events: none; }
 .uv-action > :not([data-tone]) { pointer-events: auto; }
+/* Keep a readable title when the badge shares a narrow column with a long action. */
+.uv-card:has(> .uv-action > [data-workflow]) { flex-wrap: wrap; gap: 4px 8px; }
+.uv-card:has(> .uv-action > [data-workflow]) > :is(.uv-open, .uv-static) { flex-basis: 136px; }
+.uv-action:has(> [data-workflow]) { margin-inline-start: auto; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+.uv-action:has(> [data-workflow]) > button { max-width: 100%; height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
 .uv-check { padding: 8px 0 8px 4px; }
 .uv-check > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .uv-art {
@@ -195,6 +200,7 @@ export const styles = `
 .uv-intro { display: flex; align-items: flex-start; gap: 14px; }
 .uv-intro > div { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .uv-intro p { flex-basis: 100%; margin: 0; }
+.uv-intro [data-tone=warning] { white-space: normal; overflow-wrap: anywhere; }
 .uv-changes > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 8px 0; }
 .uv-changes > li:first-child { padding-top: 0; }
 .uv-changes > li + li { border-top: .5px solid var(--dsw-alias-border-l2); }
