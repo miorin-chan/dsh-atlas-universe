@@ -564,15 +564,17 @@ const search = async (ui, value) => {
 test('one list carries installed and missing members alike, and search or a purpose only narrows it', async context => {
   const ui = mount(context, { ...base, members: [row(draft)] })
   const other = '@other/dsh-session-draft'
-  ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })))
+  const officialBundle = { name: '@deepseek-ai/dsh-experimental-session-titles-bundle', official: true, installed: false, enabled: false, availability: 'installation', meta: { title: { zh: '官方草稿实验' } } }
+  ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })), officialBundle)
   await ui.render()
   assert.equal(ui.view(), 'series')
-  assert.deepEqual(ui.views().map(text), ['模块化改良计划', '其他 DSH 插件'])
+  assert.deepEqual(ui.views().map(text), ['模块化改良计划', 'DSH 官方插件', '其他插件'])
   assert.equal(new Set(ui.names()).size, 68)
   assert.equal(ui.names().length, 68, 'no member is listed twice, and incompatible platforms stay unfolded at the bottom')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
   assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 67)
 
+  const columns = () => ui.all('div').filter(node => node.props['data-search-group']).map(node => node.props['data-search-group'])
   await search(ui, '旧标题')
   assert.deepEqual(ui.names(), [history])
   await ui.open(history)
@@ -580,11 +582,17 @@ test('one list carries installed and missing members alike, and search or a purp
   await act(async () => ui.all('dialog')[0].props.onCancel())
   assert.equal(ui.all('dialog').length, 0)
   await search(ui, '草稿')
+  assert.deepEqual(columns(), ['series', 'official', 'others'])
   assert.equal(ui.names().filter(name => name === draft).length, 1)
   assert.equal(ui.names().at(-1), other, 'the group of the current view comes first')
+  assert.equal(ui.names().at(-2), officialBundle.name)
   await ui.open(other)
   assert.deepEqual(ui.opened.splice(0), [other])
+  await ui.show('official')
+  assert.deepEqual(columns(), ['official', 'series', 'others'])
+  assert.equal(ui.names()[0], officialBundle.name)
   await ui.show('others')
+  assert.deepEqual(columns(), ['others', 'series', 'official'])
   assert.equal(ui.names()[0], other)
   assert.ok(ui.names().includes(draft), 'every view searches everything')
   assert.equal(ui.api.getSnapshot().members.length, 1)
@@ -593,12 +601,15 @@ test('one list carries installed and missing members alike, and search or a purp
   await search(ui, '')
   assert.equal(ui.view(), 'others')
   assert.deepEqual(ui.names(), [other])
+  await ui.show('official')
+  assert.deepEqual(ui.names(), [officialBundle.name])
 
   await ui.choose('输入与写作')
   assert.equal(ui.view(), 'series', 'only series members have a purpose')
   assert.equal(ui.names().length, 6)
   await search(ui, '草稿')
-  assert.ok(ui.names().length && !ui.names().includes(draft) && !ui.names().includes(other), 'a purpose narrows the results as well')
+  assert.deepEqual(columns(), [])
+  assert.ok(ui.names().length && !ui.names().includes(draft) && !ui.names().includes(other) && !ui.names().includes(officialBundle.name), 'a purpose narrows the results as well')
   await search(ui, '')
   await ui.unmount()
   await ui.render()
@@ -989,6 +1000,19 @@ function withBrowser(context, initial = {}) {
   return store
 }
 
+test('wide-results switches off when the Profile column narrows the list below three columns', async context => {
+  withBrowser(context)
+  const ui = mount(context, checked)
+  ui.sections.push('atlas-profile')
+  await ui.render('plugins.tab', undefined, { node: profileNode(1000), factory: settingsPage([]) })
+  const root = () => ui.all('div').find(item => item.props.className === 'dsh-universe').props
+  assert.equal(root()['data-wide-results'], undefined, 'half of 1000px leaves less than 860px')
+  await ui.click('对照配置')
+  assert.equal(root()['data-wide-results'], '', 'full 1000px enables three search columns')
+  await ui.click('对照配置')
+  assert.equal(root()['data-wide-results'], undefined)
+})
+
 test('a wide page shows Profile beside the list, remembers the choice and follows Profile leaving', async context => {
   const store = withBrowser(context)
   const ui = mount(context, checked)
@@ -1152,7 +1176,7 @@ test('linked columns lead to each other, take turns between several matches and 
   const status = () => text(ui.all('p').find(item => item.props.className === 'uv-linked'))
   const linked = () => ui.all('button').find(item => text(item) === '双向定位')?.props['aria-pressed']
   ui.sections.push('atlas-profile')
-  ui.bundles.push({ name: '@other/tool', installed: true, enabled: true })
+  ui.bundles.push({ name: '@other/tool', installed: true, enabled: true }, { name: '@deepseek-ai/dsh-timeline', official: true, installed: false, enabled: false, availability: 'installation' })
   await ui.render('plugins.tab', undefined, { node, factory: settingsPage([]) })
   assert.equal(linked(), undefined, 'an earlier Profile cannot take part')
   let detach
@@ -1197,6 +1221,8 @@ test('linked columns lead to each other, take turns between several matches and 
   assert.deepEqual(scrolled, [], 'rows that come back do not answer an earlier click')
   await from('tool', ['@other/tool'])
   assert.deepEqual([ui.view(), scrolled.splice(0)], ['others', [['@other/tool', 'center']]])
+  await from('official', ['@deepseek-ai/dsh-timeline'])
+  assert.deepEqual([ui.view(), scrolled.splice(0)], ['official', [['@deepseek-ai/dsh-timeline', 'center']]])
   await ui.show('waiting')
   await from('list', ['list'])
   assert.deepEqual([ui.view(), scrolled.splice(0).length], ['waiting', 1], 'a match in the current view stays there')

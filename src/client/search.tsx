@@ -5,7 +5,14 @@ import type { Text } from './labels.js'
 import { Group, type Unfolding } from './parts.js'
 
 export type Status = 'on' | 'off' | 'missing' | 'notInstalled' | 'unknown'
+export type SearchGroup = 'series' | 'official' | 'others'
 export type Entry = DiscoveryEntry & { installed: boolean; status: Status; icon?: string }
+
+const GROUP_ORDER: Record<SearchGroup, readonly [SearchGroup, SearchGroup, SearchGroup]> = {
+  series: ['series', 'official', 'others'],
+  official: ['official', 'series', 'others'],
+  others: ['others', 'series', 'official'],
+}
 
 /** The page owns what was asked. A search only answers it. */
 export interface SearchRequest {
@@ -15,7 +22,7 @@ export interface SearchRequest {
   /** Limit the answer to series members of this category. */
   topic?: string
   /** Which group the current view belongs to. Its results come first. */
-  lead: 'series' | 'others'
+  lead: SearchGroup
   children: (answer: SearchAnswer) => ReactNode
 }
 export interface SearchAnswer {
@@ -47,28 +54,41 @@ export interface SearchExtension {
 }
 
 /** Search without the plugin: names and purposes only, over the offline catalog and the native list. */
-export function BasicSearch({ query, topic, lead, catalog, others, feedback, rows, open, t, children }: SearchRequest & {
-  catalog: readonly Entry[]; others: readonly Entry[]
+export function BasicSearch({ query, topic, lead, catalog, official, others, feedback, rows, open, t, children }: SearchRequest & {
+  catalog: readonly Entry[]; official: readonly Entry[]; others: readonly Entry[]
   /** Why the other plugins are not listed yet. */
   feedback: ReactNode
   rows: (entries: readonly Entry[]) => ReactNode; open: (entry: Entry) => void; t: Text
 }) {
   if (!query.trim()) return children({})
-  const series = catalog.filter(entry => matches(entry, query) && (topic === undefined || entry.category === topic))
-  const external = topic === undefined ? others.filter(entry => matches(entry, query)) : []
-  const found = { series, others: external }
-  const order = lead === 'series' ? ['series', 'others'] as const : ['others', 'series'] as const
-  const first = found[order[0]][0] ?? found[order[1]][0]
+  const found: Record<SearchGroup, readonly Entry[]> = {
+    series: catalog.filter(entry => matches(entry, query) && (topic === undefined || entry.category === topic)),
+    official: topic === undefined ? official.filter(entry => matches(entry, query)) : [],
+    others: topic === undefined ? others.filter(entry => matches(entry, query)) : [],
+  }
+  const order = GROUP_ORDER[lead]
+  const first = order.map(key => found[key][0]).find(Boolean)
+  const firstExternal = order.find(key => key !== 'series')
   return children({
     onKeyDown(event) {
       if (event.key !== 'Enter' || !first) return
       event.preventDefault()
       open(first)
     },
-    results: <>
-      {order.map(key => key === 'others' && topic === undefined && feedback ? <div key={key}>{feedback}</div>
-        : !!found[key].length && <Group key={key} title={t(key)} count={found[key].length}>{rows(found[key])}</Group>)}
-      {!first && !(topic === undefined && feedback) && <p className="uv-note" role="status">{t('noMatches')}</p>}
-    </>,
+    results: !first && !(topic === undefined && feedback) ? <p className="uv-note" role="status">{t('noMatches')}</p>
+      : topic !== undefined ? <Group key="series" title={t('series')} count={found.series.length}>{rows(found.series)}</Group>
+      : <div className="uv-results-grid" data-uv-results-grid="">
+        {order.map(key => {
+          const items = found[key]
+          const pendingExternal = key !== 'series' && Boolean(feedback)
+          return <div key={key} className="uv-results-col" data-search-group={key}
+            data-empty={!items.length && !pendingExternal ? '' : undefined}>
+            <Group title={t(key)} count={pendingExternal ? undefined : items.length}>
+              {pendingExternal ? (key === firstExternal ? feedback : null)
+                : items.length ? rows(items) : <p className="uv-note">{t('noColumnMatches')}</p>}
+            </Group>
+          </div>
+        })}
+      </div>,
   })
 }

@@ -3,7 +3,7 @@ import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
 import { Button, IconCompareSplitOutlineRegular, IconLinkOutlineRegular, IconRightUpOutlineRegular, IconWindowOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-plugin-manager/remote'
-import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
+import { CONNECTOR_BUNDLES, DESKTOP_ONLY_BUNDLES, EXTENSION_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
@@ -21,7 +21,7 @@ import { Exceptions, groupOf, isNotable, pressing, waiting } from './members.js'
 import type { Panels } from './panels.js'
 import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled, type Unfolding } from './parts.js'
 import { ProfileSettings, type RenderFactory } from './profile.js'
-import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type Status as PluginStatus } from './search.js'
+import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type SearchGroup, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
 import type { Destination } from './store.js'
 import { styles } from './styles.js'
@@ -41,7 +41,17 @@ const startOpenCodec: PreferenceCodec<boolean> = {
 const NOWHERE: readonly SurfaceId[] = []
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
-type View = 'waiting' | 'series' | 'others' | 'settings'
+/** Three search columns fit comfortably once the list area reaches this width. */
+const THREE_COLUMNS = 860
+type View = 'waiting' | 'series' | 'official' | 'others' | 'settings'
+const KNOWN_OFFICIAL: ReadonlySet<string> = new Set([...OPTIONAL_BUNDLES, ...ON_DEMAND_BUNDLES, ...CONNECTOR_BUNDLES])
+const isOfficialBundle = (bundle: Pick<BundleInfo, 'name' | 'official'>) => Boolean(bundle.official) || KNOWN_OFFICIAL.has(bundle.name)
+function officialRank(name: string): number {
+  const ranked = EXTENSION_BUNDLES.indexOf(name)
+  if (ranked >= 0) return ranked
+  const heldBack = MORE_BUNDLES.indexOf(name)
+  return heldBack < 0 ? EXTENSION_BUNDLES.length : EXTENSION_BUNDLES.length + 1 + heldBack
+}
 /** Native details unmount the tab. Keep its place for the way back. */
 export interface Session {
   query: string; view?: View; topic?: number; surface?: SurfaceId; state?: string
@@ -73,19 +83,25 @@ interface BrowserProps extends Omit<Props, 'about'> {
 type TabProps = BrowserProps & Pick<Props, 'about'>
 
 // Only link to visible bundles that have a destination in the native plugin manager.
-function otherBundles(ctx: Context, bundles: readonly BundleInfo[]): Entry[] {
-  return bundles.flatMap(bundle => {
+function externalBundles(ctx: Context, bundles: readonly BundleInfo[]): { official: Entry[]; others: Entry[] } {
+  const official: Entry[] = []
+  const others: Entry[] = []
+  for (const bundle of bundles) {
     const { name, installed, enabled, meta } = bundle
     if (name === self || members.has(name) || HIDDEN_BUNDLES.has(name) ||
         (DESKTOP_ONLY_BUNDLES.has(name) && !('dshDesktop' in globalThis)) ||
         (!installed && !bundle.official && !bundle.error) ||
-        (bundle.listedByDefault === false && !installed && !enabled)) return []
+        (bundle.listedByDefault === false && !installed && !enabled)) continue
     const title = meta?.title && ctx.locale.resolveText(meta.title) || name
     const description = meta?.description && ctx.locale.resolveText(meta.description) || bundle.description || ''
     const status = bundle.availability === 'missing' ? installed ? 'unknown' : 'notInstalled'
       : enabled === undefined ? 'unknown' : enabled ? 'on' : 'off'
-    return [{ name, title, description, category: '', surfaces: ['none'], keywords: [], status, installed, icon: artwork(name, meta?.icon) }]
-  })
+    const entry: Entry = { name, title, description, category: '', surfaces: ['none'], keywords: [], status, installed, icon: artwork(name, meta?.icon) }
+    if (isOfficialBundle(bundle)) official.push(entry)
+    else others.push(entry)
+  }
+  official.sort((a, b) => officialRank(a.name) - officialRank(b.name))
+  return { official, others }
 }
 
 function useBundles(ctx: Context, needed: boolean) {
@@ -110,13 +126,13 @@ function useBundles(ctx: Context, needed: boolean) {
 }
 
 /** Follow the column rather than the window: the sidebar and side panels change it independently. */
-function useWide(root: RefObject<HTMLElement | null>) {
-  const [wide, setWide] = useState(false)
+function useWidth(root: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const element = root.current
     if (!element) return
     const measure = () => {
-      setWide(element.clientWidth >= WIDE)
+      setWidth(element.clientWidth)
       // What the side column will measure once it is open. Its content is laid out for that from the start.
       element.style?.setProperty('--uv-half', `${element.clientWidth / 2 - 16}px`)
     }
@@ -125,7 +141,7 @@ function useWide(root: RefObject<HTMLElement | null>) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [root])
-  return wide
+  return width
 }
 
 /**
@@ -236,7 +252,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   const count = waiting(snapshot)
   const maintaining = !!snapshot && !snapshot.install && (snapshot.phase === 'applying' || (snapshot.phase === 'checking' && chosen === 'waiting'))
   const views: View[] = [
-    ...count || maintaining || snapshot?.steps.length ? ['waiting' as const] : [], 'series', 'others',
+    ...count || maintaining || snapshot?.steps.length ? ['waiting' as const] : [], 'series', 'official', 'others',
     // Profile has its own column on a wide page and becomes one more view on a narrow one.
     ...!wide && profile ? ['settings' as const] : [],
   ]
@@ -247,8 +263,9 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     return () => tell(false)
   }, [startable])
   const category = topic === undefined ? undefined : topics[topic]
-  const { list, retry } = useBundles(ctx, !search || view === 'others' || asking(session) || unfolded.some(name => !members.has(name)))
-  const others = useMemo(() => otherBundles(ctx, list ?? []), [ctx, list, locale])
+  const { list, retry } = useBundles(ctx, !search || view === 'official' || view === 'others' || asking(session) || unfolded.some(name => !members.has(name)))
+  const { official, others } = useMemo(() => externalBundles(ctx, list ?? []), [ctx, list, locale])
+  const isOfficialName = (name: string) => KNOWN_OFFICIAL.has(name) || Boolean(list?.find(item => item.name === name)?.official)
 
   // Decide where to start only once. Later changes must not move the page under the user.
   useLayoutEffect(() => {
@@ -265,10 +282,10 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   useEffect(() => store.attach(() => leave({})), [store])
   /** The view that shows the target of a jump. A linked click keeps the current one if the target is in it. */
   function landing({ name, linked, unfold }: Destination): View {
-    if (unfold) return members.has(name) ? 'series' : 'others'
+    if (unfold) return members.has(name) ? 'series' : isOfficialName(name) ? 'official' : 'others'
     const target = installed.get(name)
     if (target && isNotable(groupOf(target)) && (!linked || view === 'waiting')) return 'waiting'
-    return linked && !members.has(name) ? 'others' : 'series'
+    return linked && !members.has(name) ? (isOfficialName(name) ? 'official' : 'others') : 'series'
   }
   useEffect(() => {
     if (!destination?.here) return
@@ -290,7 +307,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     answered()
     if (next === 'series') update({ view: next })
     // Only series members have a purpose and a place to filter by.
-    else if (next === 'others') update({ view: next, topic: undefined, surface: undefined })
+    else if (next === 'official' || next === 'others') update({ view: next, topic: undefined, surface: undefined })
     else leave({ view: next })
   }
 
@@ -371,6 +388,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   function content(control: SearchAnswer['control']) {
     if (view === 'waiting') return <Maintenance {...props} openPackage={openPackage} focus={target} />
     if (view === 'settings') return profile && <ProfileSettings render={profile} />
+    if (view === 'official') return feedback || (official.length ? rows(official, control) : <p className="uv-note">{t('noMatches')}</p>)
     if (view === 'others') return feedback || (others.length ? rows(others, control) : <p className="uv-note">{t('noMatches')}</p>)
     // The heading already says that the inventory is being read.
     if (!snapshot && !disconnected) return null
@@ -416,7 +434,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     // Only the number of open decisions is worth a place here. Hit counts would push the field around while typing.
     const choices: Record<View, Omit<Choice, 'id'>> = {
       waiting: { label: t('waiting'), count: count || undefined, urgent: true },
-      series: { label: t('series') }, others: { label: t('others') }, settings: { label: t('settings') },
+      series: { label: t('series') }, official: { label: t('official') }, others: { label: t('others') }, settings: { label: t('settings') },
     }
     return <>
       <Toolbar t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
@@ -441,7 +459,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     </>
   }
   const pointing = { onPointerOver: pointAt, onPointerLeave: () => pointer.point(NOWHERE) }
-  const lead = view === 'others' ? 'others' : 'series'
+  const lead: SearchGroup = view === 'official' || view === 'others' ? view : 'series'
   const filteredCatalog = useMemo(() => surface ? catalog.filter(e => e.surfaces.includes(surface)) : catalog, [catalog, surface])
   const enhanced = useMemo<readonly Entry[]>(() => [...filteredCatalog, ...(!surface ? [{ name: self, title: t('title'), description: t('maintenance'),
     status: 'on' as const, installed: true, category: t('series'), surfaces: ['pages' as const], keywords: [], icon: artwork(self) }] : [])], [filteredCatalog, surface, t])
@@ -451,7 +469,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
       packageTag={name => packageTag(name, locale)} workflowBadge={(name, title) => workflowBadge(name, title, locale)}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
       openPackage={openPackage} unfold={name => unfold(name, 'found')} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
-    : <BasicSearch {...request} others={others} feedback={feedback} rows={entries => rows(entries, undefined, 'found')}
+    : <BasicSearch {...request} official={official} others={others} feedback={feedback} rows={entries => rows(entries, undefined, 'found')}
         open={entry => openEntry(entry, unfold(entry.name, 'found'))} t={t} />
 }
 
@@ -497,7 +515,8 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   // A member that came with another plugin has no native page of its own. Its switch is on that plugin's page.
   const props: BrowserProps = { ...rest, openPackage: name => openNative(snapshot?.members.find(m => m.name === name)?.via ?? name) }
   const root = useRef<HTMLDivElement>(null)
-  const wide = useWide(root)
+  const width = useWidth(root)
+  const wide = width >= WIDE
   const [asked, ask] = useState(false)
   const [startPref] = useState(() => createPreferenceField({
     key: START_KEY,
@@ -541,6 +560,7 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const sliding = useSlide(root, beside, compare)
   // The column stays until the list has taken its place.
   const split = beside && (compare || settled || sliding)
+  const wideResults = (split ? width / 2 - 16 : width) >= THREE_COLUMNS
   // Both sides have to be there. The mode ends with either of them.
   const linkable = beside && compare && !!follow
   const linked = linkable && link
@@ -557,7 +577,7 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const held = split && note.current !== undefined
   const shared = { ...props, about }
   const back = destination?.back
-  return <div className="dsh-universe" ref={root} data-wide={wide ? '' : undefined} data-compare={compare ? '' : undefined} data-beside={split ? '' : undefined} data-linked={held ? '' : undefined}>
+  return <div className="dsh-universe" ref={root} data-wide={wide ? '' : undefined} data-wide-results={wideResults ? '' : undefined} data-compare={compare ? '' : undefined} data-beside={split ? '' : undefined} data-linked={held ? '' : undefined}>
     <style>{styles}</style>
     <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
       check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />}

@@ -19,7 +19,10 @@ Search for `old title`, click the part of DSH you want to change on the map, or 
 The search box stays on top while you scroll, with the purposes beneath it to jump to.
 Click an installed plugin to unfold its settings below the row, and again to fold them.
 Several can stay open at once. Click a missing one for its description, or **Install** at the end of its row.
-**Other DSH plugins** lists everything else and also unfolds the version, source and bundled documentation.
+**Official DSH plugins** lists official bundles and connectors, and **Other plugins** lists everything else;
+both also unfold the version, source and bundled documentation.
+On a wide list, search results split into three columns (**Modular Improvement Plan**,
+**Official DSH plugins** and **Other plugins**), with the current view's column first.
 Atlas version checks exclude these plugins.
 To uninstall a plugin or manage its components, choose **View plugin details** at the end of the unfolded part.
 

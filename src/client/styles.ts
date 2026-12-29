@@ -111,6 +111,12 @@ export const styles = `
 .uv-filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uv-view { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .uv-view[hidden] { display: none; }
+.uv-results-grid { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.uv-results-col { min-width: 0; }
+.dsh-universe:not([data-wide-results]) .uv-results-col[data-empty] { display: none; }
+.dsh-universe[data-wide-results] .uv-results-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 24px; align-items: start;
+}
 /* Results from the search plugin show their Enter hint only while the field has focus. */
 .uv-tools:has(.uv-input input:focus) ~ .uv-view { --dsh-search-focus: visible; }
 .uv-alert { display: flex; align-items: center; gap: 8px; font-size: 13px; }
