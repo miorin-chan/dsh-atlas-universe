@@ -30,20 +30,23 @@ const actionSchema = z.discriminatedUnion('action', [
     confirmRollback: z.boolean(),
   }),
 ])
+// The catalog can shrink between releases. Existing records must still be readable
+// so the controller can discard retired members without losing unrelated repairs.
+const recordedName = z.string().regex(/^@miorin\/dsh-[a-z0-9-]+$/)
 const records = z.strictObject({
   checks: z.array(z.strictObject({
-    name, runtime: text, fingerprint: text, checkedAt: z.int().check(z.nonnegative()),
+    name: recordedName, runtime: text, fingerprint: text, checkedAt: z.int().check(z.nonnegative()),
     registry: z.string(), target: z.optional(text), tag: z.optional(text), failed: z.optional(z.boolean()),
     failure: z.optional(z.enum(['timeout', 'registryError'])),
     detail: z.optional(text),
   })),
   interrupted: z.array(z.strictObject({
-    before: z.strictObject({ name, version: text, source: text, enabled: z.boolean(), fingerprint: text,
+    before: z.strictObject({ name: recordedName, version: text, source: text, enabled: z.boolean(), fingerprint: text,
       compatibility: z.enum(['compatible', 'incompatible', 'unknown']) }),
     registry: text, runtime: text, target: text,
   })),
   remaining: z.array(z.strictObject({
-    name, from: text, to: text, direction: z.enum(['upgrade', 'rollback', 'restore']),
+    name: recordedName, from: text, to: text, direction: z.enum(['upgrade', 'rollback', 'restore']),
     outcome: z.enum(['done', 'restart', 'failed', 'stale', 'pending', 'running', 'missing', 'verify']),
     detail: z.optional(text),
   })),

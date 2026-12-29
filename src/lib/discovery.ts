@@ -107,7 +107,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
     },
     ids: [
       'atlas-profile', 'plugin-search', 'plugin-entry', 'plugin-panel-toggle', 'plugin-tab-order',
-      'plugin-security-audit', 'atlas-dev',
+      'plugin-security-audit',
     ],
   },
 ]

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { members, protectedServices } from '../lib/catalog.js'
 
-test('catalog admits independent bundles by exact identity, including Dev and Profile', () => {
-  for (const id of ['atlas-dev', 'atlas-profile', 'compact-topbar', 'file-based-context-continuation', 'relative-turn-time', 'session-fade', 'sidebar-shortcut-swap', 'session-draft', 'session-last-interaction']) {
+test('catalog admits Profile by exact identity and leaves the independent recovery tool out', () => {
+  for (const id of ['atlas-profile', 'compact-topbar', 'file-based-context-continuation', 'relative-turn-time', 'session-fade', 'sidebar-shortcut-swap', 'session-draft', 'session-last-interaction']) {
     assert.ok(members.has(`@miorin/dsh-${id}`), id)
   }
-  for (const name of ['@miorin/dsh-atlas-unknown', '@miorin/dsh-atlas-universe', '@miorin/dsh-global-overlay',
+  for (const name of ['@miorin/dsh-atlas-dev', '@miorin/dsh-atlas-unknown', '@miorin/dsh-atlas-universe', '@miorin/dsh-global-overlay',
     '@miorin/dsh-behavior-tree', '@miorin/dsh-the-harness',
     '@miorin/dsh-approval-inbox', '@miorin/dsh-question-inbox', '@miorin/dsh-background-jobs-sidebar',
     '@miorin/dsh-unknown', '@other/dsh-session-draft', 'dsh-session-draft', '@miorin/dsh-session-draft@latest']) {

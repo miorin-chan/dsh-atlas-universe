@@ -126,7 +126,6 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'plugin-panel-toggle': ['none'],
   'plugin-tab-order': ['pages'],
   'plugin-security-audit': ['pages'],
-  'atlas-dev': ['pages'],
 }
 
 export const surfacesOf = (id: string): readonly SurfaceId[] => BY_ID[id] ?? ['none']

@@ -54,16 +54,6 @@ export const metadata = {
     pt: ["Ver conversas arquivadas","Leia conversas arquivadas pela barra lateral, pelos resultados da busca ou pelo menu da conversa sem desarquivá-las."],
     ru: ["Просмотр архивных чатов","Читайте архивные чаты из боковой панели, результатов поиска или меню чата, оставляя их в архиве."],
   },
-  "atlas-dev": {
-    en: ["Development Modular Improvement Plan","For plugin developers: switch installed plugins between their npm release and your local checkout."],
-    zh: ["开发模块化改良计划","供插件开发者使用：让已安装的插件在 npm 版本和本地源码之间切换。"],
-    ja: ["開発のモジュール型改善計画","プラグイン開発者向け：インストール済みのプラグインを npm 版とローカルのソースで切り替えます。"],
-    de: ["Modularer Verbesserungsplan für die Entwicklung","Für Plugin-Entwickler: Wechseln Sie installierte Plugins zwischen npm-Version und lokalem Quellcode."],
-    es: ["Plan de mejora modular de desarrollo","Para quienes desarrollan complementos: alterne los complementos instalados entre la versión de npm y su código local."],
-    fr: ["Plan d’amélioration modulaire du développement","Pour les développeurs de plugins : basculez les plugins installés entre leur version npm et votre copie locale."],
-    pt: ["Plano de melhoria modular de desenvolvimento","Para quem desenvolve plug-ins: alterne os plug-ins instalados entre a versão do npm e o seu código local."],
-    ru: ["План модульного улучшения разработки","Для разработчиков плагинов: переключайте установленные плагины между версией из npm и локальным исходным кодом."],
-  },
   "atlas-profile": {
     en: ["Profile Modular Improvement Plan","Adjust plugin preferences in Settings → Atlas and browse suggestions when Universe is enabled."],
     zh: ["配置模块化改良计划","在「设置 → 模块化改良计划」调整插件偏好，启用万物后还可查看其他功能建议。"],

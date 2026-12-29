@@ -6,7 +6,6 @@ export const members: ReadonlySet<string> = new Set([
   '@miorin/dsh-agent-preset-switch',
   '@miorin/dsh-aggressive-sidebar',
   '@miorin/dsh-archived-session-viewer',
-  '@miorin/dsh-atlas-dev',
   '@miorin/dsh-atlas-profile',
   '@miorin/dsh-auto-pin-session',
   '@miorin/dsh-byo-service-hosts',
@@ -75,7 +74,6 @@ export const members: ReadonlySet<string> = new Set([
 // Until each can prove it is idle, skip replacement while enabled.
 export const protectedServices: ReadonlySet<string> = new Set([
   '@miorin/dsh-acp-agents',
-  '@miorin/dsh-atlas-dev',
   '@miorin/dsh-byo-service-hosts',
   '@miorin/dsh-desktop-input',
   '@miorin/dsh-dictation-refine',

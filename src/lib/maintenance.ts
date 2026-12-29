@@ -92,15 +92,15 @@ export class Maintenance {
   constructor(private readonly runtime: string, private readonly driver: Driver,
     private readonly store: Store, private readonly lookup: Lookup) {
     const saved = store.get()
-    for (const entry of saved.interrupted) this.interrupted.set(entry.before.name, entry)
+    for (const entry of saved.interrupted) if (members.has(entry.before.name)) this.interrupted.set(entry.before.name, entry)
     for (const entry of saved.checks) {
-      if (entry.runtime === runtime && !this.interrupted.has(entry.name)) {
+      if (members.has(entry.name) && entry.runtime === runtime && !this.interrupted.has(entry.name)) {
         const cleanDetail = entry.detail ? sanitizeDiagnostic(entry.detail) : undefined
         const { detail: _drop, ...rest } = entry
         this.checks.set(entry.name, cleanDetail ? { ...rest, detail: cleanDetail } : rest)
       }
     }
-    this.steps = saved.remaining.map(step => {
+    this.steps = saved.remaining.filter(step => members.has(step.name)).map(step => {
       const cleanDetail = step.detail ? sanitizeDiagnostic(step.detail) : undefined
       const { detail: _drop, ...rest } = step
       return {

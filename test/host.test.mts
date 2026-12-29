@@ -21,7 +21,14 @@ test('the private route accepts a bounded set of actions and never accepts arbit
     effect: create => disposers.push(create()),
     storageDomain: { async open({ global }) {
       config = global
-      const state = global.schema.parse(global.initial)
+      // Old profiles may still hold checks and a recovery step for a former member.
+      const name = '@miorin/dsh-atlas-dev'
+      const before = { name, version: '1.0.0', source: 'local', enabled: true, fingerprint: 'old', compatibility: 'unknown' }
+      const state = global.schema.parse({
+        checks: [{ name, runtime: '0.3.0-rc.4', fingerprint: 'old', checkedAt: Date.now(), registry: 'https://example.test/' }],
+        interrupted: [{ before, registry: 'https://example.test/', runtime: '0.3.0-rc.4', target: '1.1.0' }],
+        remaining: [{ name, from: '1.0.0', to: '1.1.0', direction: 'upgrade', outcome: 'running' }],
+      })
       return { global: { get: () => state, set: () => assert.fail('unexpected write') }, close: () => events.push('closed') }
     } },
     connection: { fetch: { register(value) { route = value; return () => events.push('unregistered') } } },
@@ -42,6 +49,7 @@ test('the private route accepts a bounded set of actions and never accepts arbit
   const preview = { action: 'previewInstall', name: '@miorin/dsh-session-draft' }
   for (const value of ['{', [], null, { ...snapshot, write: true }, { action: 'check', name: '@miorin/dsh-unlisted' },
     { action: 'check', registry: 'https://example.test' }, { ...candidate, version: '0.0.1' },
+    { action: 'check', name: '@miorin/dsh-atlas-dev' }, { ...preview, name: '@miorin/dsh-atlas-dev' },
     { ...preview, name: '@miorin/dsh-unlisted' }, { ...preview, registry: 'https://example.test' }, { ...preview, version: '1.0.0' },
     { ...install, name: preview.name }, { ...install, enabled: false }, { ...install, approvedBuilds: ['evil'] },
     { ...install, ticket: '' }, { ...install, version: '0.0.1' }, { ...install, registry: 'https://example.test' },
