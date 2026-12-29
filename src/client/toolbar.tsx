@@ -1,27 +1,13 @@
+import type { ShortcutCatalogEntry, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import {
   Button, IconChevronDownOutlineRegular, IconCloseFillRegular, IconSearchOutlineRegular, Input,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import { isApplePlatform, isComposingEvent, isExclusiveModifier, isPrimaryModifier } from '@miorin/dsh-client-micro-ui/keyboard'
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { isComposingEvent } from '@miorin/dsh-client-micro-ui/keyboard'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
 import type { SurfaceId } from '../lib/surfaces.js'
 import type { Text } from './labels.js'
 
-const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'])
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  const el = (target ?? (typeof document !== 'undefined' ? document.activeElement : null)) as {
-    tagName?: string; type?: string; disabled?: boolean; isContentEditable?: boolean
-    closest?: (selector: string) => unknown
-  } | null
-  if (!el) return false
-  if (el.isContentEditable === true || (typeof el.closest === 'function' && el.closest('[contenteditable]:not([contenteditable="false"])') !== null)) {
-    return true
-  }
-  const tag = el.tagName?.toUpperCase()
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return !el.disabled
-  if (tag === 'INPUT') return !el.disabled && !NON_TEXT_INPUTS.has((el.type ?? 'text').toLowerCase())
-  return false
-}
+const FIND = { code: 'KeyF', modifiers: ['primary'] } as const
 
 export interface Choice { id: string; label: string; count?: number; urgent?: boolean }
 
@@ -130,10 +116,11 @@ function Places({ label, places, index, jump }: { label: string; places: readonl
 
 /** Views, search and filters share one row. It stays put while the list below changes, and in reach while the list scrolls. */
 export function Toolbar({
-  t, views, view, onView, query, onQuery, onKeyDown, field,
+  shortcuts, t, views, view, onView, query, onQuery, onKeyDown, field,
   states, state, onState, topics, topic, onTopic,
   surface, onSurface, surfaceCounts, surfaceLabels, places, subject,
 }: {
+  shortcuts?: Shortcuts
   t: Text
   views: readonly Choice[]; view: string; onView: (id: string) => void
   query: string; onQuery: (value: string) => void; onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
@@ -173,10 +160,30 @@ export function Toolbar({
     return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey) }
   }, [open])
 
+  const usable = typeof shortcuts?.observeFixedInput === 'function'
+  const mac = shortcuts
+    ? (typeof shortcuts.describeBinding === 'function'
+      ? shortcuts.describeBinding(FIND).binding?.modifiers.includes('meta')
+      : undefined) ?? shortcuts.platform === 'macos'
+    : false
+  const primary = mac ? 'meta' : 'control'
+  const overlapsFind = (entry: ShortcutCatalogEntry): boolean =>
+    (entry.modified || entry.conflicts.length === 0) && entry.issue === null && entry.binding !== null
+    && entry.binding.modifiers.length === 1 && entry.binding.modifiers[0] === primary
+    && (entry.binding.code === 'KeyF' || entry.binding.secondCode === 'KeyF')
+  const claimed = useSyncExternalStore(
+    notify => usable && shortcuts?.catalog ? shortcuts.catalog.subscribe(notify) : () => {},
+    () => usable && Boolean(shortcuts?.catalog?.getSnapshot().some(overlapsFind)),
+  )
+
   useEffect(() => {
-    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || isComposingEvent(event)) return
+    if (!usable || !shortcuts || claimed) return
+    return shortcuts.observeFixedInput(event => {
+      if (event.type !== 'keydown') return
+      const { gesture, context } = event
+      if (gesture.composing || gesture.defaultPrevented || gesture.secondCode !== undefined) return
+      if (context.modal !== null || context.region === 'terminal') return
+      if (gesture.code !== 'KeyF' || !gesture[primary] || gesture[mac ? 'control' : 'meta'] || gesture.alt || gesture.shift) return
       const input = field.current as (HTMLInputElement & {
         closest?: (selector: string) => unknown
         getClientRects?: () => { length: number }
@@ -184,20 +191,13 @@ export function Toolbar({
       if (!input || input.disabled) return
       if (typeof input.closest === 'function' && input.closest('[hidden], [inert]') !== null) return
       if (typeof input.getClientRects === 'function' && input.getClientRects().length === 0) return
-      if (typeof document.querySelector === 'function' && document.querySelector('[aria-modal="true"], dialog[open], [role="dialog"]') !== null) return
-      const editable = isEditableTarget(event.target)
-      const key = typeof event.key === 'string' ? event.key : ''
-      const modF = key.toLowerCase() === 'f' && (editable ? isPrimaryModifier(event) : isExclusiveModifier(event))
-      const slash = !editable && key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.getModifierState?.('AltGraph')
-      if (!modF && !slash) return
-      event.preventDefault()
+      event.consume()
+      if (gesture.repeat) return
       setOpen(false)
       input.focus()
       input.select?.()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [field])
+    })
+  }, [shortcuts, usable, claimed, mac, primary, field])
 
   const clearAll = () => { setOpen(false); onState(undefined); onTopic(undefined); onSurface(undefined) }
 
@@ -206,7 +206,7 @@ export function Toolbar({
     <div className="uv-find" ref={find}>
       <div className="uv-search" role="search">
         <Input ref={field} type="search" autoComplete="off" spellCheck={false} placeholder={t('search')} aria-label={t('search')}
-          aria-keyshortcuts={isApplePlatform() ? 'Meta+F /' : 'Control+F /'}
+          aria-keyshortcuts={usable && !claimed ? (mac ? 'Meta+F' : 'Control+F') : undefined}
           className="uv-input" icon={<IconSearchOutlineRegular size={14} />}
           value={query} onChange={event => onQuery(event.currentTarget.value)} onKeyDown={event => {
             if (isComposingEvent(event)) return

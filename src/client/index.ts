@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PluginDetailProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-connection/client'
@@ -75,6 +76,7 @@ export function apply(ctx: Context) {
   const useProfileSection = createProfileSection(ctx)
   const usePanels = createPanels(ctx, PACKAGE)
   let extension: SearchExtension | undefined
+  let shortcuts: Shortcuts | undefined
   const listeners = new Set<() => void>()
   const subscribe = (listener: () => void) => {
     listeners.add(listener)
@@ -89,6 +91,17 @@ export function apply(ctx: Context) {
     if (typeof value?.Engine !== 'function') return
     update(value)
     return () => { if (extension === value) update() }
+  })
+  ctx.inject(['shortcuts'], scope => {
+    const value = scope.shortcuts
+    shortcuts = value
+    for (const notify of listeners) notify()
+    scope.effect(() => () => {
+      if (shortcuts === value) {
+        shortcuts = undefined
+        for (const notify of listeners) notify()
+      }
+    })
   })
   ctx.effect(() => () => store.dispose())
   function refresh() {
@@ -117,6 +130,7 @@ export function apply(ctx: Context) {
   function Panel(props: Props) {
     const locale = useSyncExternalStore(subscribeLocale, getLocale)
     const search = useSyncExternalStore(subscribe, () => extension)
+    const activeShortcuts = useSyncExternalStore(subscribe, () => shortcuts)
     const list = props.useRemoteAccess('pluginManager/listBundles')
     const install = props.useRemoteAccess('pluginManager/installBundle')
     const remove = props.useRemoteAccess('pluginManager/removeBundle')
@@ -125,7 +139,7 @@ export function apply(ctx: Context) {
     const detail = 'view' in props
     if (!list || (detail && props.view !== 'page')) return null
     return createElement(LazyPanel<PanelChunk>, { part: panel, t, Button, children: ({ Browser }) => createElement(Browser, {
-      ctx, search, session, useRemoteAccess: props.useRemoteAccess, canInstall: install,
+      ctx, search, shortcuts: activeShortcuts, session, useRemoteAccess: props.useRemoteAccess, canInstall: install,
       profile: detail || !profile ? undefined : props.renderFactorySlot, panels, render: props.renderFactorySlot,
       t, store, detail, locale: locale.active, canApply: install && remove,
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,
