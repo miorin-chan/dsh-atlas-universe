@@ -67,7 +67,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Actividad y avisos', fr: 'Activité et alertes', pt: 'Atividade e alertas', ru: 'Активность и уведомления',
     },
     ids: [
-      'activity-hub', 'approval-inbox', 'question-inbox', 'background-jobs-sidebar', 'collapsed-sidebar-status',
+      'activity-hub', 'collapsed-sidebar-status',
       'session-sounds', 'whale-post', 'peak-clock',
     ],
   },

@@ -44,16 +44,6 @@ export const metadata = {
     pt: ["Barra lateral agressiva","Em janelas largas, abre a barra lateral direita até a borda da esquerda ou, se você preferir, em tela cheia."],
     ru: ["Агрессивная боковая панель","В широком окне раскрывает правую боковую панель до левой или, если вы так выберете, на весь экран."],
   },
-  "approval-inbox": {
-    en: ["Approval inbox","Review tool requests from any session in Activity hub, and reject them or allow them once. Requires Activity hub."],
-    zh: ["侧栏待审批","在「侧栏中控台」查看各会话的工具审批请求，就地拒绝或允许一次。需要启用「侧栏中控台」。"],
-    ja: ["サイドバーの承認待ちリスト","アクティビティハブで各セッションのツール承認依頼を確認し、その場で拒否または 1 回だけ許可できます。アクティビティハブが必要です。"],
-    de: ["Freigaben in der Seitenleiste","Prüfen Sie Tool-Anfragen aller Sitzungen in der Aktivitätszentrale und lehnen Sie sie ab oder lassen Sie sie einmal zu. Erfordert die Aktivitätszentrale."],
-    es: ["Bandeja de aprobaciones","Revise en el Centro de actividad las solicitudes de herramientas de cualquier sesión y recházelas o permítalas una vez. Requiere el Centro de actividad."],
-    fr: ["Demandes d’approbation","Examinez dans le Centre d’activité les demandes d’outils de chaque session, puis refusez-les ou autorisez-les une fois. Nécessite le Centre d’activité."],
-    pt: ["Caixa de aprovações","Analise na Central de atividades as solicitações de ferramentas de qualquer sessão e rejeite-as ou permita-as uma vez. Requer a Central de atividades."],
-    ru: ["Запросы на одобрение","Просматривайте в Центре активности запросы инструментов из любого сеанса, отклоняйте их или разрешайте один раз. Требуется Центр активности."],
-  },
   "archived-session-viewer": {
     en: ["View archived chats","Read archived chats from the sidebar, search or a chat menu without restoring them."],
     zh: ["查看归档会话","从侧栏、搜索结果或会话菜单直接查看归档会话，无需取消归档。"],
@@ -93,16 +83,6 @@ export const metadata = {
     fr: ["Épinglé d’entrée","Épingle une nouvelle session dans la barre latérale lorsque vous envoyez le premier message."],
     pt: ["Fixado desde o início","Fixa uma nova sessão na barra lateral quando você envia a primeira mensagem."],
     ru: ["Закреплено с первого шага","Закрепляет новый сеанс на боковой панели, когда вы отправляете первое сообщение."],
-  },
-  "background-jobs-sidebar": {
-    en: ["Background jobs sidebar","Shows running background jobs from every session in Activity hub. Requires Activity hub."],
-    zh: ["侧栏后台任务","在「侧栏中控台」实时显示所有会话正在运行的后台任务。需要启用「侧栏中控台」。"],
-    ja: ["バックグラウンドタスクのサイドバー","すべてのセッションで実行中のバックグラウンドタスクをアクティビティハブに表示します。アクティビティハブが必要です。"],
-    de: ["Hintergrundaufgaben in der Seitenleiste","Zeigt laufende Hintergrundaufgaben aller Sitzungen in der Aktivitätszentrale. Erfordert die Aktivitätszentrale."],
-    es: ["Tareas en segundo plano en la barra lateral","Muestra en el Centro de actividad las tareas en segundo plano en curso de todas las sesiones. Requiere el Centro de actividad."],
-    fr: ["Tâches en arrière-plan dans la barre latérale","Affiche dans le Centre d’activité les tâches en arrière-plan en cours de toutes les sessions. Nécessite le Centre d’activité."],
-    pt: ["Tarefas em segundo plano na barra lateral","Mostra na Central de atividades as tarefas em segundo plano em execução de todas as sessões. Requer a Central de atividades."],
-    ru: ["Фоновые задачи в боковой панели","Показывает в Центре активности выполняющиеся фоновые задачи всех сеансов. Требуется Центр активности."],
   },
   "byo-service-hosts": {
     en: ["BYO service hosts","Lets the agent run dev servers and other long-running services in your own terminal or process manager, such as tmux, WezTerm or pm2. You confirm each one before it starts."],
@@ -414,16 +394,6 @@ export const metadata = {
     pt: ["Arquivos do espaço de trabalho","Navegue e pesquise os arquivos da sessão atual na barra lateral esquerda e clique em um para pré-visualizá-lo."],
     ru: ["Файлы рабочей области","Просматривайте файлы текущего сеанса и ищите их на левой боковой панели. Нажмите на файл, чтобы открыть предпросмотр."],
   },
-  "question-inbox": {
-    en: ["Question inbox","Answer the agent’s questions from Activity hub or the prompt below the message field, without leaving what you are typing."],
-    zh: ["侧栏待答复","从「侧栏中控台」或输入框下方的提示直接回答智能体的提问，不打断正在输入的内容。"],
-    ja: ["回答待ち","アクティビティハブまたは入力欄の下の通知から、入力中の内容を残したままエージェントの質問に回答できます。"],
-    de: ["Offene Fragen","Beantworten Sie Fragen des Agenten über die Aktivitätszentrale oder den Hinweis unter dem Eingabefeld, ohne Ihre Eingabe zu unterbrechen."],
-    es: ["Preguntas pendientes","Responda a las preguntas del agente desde el Centro de actividad o el aviso bajo el campo de mensaje, sin perder lo que está escribiendo."],
-    fr: ["Questions en attente","Répondez aux questions de l’agent depuis le Centre d’activité ou l’avis sous le champ de message, sans interrompre votre saisie."],
-    pt: ["Perguntas pendentes","Responda às perguntas do agente pela Central de atividades ou pelo aviso abaixo do campo de mensagem, sem perder o que está digitando."],
-    ru: ["Вопросы без ответа","Отвечайте на вопросы агента из Центра активности или через уведомление под полем сообщения, не прерывая набор текста."],
-  },
   "quick-phrases": {
     en: ["Quick phrases","Hover over the upper-right corner of the message field to add a saved phrase to your draft. Save phrases below first."],
     zh: ["常用附言","把鼠标移到输入框右上角，一键把常用附言加到草稿末尾。先在下方添加附言。"],
@@ -717,16 +687,6 @@ export const metadata = {
 } satisfies Record<string, Record<Language, [title: string, description: string]>>
 
 export const workflowText: Record<WorkflowId, Record<Language, string>> = {
-  "approval-inbox": {
-    en: "When Activity hub is also enabled, approval cards stay collapsed. Open them from Activity hub or below the message field.",
-    zh: "与侧栏中控台一起启用后，审批卡默认收起，从中控台或输入框下方打开。",
-    ja: "アクティビティハブも有効にすると、承認カードは折りたたまれます。アクティビティハブまたは入力欄の下から開きます。",
-    de: "Ist auch die Aktivitätszentrale aktiviert, bleiben Freigabekarten eingeklappt. Öffnen Sie sie über die Aktivitätszentrale oder unter dem Eingabefeld.",
-    es: "Si el Centro de actividad también está activado, las tarjetas de aprobación permanecen contraídas. Ábralas desde el Centro de actividad o bajo el campo de mensaje.",
-    fr: "Si le Centre d’activité est aussi activé, les cartes d’approbation restent repliées. Ouvrez-les depuis le Centre d’activité ou sous le champ de message.",
-    pt: "Com a Central de atividades também ativada, os cartões de aprovação ficam recolhidos. Abra-os pela Central de atividades ou abaixo do campo de mensagem.",
-    ru: "Если включён и Центр активности, карточки одобрения остаются свёрнутыми. Открывайте их из Центра активности или под полем сообщения.",
-  },
   "auto-pin-session": {
     en: "Every new session is pinned when you send its first message and stays above your other sessions. Unpin the ones you don’t want there yourself.",
     zh: "新会话发出首条消息后会自动置顶，一直排在其他会话前面。不想置顶的会话要手动取消。",
@@ -806,16 +766,6 @@ export const workflowText: Record<WorkflowId, Record<Language, string>> = {
     fr: "Sur téléphone, après l’ouverture ou le changement de session, touchez le champ de message avant d’écrire.",
     pt: "No celular, ao abrir ou trocar de sessão, toque no campo de mensagem antes de digitar.",
     ru: "На телефоне после открытия или смены сеанса сначала нажмите на поле сообщения, чтобы писать.",
-  },
-  "question-inbox": {
-    en: "When Activity hub is also enabled, question forms stay collapsed. Open them from Activity hub or below the message field.",
-    zh: "与侧栏中控台一起启用后，答题界面默认收起，从中控台或输入框下方打开。",
-    ja: "アクティビティハブも有効にすると、質問への回答画面は折りたたまれます。アクティビティハブまたは入力欄の下から開きます。",
-    de: "Ist auch die Aktivitätszentrale aktiviert, bleiben Frageformulare eingeklappt. Öffnen Sie sie über die Aktivitätszentrale oder unter dem Eingabefeld.",
-    es: "Si el Centro de actividad también está activado, los formularios de preguntas permanecen contraídos. Ábralos desde el Centro de actividad o bajo el campo de mensaje.",
-    fr: "Si le Centre d’activité est aussi activé, les formulaires de questions restent repliés. Ouvrez-les depuis le Centre d’activité ou sous le champ de message.",
-    pt: "Com a Central de atividades também ativada, os formulários de perguntas ficam recolhidos. Abra-os pela Central de atividades ou abaixo do campo de mensagem.",
-    ru: "Если включён и Центр активности, формы с вопросами остаются свёрнутыми. Открывайте их из Центра активности или под полем сообщения.",
   },
   "subtle-sidebar": {
     en: "The left sidebar starts collapsed every time you open DSH. To see your sessions, open it with the sidebar button first.",

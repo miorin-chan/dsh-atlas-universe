@@ -4,7 +4,7 @@ import { setImmediate } from 'node:timers/promises'
 import { Maintenance } from '../lib/maintenance.js'
 
 const runtime = '0.3.0-rc.4'
-const names = ['session-list-toggle', 'session-title-history', 'session-draft', 'sidebar-brand', 'activity-hub', 'background-jobs-sidebar']
+const names = ['session-list-toggle', 'session-title-history', 'session-draft', 'sidebar-brand', 'activity-hub', 'whale-post']
   .map(id => `@miorin/dsh-${id}`)
 const snapshot = { action: 'snapshot' }
 const check = { action: 'check' }
