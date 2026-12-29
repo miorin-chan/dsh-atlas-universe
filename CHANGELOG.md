@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8 — 2026-12-29
+
+- List Workspace commands under Workspaces and files with a workflow notice and protect it
+  from replacement while enabled.
+- Support bulk installation of standard plugins and bulk removal of Atlas plugins.
+- Keep the independent developer recovery tool outside Universe search, discovery and maintenance.
+
 ## 0.1.7 — 2026-12-29
 
 - Split official and other plugins into three-column Universe search results.
