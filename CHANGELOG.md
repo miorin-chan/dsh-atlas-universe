@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-29
+
+- Remove retired **Local Instruct Models** (`@miorin/dsh-local-instruct-models`) from the catalog now
+  that **Dictation refinement** downloads and runs local dictation models directly.
+- Mark **Close shortcuts** (`@miorin/dsh-close-shortcuts`) as macOS-only in the offline catalog.
+
 ## 0.1.4 — 2026-12-28
 
 - Admit **Desktop input** (`@miorin/dsh-desktop-input`) under **Writing and dictation** with platform icons,
