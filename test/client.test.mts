@@ -567,6 +567,7 @@ test('one list carries installed and missing members alike, and search or a purp
   ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })))
   await ui.render()
   assert.equal(ui.view(), 'series')
+  assert.deepEqual(ui.views().map(text), ['模块化改良计划', '其他 DSH 插件'])
   assert.equal(new Set(ui.names()).size, 68)
   assert.equal(ui.names().length, 68, 'no member is listed twice, and incompatible platforms stay unfolded at the bottom')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')

@@ -1,6 +1,6 @@
 const en = {
   waiting: 'To review', filter: 'Filter', clearFilter: 'Clear filters', install: 'Install', exempt: 'No version checks ({reason})',
-  installed: 'Series', settings: 'Profile', compare: 'Show Profile', views: 'Universe views', every: 'All', state: 'Status', package: 'Package', topics: 'Purpose',
+  settings: 'Profile', compare: 'Show Profile', views: 'Universe views', every: 'All', state: 'Status', package: 'Package', topics: 'Purpose',
   link: 'Two-way locate', linkHint: 'Select an entry on either side to scroll the other side to its match.',
   linkedTo: 'Showing “{title}”', linkedTurn: 'Showing “{title}”, {n} of {total}. Select again for the next one.',
   linkedNone: '“{title}” has no settings in Profile.',
@@ -42,7 +42,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   en,
   zh: {
     waiting: '需要处理', filter: '筛选', clearFilter: '清除筛选', install: '安装', exempt: '均不检查版本（{reason}）',
-    installed: '系列', settings: '配置', compare: '对照配置', views: '万物视图', every: '全部', state: '状态', package: '包名', topics: '用途',
+    settings: '配置', compare: '对照配置', views: '万物视图', every: '全部', state: '状态', package: '包名', topics: '用途',
     link: '双向定位', linkHint: '点任一侧的条目，另一侧会滚动到对应位置。',
     linkedTo: '已定位到「{title}」', linkedTurn: '已定位到「{title}」，第 {n} / {total} 处。再点一次看下一处。',
     linkedNone: '「{title}」在配置中没有对应的设置。',
@@ -80,7 +80,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   },
   ja: {
     waiting: '要対応', filter: '絞り込み', clearFilter: '絞り込みを解除', install: 'インストール', exempt: 'バージョン確認の対象外（{reason}）',
-    installed: 'シリーズ', settings: 'プロファイル', compare: 'プロファイルを並べて表示', views: '万物の表示', every: 'すべて', state: '状態', package: 'パッケージ', topics: '用途',
+    settings: 'プロファイル', compare: 'プロファイルを並べて表示', views: '万物の表示', every: 'すべて', state: '状態', package: 'パッケージ', topics: '用途',
     link: '双方向ジャンプ', linkHint: 'どちらかの項目を選ぶと、もう一方が対応する位置までスクロールします。',
     linkedTo: '「{title}」を表示しています', linkedTurn: '「{title}」を表示しています（{n} / {total}）。もう一度選ぶと次に移ります。',
     linkedNone: '「{title}」に対応する設定はプロファイルにありません。',
@@ -118,7 +118,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   },
   de: {
     waiting: 'Zu prüfen', filter: 'Filtern', clearFilter: 'Filter löschen', install: 'Installieren', exempt: 'Keine Versionsprüfung ({reason})',
-    installed: 'Reihe', settings: 'Profil', compare: 'Profil anzeigen', views: 'Universum-Ansichten', every: 'Alle', state: 'Status', package: 'Paket', topics: 'Zweck',
+    settings: 'Profil', compare: 'Profil anzeigen', views: 'Universum-Ansichten', every: 'Alle', state: 'Status', package: 'Paket', topics: 'Zweck',
     link: 'Gegenstück finden', linkHint: 'Eintrag auf einer Seite auswählen, um auf der anderen zum Gegenstück zu scrollen.',
     linkedTo: '„{title}“ wird angezeigt', linkedTurn: '„{title}“ wird angezeigt, {n} von {total}. Für das nächste erneut auswählen.',
     linkedNone: 'Für „{title}“ gibt es im Profil keine Einstellungen.',
@@ -156,7 +156,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   },
   es: {
     waiting: 'Por revisar', filter: 'Filtrar', clearFilter: 'Borrar filtros', install: 'Instalar', exempt: 'Sin comprobación de versiones ({reason})',
-    installed: 'Serie', settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas de Universo', every: 'Todos', state: 'Estado', package: 'Paquete', topics: 'Finalidad',
+    settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas de Universo', every: 'Todos', state: 'Estado', package: 'Paquete', topics: 'Finalidad',
     link: 'Localizar en ambos lados', linkHint: 'Seleccione un elemento en un lado para desplazar el otro hasta su equivalente.',
     linkedTo: 'Mostrando «{title}»', linkedTurn: 'Mostrando «{title}», {n} de {total}. Selecciónelo otra vez para ver el siguiente.',
     linkedNone: '«{title}» no tiene ajustes en Perfil.',
@@ -194,7 +194,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   },
   fr: {
     waiting: 'À traiter', filter: 'Filtrer', clearFilter: 'Effacer les filtres', install: 'Installer', exempt: 'Versions non vérifiées ({reason})',
-    installed: 'Série', settings: 'Profil', compare: 'Afficher le profil', views: 'Vues d’Univers', every: 'Toutes', state: 'État', package: 'Paquet', topics: 'Usage',
+    settings: 'Profil', compare: 'Afficher le profil', views: 'Vues d’Univers', every: 'Toutes', state: 'État', package: 'Paquet', topics: 'Usage',
     link: 'Repérage croisé', linkHint: 'Sélectionnez un élément d’un côté pour faire défiler l’autre jusqu’à son équivalent.',
     linkedTo: '« {title} » affiché', linkedTurn: '« {title} » affiché, {n} sur {total}. Sélectionnez à nouveau pour passer au suivant.',
     linkedNone: '« {title} » n’a aucun réglage dans Profil.',
@@ -232,7 +232,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   },
   pt: {
     waiting: 'A resolver', filter: 'Filtrar', clearFilter: 'Limpar filtros', install: 'Instalar', exempt: 'Sem verificação de versões ({reason})',
-    installed: 'Série', settings: 'Perfil', compare: 'Mostrar perfil', views: 'Visualizações do Universo', every: 'Todos', state: 'Estado', package: 'Pacote', topics: 'Finalidade',
+    settings: 'Perfil', compare: 'Mostrar perfil', views: 'Visualizações do Universo', every: 'Todos', state: 'Estado', package: 'Pacote', topics: 'Finalidade',
     link: 'Localizar nos dois lados', linkHint: 'Selecione um item em um lado para rolar o outro até o correspondente.',
     linkedTo: 'Mostrando “{title}”', linkedTurn: 'Mostrando “{title}”, {n} de {total}. Selecione de novo para ver o próximo.',
     linkedNone: '“{title}” não tem configurações no Perfil.',
@@ -270,7 +270,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
   },
   ru: {
     waiting: 'Требуют решения', filter: 'Фильтр', clearFilter: 'Сбросить фильтры', install: 'Установить', exempt: 'Версии не проверяются ({reason})',
-    installed: 'Серия', settings: 'Профиль', compare: 'Показать профиль', views: 'Разделы «Вселенной»', every: 'Все', state: 'Состояние', package: 'Пакет', topics: 'Назначение',
+    settings: 'Профиль', compare: 'Показать профиль', views: 'Разделы «Вселенной»', every: 'Все', state: 'Состояние', package: 'Пакет', topics: 'Назначение',
     link: 'Взаимный переход', linkHint: 'Выберите пункт на одной стороне, и другая прокрутится к соответствующему.',
     linkedTo: 'Показано: «{title}»', linkedTurn: 'Показано: «{title}», {n} из {total}. Выберите ещё раз, чтобы перейти к следующему.',
     linkedNone: 'Для «{title}» нет настроек в профиле.',

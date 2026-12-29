@@ -416,7 +416,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     // Only the number of open decisions is worth a place here. Hit counts would push the field around while typing.
     const choices: Record<View, Omit<Choice, 'id'>> = {
       waiting: { label: t('waiting'), count: count || undefined, urgent: true },
-      series: { label: t('installed') }, others: { label: t('others') }, settings: { label: t('settings') },
+      series: { label: t('series') }, others: { label: t('others') }, settings: { label: t('settings') },
     }
     return <>
       <Toolbar t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
