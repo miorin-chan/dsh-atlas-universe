@@ -184,6 +184,16 @@ export const metadata = {
     pt: ["Rolagem dentro do campo de mensagem","Ao rolar um rascunho longo, o movimento para na primeira ou na última linha e a conversa permanece onde está."],
     ru: ["Прокрутка в пределах поля ввода","Прокрутка длинного черновика останавливается на первой или последней строке, а беседа остаётся на месте."],
   },
+  "desktop-input": {
+    en: ["Desktop input","Open the floating editor from its icon and insert text into supported apps (Windows requires WebView2, Linux requires WebKitGTK). Cloud dictation sends recordings to your provider, and the refinement plugin may send text to a model, potentially incurring charges."],
+    zh: ["桌面输入","点图标打开浮窗，定稿后上屏（Windows 需 WebView2，Linux 需 WebKitGTK）。云端听写发送录音，润色插件可将文字发给模型，可能收费。"],
+    ja: ["デスクトップ入力","アイコンから入力パネルを開き、対応アプリに文章を挿入します（Windows では WebView2、Linux では WebKitGTK が必要です）。クラウド音声入力で録音をサービス提供元に送ったり、校正プラグインで文章をモデルに送ったりすると、料金がかかる場合があります。"],
+    de: ["Desktop-Eingabe","Öffnen Sie das Eingabefenster über das Symbol und fügen Sie Text in unterstützte Apps ein (Windows benötigt WebView2, Linux WebKitGTK). Cloud-Diktate an den Anbieter und Textanfragen des Korrektur-Plugins an ein Modell können Kosten verursachen."],
+    es: ["Entrada de texto en el escritorio","Abra el editor flotante desde su icono e inserte texto en aplicaciones compatibles (Windows requiere WebView2 y Linux, WebKitGTK). El envío de audio al proveedor de dictado en la nube o de texto a un modelo mediante el complemento de revisión puede generar cargos."],
+    fr: ["Saisie sur le bureau","Ouvrez l’éditeur flottant depuis son icône et insérez du texte dans les applications compatibles (WebView2 requis sous Windows, WebKitGTK sous Linux). L’envoi d’audio au service de dictée en ligne ou de texte à un modèle via le plugin de révision peut entraîner des frais."],
+    pt: ["Entrada de texto na mesa","Abra o editor flutuante pelo ícone e insira texto em apps compatíveis (o Windows exige WebView2 e o Linux, WebKitGTK). O envio de áudio ao provedor de ditado na nuvem ou de texto a um modelo pelo plug-in de revisão pode gerar cobranças."],
+    ru: ["Ввод текста на рабочем столе","Нажмите значок, чтобы открыть плавающий редактор и вставить текст в совместимое приложение (в Windows нужен WebView2, в Linux — WebKitGTK). Отправка аудио в облачный сервис диктовки или текста модели через плагин правки может быть платной."],
+  },
   "dictation-refine": {
     en: ["Dictation refinement","Merge acronyms locally or refine dictated or selected text with a model and undo individual edits. DSH model providers receive the text and any terms or examples you allow, and may charge for processing."],
     zh: ["口述润色","在听写或选中的文字里本地合并缩写，也可用模型润色并逐处撤回。选用 DSH 模型会将正文及你允许随附的术语、例句发给服务商，可能产生费用。"],

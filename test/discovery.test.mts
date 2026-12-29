@@ -83,7 +83,7 @@ test('the experimental label finds both plugins across languages', () => {
 
 test('the name of a platform finds the plugins made for it in every language', () => {
   const entries = discover('en')
-  for (const platform of ['mobile', 'macos'] as const) {
+  for (const platform of ['mobile', 'macos', 'windows', 'linux'] as const) {
     // Flags also cover plugins outside the catalog, which only show up once installed.
     const made = Object.entries(platformIds).filter(([, list]) => (list as readonly string[]).includes(platform))
       .map(([id]) => `@miorin/dsh-${id}`).filter(name => entries.some(row => row.name === name))

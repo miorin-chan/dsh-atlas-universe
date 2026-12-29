@@ -36,7 +36,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
     },
     ids: [
       'quick-phrases', 'session-mention', 'draft-glossary', 'composer-queue-indicator', 'composer-scroll-contain',
-      'qwen3-asr', 'dictation-refine', 'local-instruct-models', 'message-translate', 'next-actions',
+      'qwen3-asr', 'dictation-refine', 'desktop-input', 'local-instruct-models', 'message-translate', 'next-actions',
     ],
   },
   {
@@ -190,6 +190,7 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'compact-topbar': ['紧凑顶栏', '单行顶栏', '标题栏托盘', 'single-row header', 'header tray'],
   'quick-phrases': ['快捷短语', '常用语', 'snippets'],
   'qwen3-asr': ['语音输入', '语音转文字', 'speech to text'],
+  'desktop-input': ['桌面输入法', '语音输入法', '悬浮输入框', '全局输入', 'floating editor', 'desktop dictation'],
   'sideby-note': ['便签', '笔记', 'sticky notes'],
   'session-unread': ['未读消息', 'unread messages'],
   'session-last-interaction': ['交互时间', '回复时间', '最后回复', 'last reply', 'recency'],

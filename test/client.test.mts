@@ -304,21 +304,25 @@ test('platforms are named icons in rows, and words in native details and the ins
   context.after(() => act(async () => tree?.unmount()))
   const swipe = '@miorin/dsh-mobile-swipe-back', desktop = '@miorin/dsh-desktop-input', projection = '@miorin/dsh-macos-window-projection'
   const ui = mount(context, { ...base, members: [row(swipe), row(draft)] })
-  ui.bundles.push({ name: desktop, installed: true, enabled: true, meta: { title: { zh: '桌面输入' } } })
   await ui.render()
   await ui.click('移动端')
   const icons = () => new Map(ui.cards().flatMap(card => card.findAll(node => node.type === 'span' && node.props['data-platforms'])
     .map(node => [card.props['data-package'], node])))
   assert.equal(icons().get(swipe).props['aria-label'], '面向平台：移动端')
   assert.equal(text(icons().get(swipe)), '', 'the words stay in the name and the tooltip')
+  assert.equal(icons().get(desktop).props['aria-label'], '面向平台：macOS、Windows、Linux')
+  assert.equal(icons().get(desktop).findAllByType('svg').length, 3)
   assert.ok(!icons().has(draft))
 
   await ui.open(projection)
   const tags = root => root.findAllByType(primitives.Tag).filter(tag => tag.findAllByType('svg').length).map(text)
   assert.deepEqual(tags(ui.all('dialog')[0]), ['macOS'])
-  await ui.show('others')
-  assert.equal(icons().get(desktop).props['aria-label'], '面向平台：macOS、Windows、Linux')
-  assert.equal(icons().get(desktop).findAllByType('svg').length, 3)
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  await ui.open(desktop)
+  const desktopTags = tags(ui.all('dialog')[0])
+  assert.ok(desktopTags.includes('须知'))
+  assert.deepEqual(desktopTags.filter(label => label !== '须知'), ['macOS', 'Windows', 'Linux'])
+  await act(async () => ui.all('dialog')[0].props.onCancel())
 
   const Detail = ui.slots.get('plugins.detail.badge').component
   await act(async () => { tree = create(h('section', {},
@@ -570,10 +574,10 @@ test('one list carries installed and missing members alike, and search or a purp
   ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })))
   await ui.render()
   assert.equal(ui.view(), 'series')
-  assert.equal(new Set(ui.names()).size, 65)
-  assert.equal(ui.names().length, 65, 'no member is listed twice, and phone plugins stay folded')
+  assert.equal(new Set(ui.names()).size, 66)
+  assert.equal(ui.names().length, 66, 'no member is listed twice, and phone plugins stay folded')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
-  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 64)
+  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 65)
 
   await search(ui, '旧标题')
   assert.deepEqual(ui.names(), [history])
@@ -598,15 +602,15 @@ test('one list carries installed and missing members alike, and search or a purp
 
   await ui.choose('输入与听写')
   assert.equal(ui.view(), 'series', 'only series members have a purpose')
-  assert.equal(ui.names().length, 10)
+  assert.equal(ui.names().length, 11)
   await search(ui, '草稿')
   assert.ok(ui.names().length && !ui.names().includes(draft) && !ui.names().includes(other), 'a purpose narrows the results as well')
   await search(ui, '')
   await ui.unmount()
   await ui.render()
-  assert.equal(ui.names().length, 10, 'returning from native details keeps the view and its filter')
+  assert.equal(ui.names().length, 11, 'returning from native details keeps the view and its filter')
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 65)
+  assert.equal(ui.names().length, 66)
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
@@ -805,7 +809,7 @@ test('the trailing slot offers an installation only where it can be reviewed, an
 
   const offline = mount(context, new Error('offline'))
   await offline.render()
-  assert.equal(offline.names().length, 65, 'purposes stay readable')
+  assert.equal(offline.names().length, 66, 'purposes stay readable')
   assert.ok(!offline.all('button').some(node => text(node) === '安装'))
   assert.match(offline.content(), /无法核实当前状态/)
 })
@@ -1275,7 +1279,7 @@ test('an open tab answers Profile links in place, whatever covers the list', asy
   await ui.choose('输入与听写')
   await act(async () => ui.api.open(draft))
   assert.equal(ui.view(), 'series', 'a healthy member is shown where it is used every day')
-  assert.equal(ui.names().length, 65)
+  assert.equal(ui.names().length, 66)
   assert.deepEqual(focused.splice(0), [draft])
   assert.deepEqual(ui.opened, [])
   await ui.unmount()
@@ -1386,7 +1390,7 @@ test('phone plugins wait in one folded group at the end, except on a phone', asy
   onDevice(context, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148')
   const phone = mount(context, { ...base, members: [row(draft)] })
   await phone.render()
-  assert.equal(phone.names().length, 70)
+  assert.equal(phone.names().length, 71)
   assert.ok(!phone.content().includes('这些插件只在手机上生效'))
 })
 
@@ -1431,7 +1435,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.ok(ui.names().includes(hub))
   assert.deepEqual([region('right').props.disabled, region('sidebar-bottom').props.disabled], [true, false])
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 65)
+  assert.equal(ui.names().length, 66)
 
   // A card leads to its place without opening the row, and names the place that was asked for.
   assert.equal(text(label(rewind)), '对话')
@@ -1440,7 +1444,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.equal(stopped, 1)
   assert.equal(region('sidebar-bottom').props['aria-pressed'], true)
   await act(async () => region('sidebar-bottom').props.onClick())
-  assert.equal(ui.names().length, 65, 'the second click shows everything again')
+  assert.equal(ui.names().length, 66, 'the second click shows everything again')
   await act(async () => region('composer').props.onClick())
   assert.equal(text(label(rewind)), '输入框')
 
