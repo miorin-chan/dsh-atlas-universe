@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { compare, valid } from 'semver'
 import { members } from './catalog.js'
-import { formatErrorDetail, sanitizeDiagnostic } from './diagnostic.js'
+import { formatErrorDetail, sanitizeDiagnostic } from '@miorin/dsh-plugin-manager-ui/diagnostic'
 import { sameSources, type DriverStepResult, type DshDriver, type Installed } from './driver.js'
 import type { Action, Direction, InstallOutcome, InstallState, Member, Outcome, Snapshot, Step } from './protocol.js'
 

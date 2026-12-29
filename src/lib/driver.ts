@@ -6,7 +6,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
 import semver from 'semver'
 import { members, protectedServices } from './catalog.js'
-import { formatChangeFailure, formatManagementError } from './diagnostic.js'
+import { formatChangeFailure, formatManagementError } from '@miorin/dsh-plugin-manager-ui/diagnostic'
 import type { InstallOutcome, InstallSources, Member, Outcome, Skip } from './protocol.js'
 import { compatibility } from './registry.js'
 
