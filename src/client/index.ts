@@ -86,7 +86,7 @@ export function apply(ctx: Context) {
   }
   ctx.inject(['atlasPluginSearch'], scope => {
     const value = scope.get('atlasPluginSearch') as SearchExtension | undefined
-    if (typeof value?.Engine !== 'function') return
+    if (typeof value?.Engine !== 'function' || value.supportsBundleFilter !== true) return
     update(value)
     return () => { if (extension === value) update() }
   })

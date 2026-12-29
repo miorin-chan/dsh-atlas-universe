@@ -3,6 +3,7 @@ import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-ma
 import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { SECTION } from './profile.js'
+import { visibleInUniverse } from './store.js'
 
 const CONFIG = 'plugins.bundle.config'
 const ROWS = 'plugins.row.config'
@@ -58,7 +59,7 @@ export function createPanels(ctx: Pick<Context, 'slots' | 'effect'>, own: string
       ({ plugin, renderSlot }) => renderSlot(COPY, { view: 'page' }, { entryKey: plugin }))
     function update() {
       const panels = new Map(slots.entriesOfSlot(CONFIG).flatMap(entry =>
-        entry.options.key && entry.options.key !== own ? [[entry.options.key, entry] as const] : []))
+        entry.options.key && entry.options.key !== own && visibleInUniverse(entry.options.key) ? [[entry.options.key, entry] as const] : []))
       for (const [name, { entry, remove }] of copies) {
         if (panels.get(name) === entry) continue
         remove()

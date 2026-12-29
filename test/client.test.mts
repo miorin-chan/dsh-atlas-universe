@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { setImmediate as settle } from 'node:timers/promises'
 import { createElement as h } from 'react'
 import { act, create } from 'react-test-renderer'
+import { members as catalog } from '../lib/catalog.js'
 import {
   assertEightLocaleParity,
   createMemoryStorage,
@@ -33,6 +34,7 @@ const primitives = new Proxy({
   useDetailDocumentLabels: labels => labels,
 }, { get: (known, name) => known[name] ?? 'svg' })
 const pkg = '@miorin/dsh-atlas-universe'
+const developer = '@miorin/dsh-atlas-dev'
 const load = () => loadClientBundle(new URL('../client.js', import.meta.url), {
   expectedId: pkg,
   primitives,
@@ -569,10 +571,10 @@ test('one list carries installed and missing members alike, and search or a purp
   await ui.render()
   assert.equal(ui.view(), 'series')
   assert.deepEqual(ui.views().map(text), ['模块化改良计划', 'DSH 官方插件', '其他插件'])
-  assert.equal(new Set(ui.names()).size, 68)
-  assert.equal(ui.names().length, 68, 'no member is listed twice, and incompatible platforms stay unfolded at the bottom')
+  assert.deepEqual(new Set(ui.names()), catalog)
+  assert.equal(ui.names().length, catalog.size, 'no member is listed twice, and incompatible platforms stay unfolded at the bottom')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
-  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 67)
+  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, catalog.size - 1)
 
   const headings = () => ui.all('div').find(node => node.props['data-results'] !== undefined).findAllByType('h3').map(node => node.children[0])
   await search(ui, '旧标题')
@@ -617,7 +619,7 @@ test('one list carries installed and missing members alike, and search or a purp
   await ui.choose('语音与文字处理')
   assert.equal(ui.names().length, 4)
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 68)
+  assert.equal(ui.names().length, catalog.size)
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
@@ -625,6 +627,24 @@ const tool = '@other/tool'
 function panel(name, key = name, extra = {}) {
   return { component: () => h('fieldset', { name }), options: { key }, locale: `${name}-locale`, inject: { from: name }, store: `${name}-store`, ...extra }
 }
+
+test('the recovery tool stays outside native inventory views, basic search, panels and deep links', async context => {
+  const ui = mount(context, { ...base, members: [] })
+  const other = '@other/dsh-atlas-dev'
+  ui.bundles.push(...[developer, other].map(name => ({ name, installed: true, enabled: true, rows: [] })))
+  await ui.contribute(panel(developer), panel(other))
+  await ui.render('plugins.tab', undefined, { factory: ui.factory })
+  assert.deepEqual([...ui.copies.keys()], [other])
+  await ui.show('others')
+  assert.deepEqual(ui.names(), [other])
+  await search(ui, developer)
+  assert.deepEqual(ui.names(), [])
+  assert.ok(ui.views().every(button => button.props.disabled))
+  assert.equal(ui.api.unfold(developer), false)
+  await act(async () => ui.api.open(developer))
+  assert.deepEqual(ui.opened, [])
+  assert.equal(ui.all('input').find(node => node.props.type === 'search').props.value, developer)
+})
 
 test('rows unfold the panel that each plugin registered, several at a time, and keep it while folded', async context => {
   const ui = mount(context, { ...base, members: [row(draft), row(history), row('@miorin/dsh-atlas-profile')] })
@@ -816,7 +836,7 @@ test('the trailing slot offers an installation only where it can be reviewed, an
 
   const offline = mount(context, new Error('offline'))
   await offline.render()
-  assert.equal(offline.names().length, 68, 'purposes stay readable')
+  assert.equal(offline.names().length, catalog.size, 'purposes stay readable')
   assert.ok(!offline.all('button').some(node => text(node) === '安装'))
   assert.match(offline.content(), /无法核实当前状态/)
 })
@@ -853,9 +873,12 @@ test('the search service answers the one field with its own results, statuses an
       ...applies && { groups: ['others'], results: h('main', {}, value.offer('@miorin/dsh-session-unread')) } })
   }
   const fields = () => ui.all('input').filter(node => node.props.type === 'search')
-  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Panel: Engine }) })
-  assert.equal(props, undefined, 'an earlier search plugin leaves basic search in place')
   await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine }) })
+  assert.equal(props, undefined, 'an earlier search plugin leaves basic search in place')
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine, supportsBundleFilter: true }) })
+  assert.equal(props.includeBundle({ name: developer }), false)
+  assert.equal(props.includeBundle({ name: tool, rows: [{ moduleName: developer }] }), false)
+  assert.equal(props.includeBundle({ name: tool }), true)
   assert.equal(fields().length, 1)
   assert.equal(ui.all('i').length, 1)
   assert.ok(!ui.content().includes('已停用'), 'a switch that is still loading leaves its place empty')
@@ -905,7 +928,7 @@ test('the search service unfolds a result, and follows clicks to Profile while b
   await ui.contribute(panel(draft))
   ui.sections.push('atlas-profile')
   await ui.render('plugins.tab', undefined, { node: profileNode(900), factory: ui.factory })
-  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine }) })
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine, supportsBundleFilter: true }) })
   await ui.show('series')
   await search(ui, '草稿')
   const main = () => ui.all('main')[0]
@@ -1192,7 +1215,7 @@ test('linked columns lead to each other, take turns between several matches and 
 
   await search(ui, '草稿')
   const from = (entry, names) => act(async () => ui.api.locate(entry, names))
-  await from('preset', [history, draft])
+  await from('preset', [developer, history, draft])
   assert.equal(ui.all('input').find(item => item.props.type === 'search').props.value, '')
   assert.equal(status(), '已定位到「会话标题历史」，第 1 / 2 处。再点一次看下一处。')
   await from('preset', [history, draft])
@@ -1290,14 +1313,14 @@ test('an open tab answers Profile links in place, whatever covers the list', asy
   await ui.choose('输入与写作')
   await act(async () => ui.api.open(draft))
   assert.equal(ui.view(), 'series', 'a healthy member is shown where it is used every day')
-  assert.equal(ui.names().length, 68)
+  assert.equal(ui.names().length, catalog.size)
   assert.deepEqual(focused.splice(0), [draft])
   assert.deepEqual(ui.opened, [])
   await ui.unmount()
   await ui.render('plugins.tab', undefined, { node })
   assert.deepEqual(focused, [], 'a visited target does not come back')
   const Engine = ({ query, children }) => children(query ? { results: h('main') } : {})
-  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine }) })
+  await act(async () => { ui.ctx.setService('atlasPluginSearch', { Engine, supportsBundleFilter: true }) })
   await search(ui, '草稿')
   await act(async () => ui.api.open('list'))
   assert.equal(ui.all('main').length, 0)
@@ -1411,7 +1434,7 @@ test('incompatible platform plugins appear unfolded under a warning section grou
   onDevice(context, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148')
   const phone = mount(context, { ...base, members: [row(draft)] })
   await phone.render()
-  assert.equal(phone.names().length, 68)
+  assert.equal(phone.names().length, catalog.size)
   const phoneSection = phone.all('section').find(node => node.props['data-uv-incompatible'] !== undefined)
   assert.ok(phoneSection && /可能不兼容于此平台。/.test(text(phoneSection)))
   const phoneIncompatTitles = phoneSection.findAllByProps({ className: 'uv-group' }).map(node => text(node.findByType('h3')))
@@ -1459,7 +1482,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.ok(ui.names().includes(hub))
   assert.deepEqual([region('right').props.disabled, region('sidebar-bottom').props.disabled], [true, false])
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 68)
+  assert.equal(ui.names().length, catalog.size)
 
   // A card leads to its place without opening the row, and names the place that was asked for.
   assert.equal(text(label(rewind)), '对话')
@@ -1468,7 +1491,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.equal(stopped, 1)
   assert.equal(region('sidebar-bottom').props['aria-pressed'], true)
   await act(async () => region('sidebar-bottom').props.onClick())
-  assert.equal(ui.names().length, 68, 'the second click shows everything again')
+  assert.equal(ui.names().length, catalog.size, 'the second click shows everything again')
   await act(async () => region('composer').props.onClick())
   assert.equal(text(label(rewind)), '输入框')
 

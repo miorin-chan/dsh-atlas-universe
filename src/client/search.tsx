@@ -1,3 +1,4 @@
+import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { FC, KeyboardEvent, ReactNode, RefObject } from 'react'
 import { matches, type DiscoveryEntry } from '../lib/discovery.js'
@@ -31,8 +32,10 @@ export interface SearchAnswer {
 }
 /** Contributed by the search plugin as the `atlasPluginSearch` service. */
 export interface SearchExtension {
+  supportsBundleFilter: true
   Engine: FC<SearchRequest & {
     catalog: readonly Entry[]
+    includeBundle: (bundle: BundleInfo) => boolean
     field: RefObject<HTMLInputElement | null>
     clear: () => void
     openPackage: (name: string) => void

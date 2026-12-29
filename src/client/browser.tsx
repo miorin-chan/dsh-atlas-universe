@@ -23,7 +23,7 @@ import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled, type
 import { ProfileSettings, type RenderFactory } from './profile.js'
 import { BasicSearch, SEARCH_GROUPS, type Entry, type SearchAnswer, type SearchExtension, type SearchGroup, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
-import type { Destination } from './store.js'
+import { visibleInUniverse, type Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
 import { PackageTags, packageTag, workflowBadge, WorkflowTag } from './workflow-badge.js'
@@ -102,6 +102,11 @@ function externalBundles(ctx: Context, bundles: readonly BundleInfo[]): { offici
   return { official, others }
 }
 
+// A package switch also controls every module carried by that package.
+function includeBundle(bundle: BundleInfo) {
+  return visibleInUniverse(bundle.name) && !bundle.rows?.some(row => !visibleInUniverse(row.moduleName))
+}
+
 function useBundles(ctx: Context, needed: boolean) {
   const [list, setList] = useState<readonly BundleInfo[] | null>()
   const [attempt, setAttempt] = useState(0)
@@ -112,7 +117,7 @@ function useBundles(ctx: Context, needed: boolean) {
       const current = ++version
       try {
         const result = await ctx.remote.pluginManager.listBundles({})
-        if (current === version) setList(result.ok ? result.value : null)
+        if (current === version) setList(result.ok ? result.value.filter(includeBundle) : null)
       } catch { if (current === version) setList(null) }
     }
     const changed = ctx.remote.$on('plugin-manager/changed', read)
@@ -462,7 +467,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     status: 'on' as const, installed: true, category: t('series'), surfaces: ['pages' as const], keywords: [], icon: artwork(self) }] : [])], [filteredCatalog, surface, t])
   const request = { query, state, topic: category, catalog: enhanced, children: page } as const
   return search
-    ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
+    ? <search.Engine {...request} includeBundle={includeBundle} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
       packageTag={name => packageTag(name, locale)} workflowBadge={(name, title) => workflowBadge(name, title, locale)}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
       openPackage={openPackage} unfold={name => unfold(name, 'found')} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />

@@ -4,6 +4,11 @@ import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.
 import type { DiscoveryEntry } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
 
+/** The developer recovery tool is managed outside Universe, even when already installed. */
+export function visibleInUniverse(name: string): boolean {
+  return name !== '@miorin/dsh-atlas-dev'
+}
+
 /**
  * `here` marks a target the open tab shows itself. The package page handles every other one.
  * `linked` marks the counterpart of a click beside the list, which keeps the focus.
@@ -210,7 +215,8 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
         return () => { if (state.follow === show) publish({ follow: undefined }) }
       },
       /** A linked click on a settings entry that stands for these packages. */
-      locate(entry: string, names: readonly string[]) {
+      locate(entry: string, packages: readonly string[]) {
+        const names = packages.filter(visibleInUniverse)
         if (disposed || !state.link || !names.length) return
         const total = names.length, index = next(`settings ${entry}`) % total, name = names[index]
         reveal?.()
@@ -218,7 +224,7 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
       },
       /** Unfold the settings of an installed package in the list. Only an open tab can, and tells whether it does. */
       unfold(name: string) {
-        if (disposed || !reveal) return false
+        if (disposed || !reveal || !visibleInUniverse(name)) return false
         reveal()
         publish({ destination: { name, here: true, unfold: true }, discovery: undefined })
         return true
@@ -229,7 +235,7 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
         if (!reveal) navigate()
       },
       open(name: string, back?: () => void) {
-        if (disposed) return
+        if (disposed || !visibleInUniverse(name)) return
         const m = state.snapshot?.members.find(row => row.name === name)
         const select = m && selectable(m) && m.compatibility === 'incompatible' && m.direction === 'upgrade'
         const here = !!reveal
