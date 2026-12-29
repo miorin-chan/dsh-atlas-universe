@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 — 2026-12-29
+
+- Retire the three standalone activity collector packages (`@miorin/dsh-background-jobs-sidebar`,
+  `@miorin/dsh-approval-inbox`, and `@miorin/dsh-question-inbox`) from the catalog (`71 -> 68`) after merging them
+  into `@miorin/dsh-activity-hub` `0.1.4` as built-in sub-plugins.
+- Refresh `@miorin/dsh-plugin-search` to `0.1.4` in the bundled catalog.
+
 ## 0.1.5 — 2026-12-29
 
 - Remove retired **Local Instruct Models** (`@miorin/dsh-local-instruct-models`) from the catalog now
