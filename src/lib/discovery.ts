@@ -36,7 +36,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
     },
     ids: [
       'quick-phrases', 'session-mention', 'draft-glossary', 'composer-queue-indicator', 'composer-scroll-contain',
-      'qwen3-asr', 'dictation-refine', 'desktop-input', 'local-instruct-models', 'message-translate', 'next-actions',
+      'qwen3-asr', 'dictation-refine', 'desktop-input', 'message-translate', 'next-actions',
     ],
   },
   {

@@ -79,7 +79,7 @@ test('offline inventory includes guarded members without exposing paths, credent
   const git = await add(`${base}session-sounds`, '0.1.0', true)
   git.source = 'https://user:secret@git.example/a?token=secret'
   await add(`${base}session-title-history`, '0.1.0', true, '=0.1.0')
-  await add(`${base}local-instruct-models`, '0.1.0', true)
+  await add(`${base}dictation-refine`, '0.1.0', true)
   await add(`${base}acp-agents`, '0.1.0', false)
   await add(`${base}atlas-universe`, '0.1.0', true)
   const unknown = await add(`${base}unlisted`, '0.1.0', true)
@@ -89,7 +89,7 @@ test('offline inventory includes guarded members without exposing paths, credent
   const list = await driver.inventory()
   assert.deepEqual(Object.fromEntries(list.map(item => [item.name.slice(base.length), item.skip])), {
     'session-draft': undefined, 'sidebar-brand': 'local', 'session-sounds': 'unverified',
-    'session-title-history': 'pinned', 'local-instruct-models': 'service', 'acp-agents': undefined,
+    'session-title-history': 'pinned', 'dictation-refine': 'service', 'acp-agents': undefined,
     'atlas-profile': 'bundled', 'activity-hub': 'unverified',
   })
   assert.doesNotMatch(JSON.stringify(list), /secret/)

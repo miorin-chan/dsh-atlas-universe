@@ -14,7 +14,7 @@ test('catalog admits independent bundles by exact identity, including Dev and Pr
 
 test('protect service and model owners without excluding ordinary view plugins', () => {
   for (const name of protectedServices) assert.ok(members.has(name), name)
-  for (const id of ['acp-agents', 'byo-service-hosts', 'local-instruct-models', 'qwen3-asr', 'the-harness']) {
+  for (const id of ['acp-agents', 'byo-service-hosts', 'dictation-refine', 'qwen3-asr', 'the-harness']) {
     assert.ok(protectedServices.has(`@miorin/dsh-${id}`), id)
   }
   for (const id of ['compact-topbar', 'session-draft', 'session-last-interaction', 'session-list-toggle', 'background-jobs-sidebar']) {

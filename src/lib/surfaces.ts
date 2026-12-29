@@ -79,7 +79,6 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'qwen3-asr': ['composer'],
   'dictation-refine': ['composer'],
   'desktop-input': ['none', 'pages'],
-  'local-instruct-models': ['pages', 'composer'],
   'message-translate': ['chat'],
   'next-actions': ['chat', 'composer'],
   'preview-file-navigation': ['sidebar-list', 'right'],
