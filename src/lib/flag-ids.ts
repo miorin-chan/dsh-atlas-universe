@@ -9,6 +9,7 @@ export const workflowIds = [
   "mobile-composer-collapse",
   "mobile-composer-focus",
   "subtle-sidebar",
+  "workspace-commands",
 ] as const
 
 export const experimentalIds = [] as const

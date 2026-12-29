@@ -644,6 +644,16 @@ export const metadata = {
     pt: ["Permanecer no espaço de trabalho ao arquivar","Depois de arquivar a sessão atual, abre uma nova conversa no mesmo espaço de trabalho."],
     ru: ["Оставаться в рабочей области после архивации","После архивации текущего сеанса открывает новую беседу в той же рабочей области."],
   },
+  "workspace-commands": {
+    en: ["Workspace commands","Find project commands in the session header or sidebar, pin favorites and run them with your local user permissions."],
+    zh: ["工作区命令","从会话顶栏或侧栏查找项目命令，固定常用项，以本机用户权限运行。"],
+    ja: ["ワークスペースのコマンド","セッションのヘッダーやサイドバーでプロジェクトのコマンドを探し、ピン留めしてローカルユーザーの権限で実行できます。"],
+    de: ["Arbeitsbereichsbefehle","Finden Sie Projektbefehle in der Kopfzeile der Sitzung oder der Seitenleiste, heften Sie Favoriten an und führen Sie sie mit Ihren lokalen Benutzerrechten aus."],
+    es: ["Comandos del espacio de trabajo","Busque comandos del proyecto en la cabecera de la sesión o en la barra lateral, fije sus favoritos y ejecútelos con sus permisos de usuario local."],
+    fr: ["Commandes de l’espace de travail","Recherchez les commandes du projet dans l’en-tête de session ou la barre latérale, épinglez vos favoris et exécutez-les avec vos droits locaux."],
+    pt: ["Comandos do espaço de trabalho","Encontre comandos do projeto no cabeçalho da sessão ou na barra lateral, fixe os favoritos e execute-os com suas permissões de usuário local."],
+    ru: ["Команды рабочей области","Находите команды проекта в заголовке сеанса или на боковой панели, закрепляйте избранные и запускайте их с правами локального пользователя."],
+  },
   "workspace-default-preset": {
     en: ["Workspace Default Preset","Keep a default agent preset for each workspace."],
     zh: ["工作区默认预设","为每个工作区记住默认智能体预设。"],
@@ -766,5 +776,15 @@ export const workflowText: Record<WorkflowId, Record<Language, string>> = {
     fr: "La barre latérale gauche est repliée à chaque ouverture de DSH. Pour voir vos sessions, dépliez-la d’abord avec le bouton de la barre latérale.",
     pt: "A barra lateral esquerda aparece recolhida sempre que você abre o DSH. Para ver suas sessões, primeiro expanda-a com o botão da barra lateral.",
     ru: "При каждом открытии DSH левая боковая панель свёрнута. Чтобы увидеть сеансы, сначала разверните её кнопкой боковой панели.",
+  },
+  "workspace-commands": {
+    en: "Only run commands from projects you trust. Commands you start run outside the agent sandbox with your local user permissions. Disabling the plugin stops the tasks it started.",
+    zh: "请只运行可信项目的命令。你启动的命令会在智能体沙箱外以本机用户权限运行。停用插件会停止由它启动的任务。",
+    ja: "信頼できるプロジェクトのコマンドだけを実行してください。起動したコマンドはエージェントのサンドボックス外で、ローカルユーザーの権限で実行されます。プラグインを無効にすると、このプラグインで開始したタスクが停止します。",
+    de: "Führen Sie nur Befehle aus vertrauenswürdigen Projekten aus. Von Ihnen gestartete Befehle laufen außerhalb der Agenten-Sandbox mit Ihren lokalen Benutzerrechten. Wenn Sie das Plugin deaktivieren, werden die damit gestarteten Aufgaben beendet.",
+    es: "Ejecute solo comandos de proyectos de confianza. Los comandos que inicie se ejecutan fuera del entorno aislado del agente con sus permisos de usuario local. Al desactivar el complemento se detienen las tareas que inició con él.",
+    fr: "N’exécutez que les commandes de projets de confiance. Les commandes que vous lancez s’exécutent hors du bac à sable de l’agent avec vos droits d’utilisateur local. La désactivation du plugin arrête les tâches lancées avec celui-ci.",
+    pt: "Execute apenas comandos de projetos confiáveis. Os comandos que você inicia são executados fora da sandbox do agente com suas permissões de usuário local. Desativar o plugin interrompe as tarefas iniciadas por ele.",
+    ru: "Запускайте команды только из доверенных проектов. Они выполняются вне песочницы агента с правами вашей локальной учётной записи. При отключении плагина запущенные через него задачи останавливаются.",
   },
 }

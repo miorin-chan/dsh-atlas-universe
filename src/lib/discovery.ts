@@ -57,7 +57,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       pt: 'Espaços de trabalho e arquivos', ru: 'Рабочие области и файлы',
     },
     ids: [
-      'preview-file-navigation', 'workspace-switcher', 'workspace-title-badge', 'workspace-after-archive',
+      'preview-file-navigation', 'workspace-switcher', 'workspace-title-badge', 'workspace-after-archive', 'workspace-commands',
       'sideby-note', 'resonance', 'mermaid-render', 'iceberg', 'repo-atelier', 'macos-window-projection',
     ],
   },
@@ -196,6 +196,11 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'session-title-history': ['旧标题', '历史标题', '找回标题', 'old title', 'previous title', '旧タイトル'],
   'session-draft': ['草稿', '未发送', '没发完', 'unsent draft'],
   'preview-file-navigation': ['打开文件', '文件浏览器', '查找文件', 'open file', 'file explorer', 'ファイルを開く'],
+  'workspace-commands': [
+    '项目脚本', '运行命令', '执行任务', '构建', '测试', 'project scripts', 'task runner', 'build', 'test',
+    'タスク実行', 'Projektskripte', 'ejecutar tareas', 'exécuter des tâches', 'executar tarefas', 'запуск задач',
+    'npm', 'pnpm', 'Cargo', 'Makefile', 'Just', 'Taskfile',
+  ],
   'aggressive-sidebar': ['打开文件时保留左栏', '保留左侧栏', 'keep sidebar visible'],
   'compact-topbar': ['紧凑顶栏', '单行顶栏', '标题栏托盘', 'single-row header', 'header tray'],
   'quick-phrases': ['快捷短语', '常用语', 'snippets'],

@@ -16,7 +16,7 @@ test('catalog admits Profile by exact identity and leaves the independent recove
 
 test('protect service and model owners without excluding ordinary view plugins', () => {
   for (const name of protectedServices) assert.ok(members.has(name), name)
-  for (const id of ['acp-agents', 'byo-service-hosts', 'dictation-refine', 'qwen3-asr']) {
+  for (const id of ['acp-agents', 'byo-service-hosts', 'dictation-refine', 'qwen3-asr', 'workspace-commands']) {
     assert.ok(protectedServices.has(`@miorin/dsh-${id}`), id)
   }
   for (const id of ['compact-topbar', 'session-draft', 'session-last-interaction', 'session-list-toggle', 'activity-hub']) {

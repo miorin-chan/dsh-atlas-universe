@@ -36,6 +36,15 @@ test('each language covers the exact reviewed catalog once with localized catego
   assert.deepEqual(discover('unknown'), discover('en'))
 })
 
+test('workspace commands is discoverable by task and location with a workflow notice', () => {
+  const entry = get('zh', 'workspace-commands')
+  assert.equal(entry.category, '工作区与文件')
+  assert.deepEqual(entry.surfaces, ['titlebar', 'composer', 'right'])
+  assert.ok(matches(entry, '项目脚本 pnpm'))
+  assert.equal(workflowId(entry.name), 'workspace-commands')
+  assert.match(workflowNotice('workspace-commands', 'zh').text, /沙箱外/)
+})
+
 test('workflow notices follow exact package names independently of version management in every locale', () => {
   const fbcc = '@miorin/dsh-file-based-context-continuation'
   assert.ok(members.has(fbcc))
