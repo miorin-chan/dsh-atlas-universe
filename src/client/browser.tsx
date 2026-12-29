@@ -1,6 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
-import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { Button, IconCompareSplitOutlineRegular, IconLinkOutlineRegular, IconRightUpOutlineRegular, IconWindowOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-plugin-manager/remote'
@@ -72,7 +71,6 @@ const suitsHere = (name: string, device: ReturnType<typeof devicePlatform>) => {
 interface BrowserProps extends Omit<Props, 'about'> {
   ctx: Context
   search?: SearchExtension
-  shortcuts?: Shortcuts
   session: Session
   useRemoteAccess: PropsRuntime<'plugins.tab'>['useRemoteAccess']
   canInstall: boolean
@@ -232,7 +230,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   /** The user has just asked for a version check and expects to see what it finds. */
   asked: boolean; answered: () => void
 }) {
-  const { ctx, locale, t, search, shortcuts, session, store, useRemoteAccess, profile, canInstall, panels, render } = props
+  const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall, panels, render } = props
   const { snapshot, sending, disconnected, destination, link, compare } = useSyncExternalStore(store.subscribe, store.read)
   const device = devicePlatform(typeof navigator === 'undefined' ? undefined : navigator)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
@@ -439,7 +437,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
       series: { label: t('series') }, official: { label: t('official') }, others: { label: t('others') }, settings: { label: t('settings') },
     }
     return <>
-      <Toolbar shortcuts={shortcuts} t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
+      <Toolbar ctx={ctx} t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
         views={views.map(id => ({ id, ...choices[id] }))} view={answering ? lead : view} onView={id => show(id as View)}
         states={states} state={state} onState={value => { store.closeDestination(); update({ state: value }) }}
         topics={topics} topic={topic} onTopic={value => {

@@ -1,4 +1,5 @@
-import type { ShortcutCatalogEntry, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { Context } from '@deepseek-ai/cordis'
+import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import {
   Button, IconChevronDownOutlineRegular, IconCloseFillRegular, IconSearchOutlineRegular, Input,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -6,8 +7,6 @@ import { isComposingEvent } from '@miorin/dsh-client-micro-ui/keyboard'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
 import type { SurfaceId } from '../lib/surfaces.js'
 import type { Text } from './labels.js'
-
-const FIND = { code: 'KeyF', modifiers: ['primary'] } as const
 
 export interface Choice { id: string; label: string; count?: number; urgent?: boolean }
 
@@ -116,11 +115,11 @@ function Places({ label, places, index, jump }: { label: string; places: readonl
 
 /** Views, search and filters share one row. It stays put while the list below changes, and in reach while the list scrolls. */
 export function Toolbar({
-  shortcuts, t, views, view, onView, query, onQuery, onKeyDown, field,
+  ctx, t, views, view, onView, query, onQuery, onKeyDown, field,
   states, state, onState, topics, topic, onTopic,
   surface, onSurface, surfaceCounts, surfaceLabels, places, subject,
 }: {
-  shortcuts?: Shortcuts
+  ctx: Context
   t: Text
   views: readonly Choice[]; view: string; onView: (id: string) => void
   query: string; onQuery: (value: string) => void; onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
@@ -160,42 +159,27 @@ export function Toolbar({
     return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey) }
   }, [open])
 
+  const shortcuts = ctx.get('shortcuts')
   const usable = typeof shortcuts?.observeFixedInput === 'function'
-  const mac = shortcuts
-    ? (typeof shortcuts.describeBinding === 'function'
-      ? shortcuts.describeBinding(FIND).binding?.modifiers.includes('meta')
-      : undefined) ?? shortcuts.platform === 'macos'
-    : false
-  const primary = mac ? 'meta' : 'control'
-  const overlapsFind = (entry: ShortcutCatalogEntry): boolean =>
-    (entry.modified || entry.conflicts.length === 0) && entry.issue === null && entry.binding !== null
-    && entry.binding.modifiers.length === 1 && entry.binding.modifiers[0] === primary
-    && (entry.binding.code === 'KeyF' || entry.binding.secondCode === 'KeyF')
+  const mac = shortcuts?.platform === 'macos', primary = mac ? 'meta' : 'control'
   const claimed = useSyncExternalStore(
-    notify => usable && shortcuts?.catalog ? shortcuts.catalog.subscribe(notify) : () => {},
-    () => usable && Boolean(shortcuts?.catalog?.getSnapshot().some(overlapsFind)),
+    notify => usable && shortcuts ? shortcuts.catalog.subscribe(notify) : () => {},
+    () => usable && Boolean(shortcuts?.catalog.getSnapshot().some((e: ShortcutCatalogEntry) =>
+      (e.modified || !e.conflicts.length) && !e.issue
+      && e.binding?.modifiers.length === 1 && e.binding.modifiers[0] === primary
+      && (e.binding.code === 'KeyF' || e.binding.secondCode === 'KeyF'))),
   )
-
   useEffect(() => {
     if (!usable || !shortcuts || claimed) return
     return shortcuts.observeFixedInput(event => {
       if (event.type !== 'keydown') return
-      const { gesture, context } = event
-      if (gesture.composing || gesture.defaultPrevented || gesture.secondCode !== undefined) return
-      if (context.modal !== null || context.region === 'terminal') return
-      if (gesture.code !== 'KeyF' || !gesture[primary] || gesture[mac ? 'control' : 'meta'] || gesture.alt || gesture.shift) return
-      const input = field.current as (HTMLInputElement & {
-        closest?: (selector: string) => unknown
-        getClientRects?: () => { length: number }
-      }) | null
-      if (!input || input.disabled) return
-      if (typeof input.closest === 'function' && input.closest('[hidden], [inert]') !== null) return
-      if (typeof input.getClientRects === 'function' && input.getClientRects().length === 0) return
+      const { gesture: g, context: c } = event
+      if (g.composing || g.defaultPrevented || g.secondCode || c.modal !== null || c.region === 'terminal') return
+      if (g.code !== 'KeyF' || !g[primary] || g[mac ? 'control' : 'meta'] || g.alt || g.shift) return
+      const input = field.current
+      if (!input || input.disabled || input.closest?.('[hidden], [inert]') || input.getClientRects?.().length === 0) return
       event.consume()
-      if (gesture.repeat) return
-      setOpen(false)
-      input.focus()
-      input.select?.()
+      if (!g.repeat) { setOpen(false); input.focus(); input.select?.() }
     })
   }, [shortcuts, usable, claimed, mac, primary, field])
 

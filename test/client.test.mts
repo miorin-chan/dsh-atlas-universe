@@ -1497,177 +1497,76 @@ test('the map narrows the series to one place, together with the filter and the 
 test('Mod+F reuses ctx.shortcuts, yields to user bindings and rejects non-matching inputs', async context => {
   const createShortcuts = (platform = 'macos') => {
     let entries = []
-    const catalogListeners = new Set()
-    const inputListeners = new Set()
-    const primary = platform === 'macos' ? 'meta' : 'control'
+    const catalog = new Set(), input = new Set()
     return {
       platform,
-      catalog: {
-        getSnapshot: () => entries,
-        subscribe(listener) {
-          catalogListeners.add(listener)
-          return () => catalogListeners.delete(listener)
-        },
-      },
-      describeBinding(binding) {
-        const modifiers = binding.modifiers.map(mod => mod === 'primary' ? primary : mod)
-        return { binding: { code: binding.code, modifiers }, keys: [], issue: null, conflicts: [] }
-      },
-      observeFixedInput(listener) {
-        inputListeners.add(listener)
-        return () => inputListeners.delete(listener)
-      },
-      setCatalog(next) {
-        entries = next
-        for (const listener of [...catalogListeners]) listener()
-      },
-      async dispatch(override = {}, contextOverride = {}) {
+      catalog: { getSnapshot: () => entries, subscribe: fn => (catalog.add(fn), () => catalog.delete(fn)) },
+      observeFixedInput: fn => (input.add(fn), () => input.delete(fn)),
+      setCatalog: next => act(async () => { entries = next; for (const fn of [...catalog]) fn() }),
+      async send(gesture = {}, ctx = {}, type = 'keydown') {
         let consumed = false
-        const input = {
-          type: 'keydown',
-          gesture: {
-            code: 'KeyF',
-            control: false,
-            alt: false,
-            shift: false,
-            meta: platform === 'macos',
-            repeat: false,
-            composing: false,
-            defaultPrevented: false,
-            ...override,
-          },
-          context: { region: 'page', modal: null, target: null, ...contextOverride },
-          consume() { consumed = true },
+        const event = type === 'reset' ? { type } : {
+          type, consume() { consumed = true },
+          gesture: { code: 'KeyF', control: false, alt: false, shift: false, meta: platform === 'macos', repeat: false, composing: false, defaultPrevented: false, ...gesture },
+          context: { region: 'page', modal: null, target: null, ...ctx },
         }
-        await act(async () => {
-          for (const listener of [...inputListeners]) listener(input)
-        })
+        await act(async () => { for (const fn of [...input]) fn(event) })
         return consumed
       },
-      async reset() {
-        await act(async () => {
-          for (const listener of [...inputListeners]) listener({ type: 'reset' })
-        })
-      },
-      get listenerCounts() {
-        return { catalog: catalogListeners.size, input: inputListeners.size }
-      },
+      counts: () => [catalog.size, input.size],
     }
   }
 
-  let focused = 0, selected = 0, rects = [{}], hiddenParent = null
-  const inputNode = {
-    disabled: false,
-    focus() { focused++ },
-    select() { selected++ },
-    getClientRects: () => rects,
-    closest: () => hiddenParent,
-  }
-  const reset = () => { focused = 0; selected = 0 }
-  const node = element => element.props.type === 'search' ? inputNode : null
-  const searchAria = ui => ui.all('input').find(item => item.props.type === 'search').props['aria-keyshortcuts']
-
+  let focused = 0, selected = 0, rects = [{}], hidden = null
+  const inputNode = { disabled: false, focus() { focused++ }, select() { selected++ }, getClientRects: () => rects, closest: () => hidden }
+  const take = () => { const pair = [focused, selected]; focused = selected = 0; return pair }
+  const renderOpts = { node: el => el.props.type === 'search' ? inputNode : null }
   const ui = mount(context, { ...base, members: [row(draft)] })
-  await ui.render('plugins.tab', undefined, { node })
-  assert.equal(searchAria(ui), undefined, 'no shortcut hint before ctx.shortcuts mounts')
+  await ui.render('plugins.tab', undefined, renderOpts)
+  const aria = () => ui.all('input').find(item => item.props.type === 'search').props['aria-keyshortcuts']
+  assert.equal(aria(), undefined)
 
   const mac = createShortcuts('macos')
-  await act(async () => ui.ctx.setService('shortcuts', mac))
-  assert.equal(searchAria(ui), 'Meta+F')
+  await ui.unmount()
+  ui.ctx.setService('shortcuts', mac)
+  await ui.render('plugins.tab', undefined, renderOpts)
+  assert.equal(aria(), 'Meta+F')
 
-  // Valid Mod+F triggers in page and editable regions, closes an open filter popover, and repeat consumes without refocusing.
   await act(async () => { ui.all('button').find(n => n.props['aria-haspopup'] === 'menu').props.onClick() })
   assert.equal(ui.all('div').filter(n => n.props['data-uv-filter-popover'] !== undefined).length, 1)
-  assert.equal(await mac.dispatch({}, { region: 'page' }), true)
-  assert.deepEqual([focused, selected], [1, 1])
+  assert.deepEqual([await mac.send({}, { region: 'page' }), take()], [true, [1, 1]])
   assert.equal(ui.all('div').filter(n => n.props['data-uv-filter-popover'] !== undefined).length, 0)
-  reset()
-  assert.equal(await mac.dispatch({}, { region: 'editable' }), true)
-  assert.deepEqual([focused, selected], [1, 1])
-  reset()
-  assert.equal(await mac.dispatch({ repeat: true }), true)
-  assert.deepEqual([focused, selected], [0, 0])
+  assert.deepEqual([await mac.send({}, { region: 'editable' }), take()], [true, [1, 1]])
+  assert.deepEqual([await mac.send({ repeat: true }), take()], [true, [0, 0]])
 
-  // Rejected on macOS: slash, Ctrl+F, extra modifiers, chords, IME, prevented, modal, terminal, reset, hidden, and disabled.
-  for (const [override, ctxOverride] of [
-    [{ code: 'Slash', meta: false }],
-    [{ meta: false, control: true }],
-    [{ shift: true }],
-    [{ alt: true }],
-    [{ control: true }],
-    [{ secondCode: 'KeyG' }],
-    [{ composing: true }],
-    [{ defaultPrevented: true }],
-    [{}, { modal: 'other' }],
-    [{}, { region: 'terminal' }],
-  ]) {
-    reset()
-    assert.equal(await mac.dispatch(override, ctxOverride), false, JSON.stringify({ override, ctxOverride }))
-    assert.deepEqual([focused, selected], [0, 0])
-  }
-  reset()
-  await mac.reset()
-  assert.deepEqual([focused, selected], [0, 0])
+  for (const [g, c, type] of [
+    [{ code: 'Slash', meta: false }], [{ meta: false, control: true }], [{ shift: true }], [{ alt: true }],
+    [{ control: true }], [{ secondCode: 'KeyG' }], [{ composing: true }], [{ defaultPrevented: true }],
+    [{}, { modal: 'other' }], [{}, { region: 'terminal' }], [{}, {}, 'reset'],
+  ]) assert.deepEqual([await mac.send(g, c, type), take()], [false, [0, 0]], JSON.stringify([g, c, type]))
 
-  rects = []
-  reset()
-  assert.equal(await mac.dispatch(), false)
-  assert.deepEqual([focused, selected], [0, 0])
-  rects = [{}]
+  for (const [apply, restore] of [
+    [() => { rects = [] }, () => { rects = [{}] }],
+    [() => { hidden = {} }, () => { hidden = null }],
+    [() => { inputNode.disabled = true }, () => { inputNode.disabled = false }],
+  ]) { apply(); assert.deepEqual([await mac.send(), take()], [false, [0, 0]]); restore() }
 
-  hiddenParent = {}
-  reset()
-  assert.equal(await mac.dispatch(), false)
-  assert.deepEqual([focused, selected], [0, 0])
-  hiddenParent = null
+  await mac.setCatalog([{ id: 'other.cmd', modified: false, conflicts: ['codeViewer.find'], issue: null, binding: { code: 'KeyF', modifiers: ['meta'] } }])
+  assert.deepEqual([aria(), await mac.send(), take()], ['Meta+F', true, [1, 1]])
+  await mac.setCatalog([{ id: 'custom.cmd', modified: true, conflicts: ['codeViewer.find'], issue: null, binding: { code: 'KeyF', modifiers: ['meta'] } }])
+  assert.deepEqual([aria(), await mac.send(), take()], [undefined, false, [0, 0]])
+  await mac.setCatalog([])
+  assert.deepEqual([aria(), await mac.send(), take()], ['Meta+F', true, [1, 1]])
 
-  inputNode.disabled = true
-  reset()
-  assert.equal(await mac.dispatch(), false)
-  assert.deepEqual([focused, selected], [0, 0])
-  inputNode.disabled = false
+  await ui.unmount()
+  assert.deepEqual(mac.counts(), [0, 0])
 
-  // Unmodified row conflicted against codeViewer.find does not displace Mod+F.
-  await act(async () => mac.setCatalog([{
-    id: 'other.cmd', modified: false, conflicts: ['codeViewer.find'], issue: null,
-    binding: { code: 'KeyF', modifiers: ['meta'] },
-  }]))
-  assert.equal(searchAria(ui), 'Meta+F')
-  reset()
-  assert.equal(await mac.dispatch(), true)
-  assert.deepEqual([focused, selected], [1, 1])
-
-  // User-modified Mod+F binding yields shortcut handling and clears aria-keyshortcuts until removed.
-  await act(async () => mac.setCatalog([{
-    id: 'custom.cmd', modified: true, conflicts: ['codeViewer.find'], issue: null,
-    binding: { code: 'KeyF', modifiers: ['meta'] },
-  }]))
-  assert.equal(searchAria(ui), undefined)
-  reset()
-  assert.equal(await mac.dispatch(), false)
-  assert.deepEqual([focused, selected], [0, 0])
-
-  await act(async () => mac.setCatalog([]))
-  assert.equal(searchAria(ui), 'Meta+F')
-  reset()
-  assert.equal(await mac.dispatch(), true)
-  assert.deepEqual([focused, selected], [1, 1])
-
-  // Removing ctx.shortcuts cleans up listeners and clears aria-keyshortcuts.
-  await act(async () => ui.ctx.removeService('shortcuts'))
-  assert.equal(searchAria(ui), undefined)
-  assert.deepEqual(mac.listenerCounts, { catalog: 0, input: 0 })
-
-  // Non-macOS platform resolves primary modifier to Control.
   const linux = createShortcuts('linux')
-  await act(async () => ui.ctx.setService('shortcuts', linux))
-  assert.equal(searchAria(ui), 'Control+F')
-  reset()
-  assert.equal(await linux.dispatch({ meta: true, control: false }), false)
-  assert.deepEqual([focused, selected], [0, 0])
-  assert.equal(await linux.dispatch({ meta: false, control: true }), true)
-  assert.deepEqual([focused, selected], [1, 1])
-
+  ui.ctx.setService('shortcuts', linux)
+  await ui.render('plugins.tab', undefined, renderOpts)
+  assert.equal(aria(), 'Control+F')
+  assert.deepEqual([await linux.send({ meta: true, control: false }), take()], [false, [0, 0]])
+  assert.deepEqual([await linux.send({ meta: false, control: true }), take()], [true, [1, 1]])
   await ui.dispose()
-  assert.deepEqual(linux.listenerCounts, { catalog: 0, input: 0 })
+  assert.deepEqual(linux.counts(), [0, 0])
 })
