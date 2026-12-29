@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — 2026-12-28
+
+- Admit **Desktop input** (`@miorin/dsh-desktop-input`) under **Writing and dictation** with platform icons,
+  a **Heads up** workflow notice, and live helper protection.
+- Remove **Heads up** from **ACP external agents** now that `ask_acp` defaults off.
+- Adopt shared client micro-UI and diagnostic formatting helpers from `@miorin/dsh-client-micro-ui` `0.1.1`
+  and `@miorin/dsh-plugin-manager-ui` `0.1.1`.
+
 ## 0.1.3 — 2026-12-28
 
 - Mark plugins that significantly change everyday actions with a pinwheel.

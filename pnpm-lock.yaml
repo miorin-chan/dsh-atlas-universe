@@ -49,8 +49,8 @@ importers:
         specifier: 0.4.0-rc.1
         version: 0.4.0-rc.1(@deepseek-ai/cordis@4.3.0)(@deepseek-ai/dsh-storage@0.4.0-rc.1(@deepseek-ai/cordis@4.3.0))
       '@miorin/dsh-client-micro-ui':
-        specifier: link:../../packages/dsh-client-micro-ui
-        version: link:../../packages/dsh-client-micro-ui
+        specifier: 0.1.1
+        version: 0.1.1(react@19.3.1)
       '@miorin/dsh-client-preferences':
         specifier: 0.1.0
         version: 0.1.0
@@ -58,8 +58,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
       '@miorin/dsh-plugin-manager-ui':
-        specifier: link:../../packages/dsh-plugin-manager-ui
-        version: link:../../packages/dsh-plugin-manager-ui
+        specifier: 0.1.1
+        version: 0.1.1(react@19.3.1)
       '@miorin/dsh-plugin-test-kit':
         specifier: 0.1.1
         version: 0.1.1(react@19.3.1)
@@ -566,6 +566,15 @@ packages:
     resolution: {integrity: sha512-1qH3WeISXHFS8P3QI0lntHlMrlfTh1OarxlRbPNDEkSCqoyXC3apBE7MDyRKOL8HpuW48aQtff30wvEFww/4ww==}
     engines: {node: ^12.0.0 || ^14.0.0 || >=16.0.0}
 
+  '@miorin/dsh-client-micro-ui@0.1.1':
+    resolution: {integrity: sha512-QTQ+diCc4jdCDvvss5VgQOmVTHCIAqOoNCAFStqMCiou7gQCS1EabPEvRFSGKJHeRWilrJ+AKMJAFKwpvdGnqw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      react: ^18.3.0 || ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
+
   '@miorin/dsh-client-preferences@0.1.0':
     resolution: {integrity: sha512-pvtLdXMoSD4gyFZYK7k2eaAOOK4JMvdg8mNxsjU303Q88z7Pi5dFUuqxFh+CU3t5IGZWEm+p0kIL6+eWWyGbOw==}
     engines: {node: ^22.18.0 || >=24.11.0}
@@ -573,6 +582,12 @@ packages:
   '@miorin/dsh-http-bridge@0.1.0':
     resolution: {integrity: sha512-02V5r4sP9oNd2WmQR5/uyxKd7ELdz9Uxl+L5OWKJ/TNdgC2UanCP/M84tb4YtSypHdslyPAENYVCMyljLRbv0g==}
     engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@miorin/dsh-plugin-manager-ui@0.1.1':
+    resolution: {integrity: sha512-usQs71YN3gIl6ZDxWPDNN8mHBmX1Qz4KZnnv6pDnub4YKMknx60fcxjfccejLM7f12UHeOaMuat3VMk1V+0AkQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      react: ^18.3.0 || ^19.0.0
 
   '@miorin/dsh-plugin-test-kit@0.1.1':
     resolution: {integrity: sha512-Z8hPOPGpqEduHSn3h7n851kIoI0dJ/kKlLwrVip0tXayaO5edR/rmcKE1qwt48yhg9zJpQcrj6oYFEgCHxn2JQ==}
@@ -1234,9 +1249,17 @@ snapshots:
 
   '@eslint-community/regexpp@4.12.4': {}
 
+  '@miorin/dsh-client-micro-ui@0.1.1(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
+
   '@miorin/dsh-client-preferences@0.1.0': {}
 
   '@miorin/dsh-http-bridge@0.1.0': {}
+
+  '@miorin/dsh-plugin-manager-ui@0.1.1(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
 
   '@miorin/dsh-plugin-test-kit@0.1.1(react@19.3.1)':
     optionalDependencies:
