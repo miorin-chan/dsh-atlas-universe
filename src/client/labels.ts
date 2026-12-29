@@ -34,7 +34,7 @@ const en = {
   location: 'Location', locationHint: 'Click a region on the map to filter plugins that appear there.',
   map: 'Map',
   groupInstalled: '{installed} / {total} installed',
-  phonesOnly: 'These plugins only take effect on phones.',
+  mayNotSuitPlatform: 'May not be compatible with this platform.',
 }
 export type Key = keyof typeof en
 export type Text = (key: Key, args?: Record<string, string | number>) => string
@@ -76,7 +76,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: '位置', locationHint: '点图上的区域，只看会出现在那里的插件。',
     map: '地图',
     groupInstalled: '已装 {installed} / {total}',
-    phonesOnly: '这些插件只在手机上生效。',
+    mayNotSuitPlatform: '可能不兼容于此平台。',
   },
   ja: {
     waiting: '要対応', filter: '絞り込み', clearFilter: '絞り込みを解除', install: 'インストール', exempt: 'バージョン確認の対象外（{reason}）',
@@ -114,7 +114,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: '位置', locationHint: '図のエリアを選ぶと、そこに現れるプラグインだけを表示します。',
     map: 'マップ',
     groupInstalled: '導入済み {installed} / {total}',
-    phonesOnly: 'これらのプラグインはスマートフォンでのみ有効です。',
+    mayNotSuitPlatform: 'このプラットフォームには対応していない可能性があります。',
   },
   de: {
     waiting: 'Zu prüfen', filter: 'Filtern', clearFilter: 'Filter löschen', install: 'Installieren', exempt: 'Keine Versionsprüfung ({reason})',
@@ -152,7 +152,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: 'Ort', locationHint: 'Bereich auf der Karte wählen, um Plugins für diese Stelle zu filtern.',
     map: 'Karte',
     groupInstalled: '{installed} / {total} installiert',
-    phonesOnly: 'Diese Plugins wirken nur auf Smartphones.',
+    mayNotSuitPlatform: 'Möglicherweise nicht mit dieser Plattform kompatibel.',
   },
   es: {
     waiting: 'Por revisar', filter: 'Filtrar', clearFilter: 'Borrar filtros', install: 'Instalar', exempt: 'Sin comprobación de versiones ({reason})',
@@ -190,7 +190,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: 'Ubicación', locationHint: 'Elija una zona del mapa para filtrar los complementos que aparecen allí.',
     map: 'Mapa',
     groupInstalled: '{installed} / {total} instalados',
-    phonesOnly: 'Estos complementos solo funcionan en el móvil.',
+    mayNotSuitPlatform: 'Puede no ser compatible con esta plataforma.',
   },
   fr: {
     waiting: 'À traiter', filter: 'Filtrer', clearFilter: 'Effacer les filtres', install: 'Installer', exempt: 'Versions non vérifiées ({reason})',
@@ -228,7 +228,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: 'Emplacement', locationHint: 'Cliquez sur une zone de la carte pour filtrer les plugins qui y apparaissent.',
     map: 'Carte',
     groupInstalled: '{installed} / {total} installés',
-    phonesOnly: 'Ces plugins n’agissent que sur téléphone.',
+    mayNotSuitPlatform: 'Peut ne pas être compatible avec cette plateforme.',
   },
   pt: {
     waiting: 'A resolver', filter: 'Filtrar', clearFilter: 'Limpar filtros', install: 'Instalar', exempt: 'Sem verificação de versões ({reason})',
@@ -266,7 +266,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: 'Local', locationHint: 'Clique em uma área do mapa para filtrar os plug-ins que aparecem lá.',
     map: 'Mapa',
     groupInstalled: '{installed} / {total} instalados',
-    phonesOnly: 'Estes plug-ins só funcionam no celular.',
+    mayNotSuitPlatform: 'Pode não ser compatível com esta plataforma.',
   },
   ru: {
     waiting: 'Требуют решения', filter: 'Фильтр', clearFilter: 'Сбросить фильтры', install: 'Установить', exempt: 'Версии не проверяются ({reason})',
@@ -304,6 +304,6 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     location: 'Расположение', locationHint: 'Нажмите на зону карты, чтобы показать только плагины для неё.',
     map: 'Карта',
     groupInstalled: 'Установлено {installed} / {total}',
-    phonesOnly: 'Эти плагины действуют только на телефоне.',
+    mayNotSuitPlatform: 'Может быть несовместимо с этой платформой.',
   },
 }

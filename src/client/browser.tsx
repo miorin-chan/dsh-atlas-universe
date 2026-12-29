@@ -7,8 +7,8 @@ import { DESKTOP_ONLY_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discover } from '../lib/discovery.js'
 import { members } from '../lib/catalog.js'
-import { isForPhones, workflowId } from '../lib/package-flags.js'
-import { isPhone } from '@miorin/dsh-client-micro-ui/device'
+import { platformsOf, workflowId } from '../lib/package-flags.js'
+import { devicePlatform, PLATFORMS, suits } from '../lib/platform.js'
 import { createPreferenceField, watchStorageKeys, type PreferenceCodec } from '@miorin/dsh-client-preferences'
 import { platformLabel, workflowNotice } from '../lib/workflow-notes.js'
 import type { Member } from '../lib/protocol.js'
@@ -47,11 +47,17 @@ export interface Session {
   query: string; view?: View; topic?: number; surface?: SurfaceId; state?: string
   /** Rows that are open in the list, and in the results that cover it. */
   unfolded?: readonly string[]; found?: readonly string[]
-  /** Whether the group of phone plugins is open on another device. Until someone decides, the filter does. */
-  phones?: boolean
+  /** Manual fold overrides for incompatible-platform groups. Default is unfolded. */
+  platformFolds?: Readonly<Record<string, boolean>>
 }
-/** Phone plugins do nothing on this device, so the list neither offers them nor hides them. */
-const isElsewhere = ({ name }: { name: string }) => isForPhones(name) && !isPhone(navigator)
+const platformKeyOf = (name: string) => {
+  const platforms = platformsOf(name)
+  return platforms.length ? platforms.join(' ') : undefined
+}
+const suitsHere = (name: string, device: ReturnType<typeof devicePlatform>) => {
+  const platforms = platformsOf(name)
+  return !platforms.length || suits(platforms, device)
+}
 interface BrowserProps extends Omit<Props, 'about'> {
   ctx: Context
   search?: SearchExtension
@@ -210,8 +216,9 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
 }) {
   const { ctx, locale, t, search, session, store, useRemoteAccess, profile, canInstall, panels, render } = props
   const { snapshot, sending, disconnected, destination, link, compare } = useSyncExternalStore(store.subscribe, store.read)
+  const device = devicePlatform(typeof navigator === 'undefined' ? undefined : navigator)
   // The session outlives this page. State only mirrors it, so that every change goes through one place.
-  const [{ query, view: chosen, topic, surface, state, unfolded = [], found = [], phones }, mirror] = useState<Session>(() => ({ ...session }))
+  const [{ query, view: chosen, topic, surface, state, unfolded = [], found = [], platformFolds = {} }, mirror] = useState<Session>(() => ({ ...session }))
   const asking = (request: Session) => !!request.query.trim() || !!request.state
   function update(patch: Partial<Session>) {
     Object.assign(session, patch)
@@ -271,7 +278,9 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
       props.openPackage(name)
       return
     }
-    leave({ view: landing(destination), ...isElsewhere({ name }) && { phones: true },
+    const pKey = !suitsHere(name, device) ? platformKeyOf(name) : undefined
+    leave({ view: landing(destination),
+      ...(pKey && { platformFolds: { ...session.platformFolds, [pKey]: true } }),
       ...destination.unfold && !open.includes(name) && { unfolded: [...open, name] } })
   }, [destination])
   // The view on its way out must not answer.
@@ -367,20 +376,41 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     if (!snapshot && !disconnected) return null
     if (!shown.length) return <p className="uv-note">{t('noMatches')}</p>
     const count = (entries: readonly Entry[]) => t('groupInstalled', { installed: entries.filter(entry => entry.installed).length, total: entries.length })
-    const open = phones ?? (surface === 'mobile' || !groups.length)
+    const lang = langOf(locale)
     return <>
       {groups.map(([name, entries]) => <Group key={name} title={name} count={count(entries)}>{rows(entries, control)}</Group>)}
-      {!!elsewhere.length && <Group quiet keep title={platformLabel.mobile[langOf(locale)]} count={count(elsewhere)}
-        open={open} still={!!target} toggle={() => update({ phones: !open })}>
-        <p className="uv-note">{t('phonesOnly')}</p>{rows(elsewhere, control)}</Group>}
+      {!!incompatibleGroups.length && <section className="uv-incompatible" data-uv-incompatible="">
+        <p className="uv-incompatible-heading">{t('mayNotSuitPlatform')}</p>
+        {incompatibleGroups.map(({ key, platforms, entries }) => {
+          const open = platformFolds[key] ?? true
+          const title = platforms.map(p => platformLabel[p][lang]).join(' · ')
+          return <Group key={key} quiet keep title={title} count={count(entries)}
+            open={open} still={!!target} toggle={() => update({ platformFolds: { ...platformFolds, [key]: !open } })}>
+            {rows(entries, control)}
+          </Group>
+        })}
+      </section>}
     </>
   }
   const shown = catalog.filter(entry => (category === undefined || entry.category === category) && (!surface || entry.surfaces.includes(surface)))
-  const elsewhere = shown.filter(isElsewhere)
+  const elsewhere = shown.filter(entry => !suitsHere(entry.name, device))
+  const elsewhereSet = new Set(elsewhere)
   const groups = topics.flatMap((name): [string, readonly Entry[]][] => {
-    const entries = shown.filter(entry => entry.category === name && !elsewhere.includes(entry))
+    const entries = shown.filter(entry => entry.category === name && !elsewhereSet.has(entry))
     return entries.length ? [[name, entries]] : []
   })
+  const incompatibleBuckets = new Map<string, { platforms: ReturnType<typeof platformsOf>; entries: Entry[] }>()
+  for (const entry of elsewhere) {
+    const platforms = platformsOf(entry.name)
+    const key = platforms.join(' ')
+    const bucket = incompatibleBuckets.get(key)
+    if (bucket) bucket.entries.push(entry)
+    else incompatibleBuckets.set(key, { platforms, entries: [entry] })
+  }
+  const orderOf = (platforms: ReturnType<typeof platformsOf>) => platforms.map(p => PLATFORMS.indexOf(p)).join(',')
+  const incompatibleGroups = [...incompatibleBuckets.entries()]
+    .map(([key, { platforms, entries }]) => ({ key, platforms, entries }))
+    .sort((a, b) => orderOf(a.platforms).localeCompare(orderOf(b.platforms)))
   function page({ results, states, onKeyDown, control }: SearchAnswer) {
     const answering = results !== undefined
     // Only the number of open decisions is worth a place here. Hit counts would push the field around while typing.
@@ -486,9 +516,10 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   }
   useEffect(() => { void store.refresh() }, [store])
   const entries = useMemo(() => {
+    const device = devicePlatform(typeof navigator === 'undefined' ? undefined : navigator)
     const all = discover(locale)
     // Results of equal rank keep this order.
-    return [...all.filter(entry => !isElsewhere(entry)), ...all.filter(isElsewhere)]
+    return [...all.filter(entry => suitsHere(entry.name, device)), ...all.filter(entry => !suitsHere(entry.name, device))]
   }, [locale])
   const about = useMemo(() => new Map(entries.map(entry => [entry.name, entry])), [entries])
   const catalog = useMemo(() => {

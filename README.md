@@ -33,8 +33,8 @@ Search for `Experimental` to find them.
 A phone, macOS, Windows or Linux icon beside a title marks plugins made for those platforms.
 Plugins without an icon suit every platform.
 Hover over an icon for its name, or search for a platform by name to find the series members made for it.
-Phone plugins take effect on phones only, so tablets and computers keep them in a folded **Mobile** group
-at the end of the list.
+Plugins that do not target this device appear in a **May not be compatible with this platform.** section
+at the end of the list, grouped by platform and unfolded by default (each group can still be folded).
 
 - Enable the updated **Plugin search** for a switch on every installed row,
   and a way to uninstall disabled third-party plugins there.

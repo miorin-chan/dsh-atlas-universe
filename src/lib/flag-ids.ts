@@ -13,7 +13,7 @@ export const workflowIds = [
   "subtle-sidebar",
 ] as const
 
-export const experimentalIds = ["behavior-tree","the-harness"] as const
+export const experimentalIds = [] as const
 
 export const platformIds = {
   "close-shortcuts": ["macos"],

@@ -26,17 +26,28 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
     ids: [
       'session-title-history', 'session-draft', 'session-unread', 'session-last-interaction', 'session-list-toggle',
       'auto-pin-session', 'watched-sessions', 'archived-session-viewer', 'session-caesura',
-      'session-distill', 'session-rewind', 'session-workspace-label',
+      'session-distill', 'session-rewind', 'session-workspace-label', 'file-based-context-continuation',
+      'relative-turn-time',
     ],
   },
   {
     title: {
-      en: 'Writing and dictation', zh: '输入与听写', ja: '入力と音声入力', de: 'Eingabe und Diktat',
-      es: 'Escritura y dictado', fr: 'Saisie et dictée', pt: 'Escrita e ditado', ru: 'Ввод и диктовка',
+      en: 'Writing', zh: '输入与写作', ja: '入力と執筆', de: 'Eingabe und Schreiben',
+      es: 'Escritura', fr: 'Saisie et rédaction', pt: 'Escrita', ru: 'Ввод и письмо',
     },
     ids: [
-      'quick-phrases', 'session-mention', 'draft-glossary', 'composer-queue-indicator', 'composer-scroll-contain',
-      'qwen3-asr', 'dictation-refine', 'desktop-input', 'message-translate', 'next-actions',
+      'quick-phrases', 'session-mention', 'composer-queue-indicator', 'composer-scroll-contain',
+      'message-translate', 'next-actions',
+    ],
+  },
+  {
+    title: {
+      en: 'Voice and text processing', zh: '语音与文字处理', ja: '音声とテキスト処理', de: 'Sprache und Textverarbeitung',
+      es: 'Voz y procesamiento de texto', fr: 'Voix et traitement du texte', pt: 'Voz e processamento de texto',
+      ru: 'Голос и обработка текста',
+    },
+    ids: [
+      'qwen3-asr', 'dictation-refine', 'draft-glossary', 'desktop-input',
     ],
   },
   {
@@ -67,7 +78,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
     },
     ids: [
       'aggressive-sidebar', 'compact-topbar', 'subtle-sidebar', 'sidebar-brand', 'hide-signed-in-card', 'claudelike-ui',
-      'first-message-motion', 'reduce-motion',
+      'first-message-motion', 'reduce-motion', 'session-fade',
     ],
   },
   {
@@ -87,7 +98,6 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
     },
     ids: [
       'model-presets', 'agent-preset-switch', 'workspace-default-preset', 'acp-agents', 'byo-service-hosts',
-      'behavior-tree', 'the-harness',
     ],
   },
   {
@@ -196,6 +206,9 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'session-last-interaction': ['交互时间', '回复时间', '最后回复', 'last reply', 'recency'],
   'reduce-motion': ['减少动画', '关闭动画', 'disable animations'],
   'plugin-search': ['搜索插件', '查找插件', 'find plugins'],
+  'file-based-context-continuation': ['tasks', '上下文接续', '任务记录', 'context continuation'],
+  'relative-turn-time': ['相对时间', '多久以前', 'relative time'],
+  'session-fade': ['切换淡入', '切会话闪烁', 'fade'],
 }
 
 const experimentalLabels = [...new Set(Object.values(experimentalLabel))]

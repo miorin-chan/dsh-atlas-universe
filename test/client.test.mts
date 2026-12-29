@@ -266,37 +266,28 @@ test('workflow notices in native details and Profile are package-level, offline 
   assert.deepEqual(ui.requests, [])
 })
 
-test('experimental tags in native details and Profile load independently of workflow notices', async context => {
+test('experimental tags in native details and Profile render only for flagged packages (none in the current catalog)', async context => {
   let tree
   context.after(() => act(async () => tree?.unmount()))
   const { plugin, loadedChunks } = load(), ui = mount(context, base, { plugin })
   const Detail = ui.slots.get('plugins.detail.badge').component
   const subject = (kind, name) => h(Detail, { subject: { kind, pkg: { name } } })
-  await act(async () => { tree = create(h('section', {}, subject('row', harness), subject('bundle', '@other/dsh-behavior-tree'))) })
+  await act(async () => { tree = create(h('section', {}, subject('row', harness), subject('bundle', '@other/dsh-behavior-tree'), subject('bundle', behaviorTree))) })
   assert.deepEqual(loadedChunks, [])
-  await act(async () => { tree.update(h('section', {}, subject('bundle', harness), ui.api.workflowBadge(behaviorTree, 'Tree'))) })
-  await act(async () => { await settle() })
-  const labels = () => tree.root.findAllByType(primitives.Tag).map(text)
-  assert.deepEqual(labels(), ['实验性', '实验性'])
-  assert.equal(tree.root.findAllByType('button').length, 0)
-  assert.equal(tree.root.findAllByType(primitives.Tooltip).length, 0)
-  await act(async () => ui.ctx.locale.setLocale('en'))
-  assert.deepEqual(labels(), ['Experimental', 'Experimental'])
-  assert.deepEqual(loadedChunks, ['client.panel.js'])
+  assert.equal(tree.root.findAllByType(primitives.Tag).length, 0)
+  assert.equal(ui.api.workflowBadge(behaviorTree, 'Tree'), null)
+  assert.equal(ui.api.workflowBadge(harness, 'Harness'), null)
   assert.deepEqual(ui.requests, [])
 })
 
-test('experimental tags appear in installed and missing headings and once in the offline preview', async context => {
-  const ui = mount(context, { ...base, members: [row(behaviorTree)] })
+test('removed behavior tree packages are no longer shown as experimental catalog members', async context => {
+  const ui = mount(context, { ...base, members: [row(draft)] })
   await ui.render()
+  assert.ok(!ui.names().includes(behaviorTree))
+  assert.ok(!ui.names().includes(harness))
   const marked = ui.cards().filter(card => card.findByProps({ className: 'uv-heading' })
     .findAllByType(primitives.Tag).some(tag => text(tag) === '实验性'))
-  assert.deepEqual(marked.map(card => card.props['data-package']).sort(), [behaviorTree, harness])
-  await ui.open(harness)
-  const dialog = ui.all('dialog')[0]
-  assert.equal(dialog.findAllByType(primitives.Tag).filter(tag => text(tag) === '实验性').length, 1)
-  assert.doesNotMatch(text(dialog), /须知/)
-  assert.ok(ui.requests.every(r => r.action === 'snapshot'))
+  assert.deepEqual(marked, [])
 })
 
 test('platforms are named icons in rows, and words in native details and the install preview', async context => {
@@ -348,7 +339,9 @@ test('workflow notices stay separate from switch and row, with full impact visib
   assert.ok(!dialog.findAllByType(primitives.StateDot).some(dot => dot.props.state === 'warning'))
   await act(async () => ui.all('dialog')[0].props.onCancel())
   await ui.show('others')
-  assert.deepEqual(badges().map(node => node.props['aria-label']), ['须知 · FBCC'])
+  assert.deepEqual(badges().map(node => node.props['aria-label']), [], 'FBCC is now a series member, not in others')
+  await ui.show('series')
+  assert.ok(badges().some(node => node.props['data-workflow'] === 'file-based-context-continuation'))
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
@@ -574,10 +567,10 @@ test('one list carries installed and missing members alike, and search or a purp
   ui.bundles.push(...[draft, other, pkg].map(name => ({ name, installed: true, enabled: true, meta: { title: { zh: '草稿' } } })))
   await ui.render()
   assert.equal(ui.view(), 'series')
-  assert.equal(new Set(ui.names()).size, 65)
-  assert.equal(ui.names().length, 65, 'no member is listed twice, and phone plugins stay folded')
+  assert.equal(new Set(ui.names()).size, 71)
+  assert.equal(ui.names().length, 71, 'no member is listed twice, and incompatible platforms stay unfolded at the bottom')
   assert.ok(ui.all('img').every(node => node.props.src.startsWith('data:image/svg+xml,')), 'offline icons only')
-  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 64)
+  assert.equal(ui.all('button').filter(node => text(node) === '安装').length, 70)
 
   await search(ui, '旧标题')
   assert.deepEqual(ui.names(), [history])
@@ -600,17 +593,19 @@ test('one list carries installed and missing members alike, and search or a purp
   assert.equal(ui.view(), 'others')
   assert.deepEqual(ui.names(), [other])
 
-  await ui.choose('输入与听写')
+  await ui.choose('输入与写作')
   assert.equal(ui.view(), 'series', 'only series members have a purpose')
-  assert.equal(ui.names().length, 10)
+  assert.equal(ui.names().length, 6)
   await search(ui, '草稿')
   assert.ok(ui.names().length && !ui.names().includes(draft) && !ui.names().includes(other), 'a purpose narrows the results as well')
   await search(ui, '')
   await ui.unmount()
   await ui.render()
-  assert.equal(ui.names().length, 10, 'returning from native details keeps the view and its filter')
+  assert.equal(ui.names().length, 6, 'returning from native details keeps the view and its filter')
+  await ui.choose('语音与文字处理')
+  assert.equal(ui.names().length, 4)
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 65)
+  assert.equal(ui.names().length, 71)
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
 })
 
@@ -809,7 +804,7 @@ test('the trailing slot offers an installation only where it can be reviewed, an
 
   const offline = mount(context, new Error('offline'))
   await offline.render()
-  assert.equal(offline.names().length, 65, 'purposes stay readable')
+  assert.equal(offline.names().length, 71, 'purposes stay readable')
   assert.ok(!offline.all('button').some(node => text(node) === '安装'))
   assert.match(offline.content(), /无法核实当前状态/)
 })
@@ -858,7 +853,8 @@ test('the search service answers the one field with its own results, statuses an
   assert.ok(props.workflowBadge(fbcc, 'FBCC'))
   assert.equal(props.workflowBadge(draft, 'Draft'), null)
   assert.equal(props.workflowBadge(harness, 'Harness'), null)
-  assert.ok(props.packageTag(harness))
+  assert.equal(props.packageTag(harness), null)
+  assert.ok(props.packageTag('@miorin/dsh-macos-window-projection'))
   assert.equal(props.packageTag(draft), null)
 
   await ui.choose('本地')
@@ -868,8 +864,8 @@ test('the search service answers the one field with its own results, statuses an
   assert.equal(ui.all('i').length, 1, 'the list stays mounted under the results')
   await ui.show('others')
   assert.deepEqual([props.lead, props.state], ['others', 'local'], 'switching views keeps what was asked')
-  await ui.choose('输入与听写')
-  assert.deepEqual([props.lead, props.state, props.topic], ['series', 'local', '输入与听写'])
+  await ui.choose('输入与写作')
+  assert.deepEqual([props.lead, props.state, props.topic], ['series', 'local', '输入与写作'])
   await ui.choose('清除筛选')
   assert.deepEqual([props.state, props.topic], [undefined, undefined])
   assert.equal(ui.all('main').length, 0)
@@ -1195,7 +1191,7 @@ test('linked columns lead to each other, take turns between several matches and 
   await from('empty', [])
   assert.deepEqual([scrolled, focused], [[], []])
 
-  await ui.choose('输入与听写')
+  await ui.choose('输入与写作')
   await ui.choose('清除筛选')
   assert.deepEqual(scrolled, [], 'rows that come back do not answer an earlier click')
   await from('tool', ['@other/tool'])
@@ -1276,10 +1272,10 @@ test('an open tab answers Profile links in place, whatever covers the list', asy
   assert.equal(ui.all('input').find(item => item.props.type === 'search').props.value, '')
   assert.equal(ui.view(), 'waiting')
   assert.deepEqual(focused.splice(0), ['list'])
-  await ui.choose('输入与听写')
+  await ui.choose('输入与写作')
   await act(async () => ui.api.open(draft))
   assert.equal(ui.view(), 'series', 'a healthy member is shown where it is used every day')
-  assert.equal(ui.names().length, 65)
+  assert.equal(ui.names().length, 71)
   assert.deepEqual(focused.splice(0), [draft])
   assert.deepEqual(ui.opened, [])
   await ui.unmount()
@@ -1362,27 +1358,37 @@ test('the map folds from the heading, stays folded, and is missing from the deta
   assert.ok(!details.all('button').some(item => text(item) === '地图'), 'the details have no map to open')
 })
 
-test('phone plugins wait in one folded group at the end, except on a phone', async context => {
+test('incompatible platform plugins appear unfolded under a warning section grouped by platform', async context => {
   withBrowser(context)
   const ids = ['mobile-swipe-back', 'mobile-composer-collapse', 'mobile-composer-focus', 'mobile-full-sidebar', 'ios-top-clearance'].map(id => `@miorin/dsh-${id}`)
+  const macIds = ['@miorin/dsh-close-shortcuts', '@miorin/dsh-macos-window-projection']
+  const desktopId = '@miorin/dsh-desktop-input'
   const [swipe, collapse] = ids
+  onDevice(context, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
   const ui = mount(context, { ...base, members: [row(draft), row(swipe)] })
   await ui.render()
-  const titles = () => ui.all('section').filter(node => node.props.className === 'uv-group').map(node => text(node.findByType('h3')))
-  const shown = () => ui.names().filter(name => ids.includes(name))
+  const section = () => ui.all('section').find(node => node.props['data-uv-incompatible'] !== undefined)
+  assert.ok(section(), 'incompatible section rendered at the bottom')
+  assert.match(text(section()), /可能不兼容于此平台。/)
+  const groupTitles = () => section().findAllByProps({ className: 'uv-group' }).map(node => text(node.findByType('h3')))
+  assert.deepEqual(groupTitles(), ['移动端已装 1 / 5'])
   const unfolded = () => ui.button('移动端').props['aria-expanded']
-  assert.equal(titles().at(-1), '移动端已装 1 / 5')
-  assert.deepEqual(shown(), [])
-  assert.ok(titles().some(title => title === '快捷键与触控已装 0 / 3'), 'its purpose no longer counts them')
-  await ui.click('移动端')
-  assert.deepEqual(shown().sort(), [...ids].sort())
-  assert.match(ui.content(), /这些插件只在手机上生效/)
+  assert.equal(unfolded(), true, 'unfolded by default')
+  const inMain = () => ui.all('section').filter(node => node.props.className === 'uv-group' && !section().findAllByProps({ className: 'uv-group' }).includes(node))
+    .flatMap(node => node.findAll(item => typeof item.type === 'string' && item.props['data-package']).map(item => item.props['data-package']))
+  assert.ok(inMain().includes(desktopId) && macIds.every(id => inMain().includes(id)), 'matching Mac/desktop plugins stay in purpose groups')
+  assert.ok(!inMain().some(name => ids.includes(name)), 'phone plugins leave purpose groups on Mac')
+  assert.ok(ui.names().includes(swipe))
   await ui.click('移动端')
   assert.equal(unfolded(), false)
+  await ui.click('移动端')
+  assert.equal(unfolded(), true)
 
   await search(ui, '点按输入框')
   assert.deepEqual(ui.names(), ['@miorin/dsh-mobile-composer-focus'], 'a search still finds them')
   await search(ui, '')
+  await ui.click('移动端')
+  assert.equal(unfolded(), false)
   await act(async () => { ui.api.open(collapse) })
   assert.equal(unfolded(), true, 'a link to one opens the group')
   await ui.unmount()
@@ -1390,8 +1396,11 @@ test('phone plugins wait in one folded group at the end, except on a phone', asy
   onDevice(context, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148')
   const phone = mount(context, { ...base, members: [row(draft)] })
   await phone.render()
-  assert.equal(phone.names().length, 70)
-  assert.ok(!phone.content().includes('这些插件只在手机上生效'))
+  assert.equal(phone.names().length, 71)
+  const phoneSection = phone.all('section').find(node => node.props['data-uv-incompatible'] !== undefined)
+  assert.ok(phoneSection && /可能不兼容于此平台。/.test(text(phoneSection)))
+  const phoneIncompatTitles = phoneSection.findAllByProps({ className: 'uv-group' }).map(node => text(node.findByType('h3')))
+  assert.deepEqual(phoneIncompatTitles, ['macOS已装 0 / 2', 'macOS · Windows · Linux已装 0 / 1'])
 })
 
 test('asking for the mobile place opens the group of phone plugins', async context => {
@@ -1409,7 +1418,7 @@ test('the map narrows the series to one place, together with the filter and the 
   const hub = '@miorin/dsh-activity-hub', rewind = '@miorin/dsh-session-rewind'
   const ui = mount(context, { ...base, members: [row(draft), row(hub)] })
   await ui.render()
-  assert.match(ui.content(), /已装 1 \/ 12/, 'group count is pure numeric')
+  assert.match(ui.content(), /已装 1 \/ 14/, 'group count is pure numeric')
   const region = id => ui.all('button').find(n => n.props['data-map-region'] === id)
   const label = name => ui.cards().find(n => n.props['data-package'] === name).findAll(n => n.props.className === 'uv-where')[0]
   const near = () => ui.all('button').filter(n => n.props['data-near'] === '').map(n => n.props['data-map-region'])
@@ -1435,7 +1444,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.ok(ui.names().includes(hub))
   assert.deepEqual([region('right').props.disabled, region('sidebar-bottom').props.disabled], [true, false])
   await ui.choose('清除筛选')
-  assert.equal(ui.names().length, 65)
+  assert.equal(ui.names().length, 71)
 
   // A card leads to its place without opening the row, and names the place that was asked for.
   assert.equal(text(label(rewind)), '对话')
@@ -1444,7 +1453,7 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.equal(stopped, 1)
   assert.equal(region('sidebar-bottom').props['aria-pressed'], true)
   await act(async () => region('sidebar-bottom').props.onClick())
-  assert.equal(ui.names().length, 65, 'the second click shows everything again')
+  assert.equal(ui.names().length, 71, 'the second click shows everything again')
   await act(async () => region('composer').props.onClick())
   assert.equal(text(label(rewind)), '输入框')
 

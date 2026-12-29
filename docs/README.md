@@ -38,8 +38,7 @@ node tools/dsh-release/cli.mts catalog --check
 撤下标志时删除对应的键，保留原设置项和偏好。
 增删标志或修改译文后都要重新生成目录。设置声明仍随插件打包。
 配置插件把带前两种标志的设置移到[需要先了解的设置](../../dsh-atlas-profile/DESIGN.md#需要先了解的设置单独放)，
-把只标了平台的设置，以及不适合当前设备的设置，
-移到[平台专属设置](../../dsh-atlas-profile/DESIGN.md#平台专属的设置收在最底下)，内置设置目录也收录这些标志。
+并按 `flags.platforms` 严格过滤只展示适配当前设备的插件与预设。
 因此增删标志后，在工作区根目录运行 `node tools/dsh-release/cli.mts catalog` 即可同时刷新配置与万物的离线目录。
 
 统一生成工具 `tools/dsh-release/catalog.mts` 读取同级 `dsh-*` 仓库的设置声明，核对版本 `1`、目录名、

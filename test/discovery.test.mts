@@ -19,7 +19,7 @@ test('each language covers the exact reviewed catalog once with localized catego
     const entries = discover(language)
     assert.equal(entries.length, members.size)
     assert.deepEqual(new Set(entries.map(row => row.name)), members)
-    assert.equal(new Set(entries.map(row => row.category)).size, 8)
+    assert.equal(new Set(entries.map(row => row.category)).size, 9)
     for (const row of entries) {
       assert.ok(row.title.trim() && row.description.trim() && row.category.trim(), row.name)
       assert.ok(row.surfaces.length >= 1, row.name)
@@ -38,7 +38,7 @@ test('each language covers the exact reviewed catalog once with localized catego
 
 test('workflow notices follow exact package names independently of version management in every locale', () => {
   const fbcc = '@miorin/dsh-file-based-context-continuation'
-  assert.ok(!members.has(fbcc))
+  assert.ok(members.has(fbcc))
   assert.equal(workflowId(fbcc), 'file-based-context-continuation')
   assert.equal(workflowId('@miorin/dsh-subtle-sidebar'), 'subtle-sidebar')
   for (const name of ['@other/dsh-subtle-sidebar', '@miorin/dsh-constructor', `${fbcc}@latest`,
@@ -59,25 +59,21 @@ test('workflow notices follow exact package names independently of version manag
   }
 })
 
-test('only the two behavior tree packages are experimental and neither has a workflow notice', () => {
-  assert.deepEqual(experimentalIds, ['behavior-tree', 'the-harness'])
-  for (const id of experimentalIds) {
-    const name = `@miorin/dsh-${id}`
-    assert.ok(isExperimental(name))
-    assert.equal(workflowId(name), undefined)
-    assert.ok(!isExperimental(`@other/dsh-${id}`))
-    assert.ok(!isExperimental(`${name}@latest`))
+test('no experimental flags remain after removing the two behavior tree packages from Atlas', () => {
+  assert.deepEqual(experimentalIds, [])
+  for (const id of ['behavior-tree', 'the-harness']) {
+    assert.ok(!members.has(`@miorin/dsh-${id}`))
+    assert.ok(!isExperimental(`@miorin/dsh-${id}`))
   }
   assert.ok(!isExperimental('@miorin/dsh-acp-agents'))
 })
 
-test('the experimental label finds both plugins across languages', () => {
+test('the experimental label matches no member once the experimental behavior tree packages are removed', () => {
   const entries = discover('en')
   for (const language of languages) {
     const label = experimentalLabel[language]
     assert.ok(label.trim())
-    assert.deepEqual(entries.filter(row => matches(row, label)).map(row => row.name).sort(),
-      experimentalIds.map(id => `@miorin/dsh-${id}`))
+    assert.deepEqual(entries.filter(row => matches(row, label)).map(row => row.name), [])
   }
 })
 

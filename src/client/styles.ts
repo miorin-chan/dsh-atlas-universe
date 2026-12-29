@@ -187,6 +187,8 @@ export const styles = `
 }
 .uv-row > .uv-diagnostic { margin: 2px 8px 10px 62px; }
 .uv-note { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+.uv-incompatible { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: .5px solid var(--dsw-alias-border-l2); }
+.uv-incompatible-heading { margin: 0; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--dsw-alias-label-tertiary); }
 .uv-view { --ap-bottom-inset: calc(-1 * var(--uv-foot)); }
 .uv-bar {
   position: sticky; bottom: calc(12px - var(--uv-foot)); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px;
