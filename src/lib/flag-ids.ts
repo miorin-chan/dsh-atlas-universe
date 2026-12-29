@@ -16,6 +16,7 @@ export const workflowIds = [
 export const experimentalIds = ["behavior-tree","the-harness"] as const
 
 export const platformIds = {
+  "close-shortcuts": ["macos"],
   "desktop-input": ["macos","windows","linux"],
   "ios-top-clearance": ["mobile"],
   "macos-window-projection": ["macos"],
