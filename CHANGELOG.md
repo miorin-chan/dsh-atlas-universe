@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 — 2026-12-29
+
+- Split official and other plugins into three-column Universe search results.
+- Add `Mod+F` and slash shortcuts to focus search using the DSH shortcuts service.
+- Refresh discovery data and icons for the finalized DSH `0.4.0` lineup.
+
 ## 0.1.6 — 2026-12-29
 
 - Retire the three standalone activity collector packages (`@miorin/dsh-background-jobs-sidebar`,
