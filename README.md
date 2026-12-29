@@ -20,9 +20,11 @@ Press `Mod+F` to focus the search box.
 The search box stays on top while you scroll, with the purposes beneath it to jump to.
 Click an installed plugin to unfold its settings below the row, and again to fold them.
 Several can stay open at once. Click a missing one for its description, or **Install** at the end of its row.
-**Official DSH plugins** lists official bundles and connectors, and **Other plugins** lists everything else;
-both also unfold the version, source and bundled documentation.
-Atlas version checks exclude official and other plugins.
+**Official DSH plugins** lists official bundles and connectors.
+**Other plugins** lists third-party plugins outside Atlas.
+Both also unfold the version, source and bundled documentation.
+The independent developer recovery tool stays outside Universe.
+Manage it from the native DSH plugin page. Atlas version checks exclude official and other plugins.
 Search results appear in a single list grouped by **Modular Improvement Plan**,
 **Official DSH plugins** and **Other plugins**.
 Click a view button next to the search field to jump to its group.
@@ -61,6 +63,25 @@ at the end of the list, grouped by platform and unfolded by default (each group 
   **Confirm installation** installs and enables this plugin.
   Unpublished plugins and unverified releases cannot be installed here.
   Review any required build script approvals separately in **Plugins → Add plugin**.
+
+## Bulk actions
+
+Clear the search field and filters.
+Open **Modular Improvement Plan**, scroll to the end of the list and expand **Bulk actions**.
+
+- **Install all standard plugins** installs and enables missing members without a notice,
+  experimental label or platform icon.
+  Installed plugins keep their current versions and settings.
+  Disabled plugins stay disabled.
+- **Uninstall all Atlas plugins** removes every installed feature, including disabled and marked ones.
+  Universe and Profile stay installed unless you select **Also uninstall Universe and Profile**.
+  If you installed them together, the Atlas bundle counts as one package.
+
+Save your drafts and review the list and any skipped items before confirming.
+**Stop after current** keeps completed changes.
+If a feature fails to uninstall, the management tools stay available so you can check the remaining items.
+Uninstalling a local plugin keeps its source directory.
+If a link remains, Universe skips that location during installation.
 
 ## Review versions
 

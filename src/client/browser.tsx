@@ -6,7 +6,7 @@ import type {} from '@deepseek-ai/dsh-plugin-manager/remote'
 import { CONNECTOR_BUNDLES, DESKTOP_ONLY_BUNDLES, EXTENSION_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discover } from '../lib/discovery.js'
-import { members } from '../lib/catalog.js'
+import { members, visibleInUniverse } from '../lib/catalog.js'
 import { platformsOf, workflowId } from '../lib/package-flags.js'
 import { devicePlatform, PLATFORMS, suits } from '../lib/platform.js'
 import { createPreferenceField, watchStorageKeys, type PreferenceCodec } from '@miorin/dsh-client-preferences'
@@ -14,6 +14,7 @@ import { platformLabel, workflowNotice } from '../lib/workflow-notes.js'
 import type { Member } from '../lib/protocol.js'
 import { langOf, surfaceLabels, type SurfaceId } from '../lib/surfaces.js'
 import { createPointer, DshMap } from './dsh-map.js'
+import { BulkActions, BulkDialog } from './bulk.js'
 import { Inside } from './inside.js'
 import { useInstall } from './install.js'
 import { Maintenance, type Props } from './maintenance.js'
@@ -23,7 +24,7 @@ import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled, type
 import { ProfileSettings, type RenderFactory } from './profile.js'
 import { BasicSearch, SEARCH_GROUPS, type Entry, type SearchAnswer, type SearchExtension, type SearchGroup, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
-import { visibleInUniverse, type Destination } from './store.js'
+import type { Destination } from './store.js'
 import { styles } from './styles.js'
 import { Toolbar, type Choice } from './toolbar.js'
 import { PackageTags, packageTag, workflowBadge, WorkflowTag } from './workflow-badge.js'
@@ -72,6 +73,7 @@ interface BrowserProps extends Omit<Props, 'about'> {
   session: Session
   useRemoteAccess: PropsRuntime<'plugins.tab'>['useRemoteAccess']
   canInstall: boolean
+  canRemove: boolean
   /** Present only while Profile contributes a settings page that this DSH can render elsewhere. */
   profile?: RenderFactory
   /** Settings that rows can show beneath themselves. Missing when this DSH does not allow it. */
@@ -253,7 +255,8 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   const installed = useMemo(() => new Map(snapshot?.members.map(member => [member.name, member])), [snapshot])
 
   const count = waiting(snapshot)
-  const maintaining = !!snapshot && !snapshot.install && (snapshot.phase === 'applying' || (snapshot.phase === 'checking' && chosen === 'waiting'))
+  const maintaining = !!snapshot && !snapshot.install && !snapshot.bulk &&
+    (snapshot.phase === 'applying' || (snapshot.phase === 'checking' && chosen === 'waiting'))
   const views: View[] = [
     ...count || maintaining || snapshot?.steps.length ? ['waiting' as const] : [], ...SEARCH_GROUPS,
     // Profile has its own column on a wide page and becomes one more view on a narrow one.
@@ -411,6 +414,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
           </Group>
         })}
       </section>}
+      {!query.trim() && !state && topic === undefined && !surface && <BulkActions {...props} />}
     </>
   }
   const shown = catalog.filter(entry => (category === undefined || entry.category === category) && (!surface || entry.surfaces.includes(surface)))
@@ -598,6 +602,7 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
         icon={<IconCompareSplitOutlineRegular size={14} />}>{t('compare')}</Button>
     </div>}
     {split && <Aside label={t('settings')} pane={pane} open={compare} settled={settled} note={held ? note.current : undefined}><ProfileSettings render={profile} /></Aside>}
+    {!detail && <BulkDialog {...shared} />}
     {preview && <Preview key={preview.name} entry={preview} member={snapshot?.members.find(m => m.name === preview.name)}
       lookup={!!discovery?.lookup} props={props} close={store.closeDiscovery} />}
   </div>

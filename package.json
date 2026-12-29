@@ -41,6 +41,7 @@
   "dsh": {
     "build": {
       "bundledLib": [
+        "bulk.ts",
         "platform.ts",
         "driver.ts",
         "maintenance.ts"

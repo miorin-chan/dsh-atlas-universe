@@ -1,3 +1,8 @@
+/** The developer recovery tool is managed outside Universe, even when already installed. */
+export function visibleInUniverse(name: string): boolean {
+  return name !== '@miorin/dsh-atlas-dev'
+}
+
 // Reviewed bundle identities. Installation path, author scope and Profile settings
 // do not confer membership. Add new independent bundles explicitly at release.
 export const members: ReadonlySet<string> = new Set([

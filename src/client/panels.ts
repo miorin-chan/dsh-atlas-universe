@@ -3,7 +3,7 @@ import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-ma
 import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { SECTION } from './profile.js'
-import { visibleInUniverse } from './store.js'
+import { visibleInUniverse } from '../lib/catalog.js'
 
 const CONFIG = 'plugins.bundle.config'
 const ROWS = 'plugins.row.config'

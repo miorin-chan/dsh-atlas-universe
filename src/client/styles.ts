@@ -211,6 +211,22 @@ export const styles = `
 .uv-changes > li + li { border-top: .5px solid var(--dsw-alias-border-l2); }
 .uv-changes small { flex-basis: 100%; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
 
+[data-uv-bulk=actions] { border-top: .5px solid var(--dsw-alias-border-l2); padding-block: 12px; }
+[data-uv-bulk=actions] .uv-fold { min-height: 32px; }
+.uv-bulk-row { display: flex; align-items: center; gap: 12px; padding-block: 8px; overflow-wrap: anywhere; }
+.uv-bulk-row > button { flex: none; max-width: 45%; height: auto; min-height: 28px; }
+.uv-bulk-row > [data-uv-bulk=remove]:enabled, .uv-bulk-status:is([data-outcome=failed], [data-outcome=verify], [data-outcome=stale]) { color: var(--dsw-alias-state-error-primary); }
+.uv-bulk-dialog { overflow-wrap: anywhere; }
+.uv-bulk-dialog .uv-facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
+.uv-bulk-dialog .uv-progress { position: static; height: 4px; border-radius: var(--dsw-radius-xs); }
+.uv-bulk-dialog .uv-changes > li { row-gap: 2px; }
+.uv-bulk-status { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+[data-uv-bulk=management] { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: .5px solid var(--dsw-alias-border-l2); }
+.uv-bulk-footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; min-width: 0; }
+.uv-bulk-footer > button { height: auto; min-height: 36px; max-width: 100%; }
+.uv-bulk-footer .uv-bulk-danger:enabled { --dsw-alias-button-primary-fill: var(--dsw-alias-state-error-primary); --dsw-alias-button-primary-hover: color-mix(in srgb, var(--dsw-alias-state-error-primary) 90%, var(--dsw-alias-label-primary)); }
+.uv-bulk-footer .uv-bulk-danger:disabled { color: var(--dsw-alias-label-tertiary); background: var(--dsw-alias-bg-module-platform); opacity: 1; }
+
 @media (hover: hover) {
   .uv-card:has(> .uv-open):hover, .uv-places button:hover { background: var(--dsw-alias-interactive-bg-hover); }
   .uv-region:enabled:hover { border-color: var(--uv-lit); background: color-mix(in srgb, var(--uv-lit) 10%, transparent); }

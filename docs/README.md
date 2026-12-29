@@ -59,6 +59,8 @@ node tools/dsh-release/cli.mts catalog --check
 未命中的包不占位置。
 
 万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。
+服务须声明 `supportsBundleFilter`，在生成结果和状态计数前用万物传入的 `includeBundle` 筛选原生清单。
+这样基础和增强搜索都能排除独立的开发工具。旧服务缺少这项能力时，万物使用基本搜索。
 地图、搜索框、「筛选」菜单、视图和它们的状态都由万物持有，因此有没有插件搜索，页面布局都相同。
 `Engine` 接收关键词、状态、用途、目录和导航入口，通过 `children` 返回结果、状态选项和单个插件的行尾开关。
 万物还传入 `unfold(name)`，返回展开状态、切换函数和展开的内容，结果行原样放在包的下方。

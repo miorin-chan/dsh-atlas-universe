@@ -9,7 +9,7 @@ const en = {
   fallbacks: 'Possible fallback registries', notice: 'DSH will enable this plugin. Save drafts before restarting.',
   scripts: 'Build scripts need approval. Review them in Plugins → Add plugin.', denied: 'Installation is unavailable here.',
 }
-const messages: Record<keyof typeof LABELS, typeof en> = {
+export const installMessages: Record<keyof typeof LABELS, typeof en> = {
   en,
   zh: {
     query: '查询安装版本', version: '安装版本', confirm: '确认安装', installing: '正在安装…', done: '已安装并启用', fallbacks: '可能使用的备用源',
@@ -71,7 +71,7 @@ export function useInstall({ name, store, locale, canInstall, lookup }: Props): 
   }
   useEffect(() => { if (lookup) void query() }, [])
   const language = locale.split('-')[0] as keyof typeof LABELS
-  const text = messages[language] ?? en
+  const text = installMessages[language] ?? en
   const common = LABELS[language] ?? LABELS.en
   if (!snapshot) return {}
   const installed = snapshot.members.some(item => item.name === name)

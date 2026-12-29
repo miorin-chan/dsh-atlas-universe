@@ -7,7 +7,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
-import type {} from '@deepseek-ai/dsh-api-remotes/client'
+import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PluginDetailProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
@@ -70,6 +70,10 @@ export function apply(ctx: Context) {
       const state = panel.getSnapshot()
       return state.status === 'ready' ? state.part.discover(locale) : []
     },
+  }, async () => {
+    const result = await ctx.remote.pluginManager.listBundles({})
+    return !result.ok || result.value.some((bundle: BundleInfo) => bundle.enabled &&
+      (bundle.name === PACKAGE || bundle.rows?.some(row => row.moduleName === PACKAGE)))
   })
   const session: Session = { query: '' }
   const useProfileSection = createProfileSection(ctx)
@@ -125,7 +129,7 @@ export function apply(ctx: Context) {
     const detail = 'view' in props
     if (!list || (detail && props.view !== 'page')) return null
     return createElement(LazyPanel<PanelChunk>, { part: panel, t, Button, children: ({ Browser }) => createElement(Browser, {
-      ctx, search, session, useRemoteAccess: props.useRemoteAccess, canInstall: install,
+      ctx, search, session, useRemoteAccess: props.useRemoteAccess, canInstall: install, canRemove: remove,
       profile: detail || !profile ? undefined : props.renderFactorySlot, panels, render: props.renderFactorySlot,
       t, store, detail, locale: locale.active, canApply: install && remove,
       openPackage: detail ? (name: string) => ctx.pluginNavigation.openBundle(name) : props.openPackage,

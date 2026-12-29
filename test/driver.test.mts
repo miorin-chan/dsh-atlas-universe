@@ -9,6 +9,10 @@ const registry = 'https://registry.npmjs.org/'
 const runtime = '0.3.0-rc.4'
 const tag = 'dsh-0.3.0'
 const name = '@miorin/dsh-session-draft'
+const profile = '@miorin/dsh-atlas-profile'
+const universe = '@miorin/dsh-atlas-universe'
+const atlas = '@miorin/dsh-atlas'
+const dev = '@miorin/dsh-atlas-dev'
 
 async function fixture(t, enabled = true) {
   const dir = await mkdtemp(join(tmpdir(), 'atlas-driver-'))
@@ -98,7 +102,7 @@ test('offline inventory includes guarded members without exposing paths, credent
 
 test('a member that another bundle brings along reports its own switch and version, and is never replaced', async t => {
   const { driver, add, bundles, entries, calls, dir, deps, sync } = await fixture(t)
-  const profile = '@miorin/dsh-atlas-profile', parent = '@miorin/dsh-atlas'
+  const parent = atlas
   const read = async () => {
     const { enabled, version, compatibility, skip, via, title } = (await driver.inventory()).find(item => item.name === profile)
     return { enabled, version, compatibility, skip, via, title }
@@ -139,6 +143,155 @@ test('a member that another bundle brings along reports its own switch and versi
   await rm(beside, { recursive: true })
   assert.deepEqual(await read(), { ...carried, version: '', compatibility: 'unknown' })
   assert.deepEqual(calls, [])
+})
+
+test('installable checks the whole batch in one inventory pass, excluding occupied and nonmember names', async t => {
+  const { driver, manager, add, entries, deps, sync, dir } = await fixture(t)
+  const carrier = await add(atlas, '0.1.0', true)
+  // An incompatible carrier may have no rows, but still owns Profile.
+  carrier.rows = []
+  entries.set('elsewhere', { moduleName: '@miorin/dsh-session-sounds' })
+  deps['@miorin/dsh-session-fade'] = 'link:/elsewhere'
+  await sync()
+  await mkdir(join(dir, 'node_modules', '@miorin/dsh-activity-hub'))
+  const lists = [t.mock.method(manager, 'listBundles'), t.mock.method(manager, 'listPlugins')]
+  const free = '@miorin/dsh-sidebar-brand'
+  assert.deepEqual(await driver.installable([name, dev, atlas, profile, universe, '@miorin/dsh-session-sounds',
+    '@miorin/dsh-session-fade', '@miorin/dsh-activity-hub', free, free]), new Set([free]))
+  assert.deepEqual(lists.map(fn => fn.mock.callCount()), [1, 1])
+})
+
+test('removal targets use installed package ownership, keeping the recovery tool and foreign carriers outside', async t => {
+  const { driver, add, calls } = await fixture(t)
+  await add(dev, '0.1.0', true)
+  const other = await add('@other/dsh-atlas', '0.1.0', true)
+  const carried = '@miorin/dsh-session-fade'
+  other.rows.push({ rowId: 'fade', moduleName: carried })
+  const parent = await add(atlas, '0.1.0', true)
+  parent.rows = [universe, profile].map(moduleName => ({ rowId: moduleName, moduleName }))
+  const flagged = '@miorin/dsh-auto-pin-session'
+  await add(flagged, '0.1.0', false)
+  const targets = await driver.removals()
+  assert.deepEqual(targets.map(row => row.name).sort(), [name, carried, atlas, flagged].sort())
+  assert.deepEqual(targets.filter(row => row.management).map(row => row.name), [atlas])
+  assert.equal(targets.at(-1).name, atlas)
+  assert.deepEqual(targets.filter(row => row.blocked).map(row => row.name), [carried])
+  for (const pkg of [carried, other.name, dev, profile, universe]) {
+    const forged = { ...targets.find(row => row.name === carried), name: pkg, blocked: false }
+    assert.equal((await driver.remove(forged, new AbortController().signal)).outcome, 'stale')
+  }
+  assert.deepEqual(calls, [])
+})
+
+test('a foreign package installed under an Atlas alias cannot be removed by the series', async t => {
+  const { driver, calls, dir } = await fixture(t)
+  const [before] = await driver.removals()
+  await writeFile(join(dir, 'node_modules', name, 'package.json'), JSON.stringify({
+    name: dev, version: before.version, dsh: { bundle: { patch: './patch.yml' } },
+  }))
+  assert.equal((await driver.removals())[0].blocked, true)
+  assert.equal((await driver.remove(before, new AbortController().signal)).outcome, 'stale')
+  assert.deepEqual(calls, [])
+})
+
+test('a disabled local link is removable, but an alternate checkout, changed owner or native protection invalidates it', async t => {
+  const { driver, add, calls, patch, deps, sync } = await fixture(t, false)
+  await add(universe, '0.1.0', true)
+  await add(profile, '0.2.0', false)
+  const bundle = await add(name, '0.2.0', false, 'link:/private/secret')
+  bundle.source = deps[name]
+  const targets = await driver.removals()
+  assert.deepEqual(targets.map(row => row.name), [name, profile, universe])
+  assert.deepEqual(targets.filter(row => row.management).map(row => row.name), [profile, universe])
+  assert.equal((await driver.remove(targets[1], new AbortController().signal)).outcome, 'stale')
+  assert.doesNotMatch(JSON.stringify(targets), /secret/)
+  const [item] = targets
+  const remove = (signal = new AbortController().signal) => driver.remove(item, signal)
+  assert.equal((await remove(AbortSignal.abort())).outcome, 'stale')
+  for (const [key, value] of Object.entries({ official: true, readOnlyReason: 'management-required', removable: false,
+    availability: 'installation', source: 'link:/other', enabled: true, version: '0.3.0' })) {
+    const previous = bundle[key]
+    bundle[key] = value
+    assert.equal((await remove()).outcome, 'stale', key)
+    bundle[key] = previous
+  }
+  deps[name] = 'link:/renamed'
+  await sync()
+  assert.equal((await remove()).outcome, 'stale')
+  deps[name] = bundle.source
+  await sync()
+  await writeFile(patch, 'another plugin changed')
+  assert.equal((await remove()).outcome, 'done')
+  assert.deepEqual(calls, [['remove', name]])
+  assert.deepEqual(await driver.removals(), targets.slice(1))
+})
+
+test('a leftover local link does not block removal once DSH and the profile both drop it', async t => {
+  for (const source of ['link:../checkout', '^0.2.0']) {
+    const { add, driver, manager, bundles, deps, sync } = await fixture(t, false)
+    await add(name, '0.2.0', false, source)
+    const [before] = await driver.removals()
+    manager.removeBundle = async () => {
+      bundles.delete(name)
+      delete deps[name]
+      await sync()
+      return { changed: true, application: 'applied', stage: 'remove' }
+    }
+    const result = await driver.remove(before, new AbortController().signal)
+    assert.equal(result.outcome, source.startsWith('link:') ? 'done' : 'verify')
+    assert.equal(await driver.canInstall(name), false)
+  }
+})
+
+test('a member carrying the independent recovery tool is never replaced or removed', async t => {
+  const { driver, current, bundles } = await fixture(t, false)
+  bundles.get(name).rows.push({ rowId: 'recovery', moduleName: dev })
+  assert.equal((await driver.removals())[0].blocked, true)
+  assert.equal((await current()).skip, 'unverified')
+})
+
+test('component changes invalidate removal while row order is immaterial, and a claimed removal needs readback', async t => {
+  const { driver, manager, entries, bundles, calls } = await fixture(t)
+  const [before] = await driver.removals()
+  const remove = () => driver.remove(before, new AbortController().signal)
+  const entry = entries.values().next().value
+  entry.enabled = false
+  assert.equal((await remove()).outcome, 'stale')
+  assert.deepEqual(calls, [])
+  entry.enabled = true
+  bundles.get(name).rows.reverse()
+  const original = manager.removeBundle
+  manager.removeBundle = async () => ({ changed: false, application: 'failed', error: { code: 'stop-profile' } })
+  assert.equal((await remove()).outcome, 'failed')
+  manager.removeBundle = async () => ({ changed: true, application: 'applied', stage: 'remove' })
+  assert.equal((await remove()).outcome, 'verify')
+  manager.removeBundle = async pkg => ({ ...await original(pkg), application: 'restart-required' })
+  assert.equal((await remove()).outcome, 'restart')
+})
+
+test('the last removal of Universe or its carrier does not call the disposed manager again', async t => {
+  for (const self of [atlas, universe]) {
+    const { driver, add, manager } = await fixture(t)
+    await manager.removeBundle(name)
+    const bundle = await add(self, '0.1.0', true)
+    if (self === atlas) bundle.rows = [profile, universe].map(moduleName => ({ rowId: moduleName, moduleName }))
+    const [before] = await driver.removals()
+    const used = []
+    manager.removeBundle = async pkg => {
+      used.push(pkg)
+      manager.listBundles = manager.listPlugins = () => { used.push('read after disposal'); throw Error('disposed') }
+      return { changed: true, application: 'applied', stage: 'remove', target: self }
+    }
+    assert.equal((await driver.remove(before, new AbortController().signal)).outcome, 'done')
+    assert.deepEqual(used, [self])
+  }
+})
+
+test('a disabled carrier left from an earlier setup is ordered before the active Universe', async t => {
+  const { driver, add } = await fixture(t)
+  await add(universe, '0.1.0', true)
+  await add(atlas, '0.1.0', false)
+  assert.deepEqual((await driver.removals()).map(item => item.name), [name, atlas, universe])
 })
 
 test('registry rejects unsafe or ambiguous sources without falling through to public mirrors', async t => {

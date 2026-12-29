@@ -47,16 +47,39 @@ export type InstallState = { name: string } & (
   | { status: 'unavailable' | 'registryError' | InstallOutcome, detail?: string }
   | ({ status: 'ready', id: string, ticket: string, version: string } & InstallSources)
 )
+export type BulkKind = 'install' | 'remove'
+export type BulkOutcome = InstallOutcome | 'pending' | 'running' | 'registryError'
+export interface BulkTarget {
+  name: string
+  version: string
+  /** Profile, Universe, or their single Atlas carrier. */
+  management?: true
+}
+export interface BulkSkip {
+  name: string
+  reason: 'installed' | 'flagged' | 'unavailable' | 'registryError' | 'recovery' | 'blocked'
+  detail?: string
+}
+export interface BulkStep extends BulkTarget { outcome: BulkOutcome, detail?: string }
+export type BulkState = { id: string, kind: BulkKind } & (
+  | { status: 'checking' }
+  | { status: 'ready', ticket: string, targets: BulkTarget[], skipped: BulkSkip[], sources?: InstallSources }
+  | { status: 'applying' | 'results', steps: BulkStep[], skipped: BulkSkip[] }
+)
 export interface Snapshot {
   runtime: string
   members: Member[]
   phase: 'idle' | 'checking' | 'applying'
   progress?: { completed: number, total: number, stopping: boolean }
   install?: InstallState
+  bulk?: BulkState
   steps: Step[]
   error?: 'busy' | 'stale' | 'invalid' | 'storage' | 'unavailable'
 }
 export type Action = { action: 'snapshot' | 'stop' | 'dismiss' }
+  | { action: 'previewBulk', kind: BulkKind }
+  | { action: 'applyBulk', ticket: string, includeManagement: boolean }
+  | { action: 'dismissBulk', id: string }
   | { action: 'check', name?: string }
   | { action: 'previewInstall', name: string }
   | { action: 'install' | 'cancelInstall', ticket: string }

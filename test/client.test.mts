@@ -493,6 +493,8 @@ test('read-only access never exposes a version write or bulk selection', async c
   assert.equal(ui.all('checkbox').length, 0)
   assert.match(ui.content(), /当前无法调整版本/)
   assert.ok(!ui.content().includes('查看更改'))
+  await ui.show('series')
+  assert.ok(!ui.content().includes('批量操作'))
 })
 
 test('members that are never checked explain why, and one that no longer fits this DSH still needs its owner', async context => {
@@ -627,6 +629,82 @@ const tool = '@other/tool'
 function panel(name, key = name, extra = {}) {
   return { component: () => h('fieldset', { name }), options: { key }, locale: `${name}-locale`, inject: { from: name }, store: `${name}-store`, ...extra }
 }
+
+test('bulk controls only appear at the end of the full series, and closing a preview resets removal consent', async context => {
+  const initial = { ...base, members: [row(draft)] }
+  const ui = mount(context, initial)
+  await ui.render()
+  const button = action => ui.all('button').find(node => node.props['data-uv-bulk'] === action)
+  const fold = () => ui.all('button').find(node => text(node).includes('批量操作'))
+  assert.ok(fold() && !button('install'))
+  await search(ui, '旧标题')
+  assert.ok(!fold())
+  await search(ui, '')
+  await ui.choose('输入与写作')
+  assert.ok(!fold())
+  await ui.choose('清除筛选')
+  await ui.click('批量操作')
+  assert.ok(button('install') && button('remove'))
+  const review = { id: 'first', kind: 'remove', status: 'ready', ticket: 'ticket', skipped: [],
+    targets: [{ name: draft, version: '1' }, { name: '@miorin/dsh-atlas', management: true, version: '1' }] }
+  const pending = Promise.withResolvers()
+  ui.replies.push({ ...initial, bulk: review }, initial, { ...initial, bulk: { ...review, id: 'second', ticket: 'another' } }, pending.promise)
+  const press = action => act(async () => { button(action).props.onClick() })
+  await press('remove')
+  assert.equal(ui.requests.at(-1).kind, 'remove')
+  assert.equal(text(button('confirm')), '卸载 1 个插件')
+  await ui.toggle(0)
+  assert.equal(text(button('confirm')), '卸载 2 个插件')
+  assert.match(text(ui.all('dialog')[0]), /万物页面将关闭/)
+  await press('cancel')
+  assert.equal(ui.requests.at(-1).action, 'dismissBulk')
+  await press('remove')
+  assert.equal(ui.all('checkbox')[0].props.checked, false)
+  await press('confirm')
+  assert.deepEqual(ui.requests.at(-1), { route: '/api/dsh-atlas-universe', action: 'applyBulk', ticket: 'another', includeManagement: false })
+  assert.equal(button('cancel').props.disabled, true)
+  assert.equal(ui.all('checkbox')[0].props.disabled, true)
+  await act(async () => ui.all('dialog')[0].props.onCancel())
+  assert.ok(button('confirm').props.disabled)
+  await act(async () => pending.resolve(initial))
+  assert.equal(ui.all('dialog').length, 0)
+})
+
+test('remove-only access can review Universe alone and must opt in before confirming', async context => {
+  const initial = { ...base, members: [] }
+  const ui = mount(context, initial)
+  await ui.render('plugins.tab', key => key === 'pluginManager/listBundles' || key === 'pluginManager/removeBundle')
+  await ui.click('批量操作')
+  const button = action => ui.all('button').find(node => node.props['data-uv-bulk'] === action)
+  assert.ok(!button('install'))
+  ui.replies.push({ ...initial, bulk: { id: 'last', kind: 'remove', status: 'ready', ticket: 'self', skipped: [],
+    targets: [{ name: '@miorin/dsh-atlas-universe', management: true, version: '1' }] } })
+  await act(async () => { button('remove').props.onClick() })
+  assert.ok(button('confirm').props.disabled)
+  assert.match(text(ui.all('dialog')[0]), /同时卸载万物/)
+  assert.doesNotMatch(text(ui.all('dialog')[0]), /和配置/)
+  await ui.toggle(0)
+  assert.equal(button('confirm').props.disabled, false)
+  await act(async () => { button('confirm').props.onClick() })
+  assert.equal(ui.requests.at(-1).includeManagement, true)
+})
+
+test('self-removal polls only while the native manager still has an active Universe owner', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const bulk = { id: 'closing', kind: 'remove', status: 'applying', skipped: [],
+    steps: [{ name: pkg, version: '1', management: true, outcome: 'running' }] }
+  const ui = mount(context, active('applying', { ...base, bulk }))
+  await ui.render()
+  ui.bundles.push({ name: pkg, enabled: false, rows: [] })
+  await act(async () => context.mock.timers.tick(3000))
+  assert.equal(ui.requests.length, 1, 'the host route has already closed')
+  ui.bundles.push({ name: '@miorin/dsh-atlas', enabled: true, rows: [{ moduleName: pkg }] })
+  ui.replies.push({ ...base, bulk: { ...bulk, status: 'results', steps: [{ ...bulk.steps[0], outcome: 'failed' }] } })
+  await act(async () => context.mock.timers.tick(3000))
+  assert.equal(ui.requests.length, 2)
+  await ui.click('查看明细')
+  assert.match(text(ui.all('dialog')[0]), /未完成/)
+})
 
 test('the recovery tool stays outside native inventory views, basic search, panels and deep links', async context => {
   const ui = mount(context, { ...base, members: [] })

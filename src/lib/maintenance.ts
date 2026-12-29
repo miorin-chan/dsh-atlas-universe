@@ -1,18 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { compare, valid } from 'semver'
 import { members } from './catalog.js'
+import { executeBulk, planInstall, planRemoval, type BulkDriver, type BulkPlan, type Lookup } from './bulk.js'
 import { formatErrorDetail, sanitizeDiagnostic } from '@miorin/dsh-plugin-manager-ui/diagnostic'
 import { sameSources, type DriverStepResult, type DshDriver, type Installed } from './driver.js'
-import type { Action, Direction, InstallOutcome, InstallState, Member, Outcome, Snapshot, Step } from './protocol.js'
+import type { Action, BulkKind, BulkState, BulkStep, Direction, InstallOutcome, InstallState, Member, Outcome, Snapshot, Step } from './protocol.js'
 
-type Driver = Pick<DshDriver, 'inventory' | 'registry' | 'installSources' | 'canInstall'> & {
-  install(...args: Parameters<DshDriver['install']>): Promise<InstallOutcome | DriverStepResult<InstallOutcome>>
+type Driver = BulkDriver & Pick<DshDriver, 'inventory' | 'registry' | 'canInstall'> & {
   replace(...args: Parameters<DshDriver['replace']>): Promise<Outcome | DriverStepResult<Outcome>>
 }
 function unpack<T extends string>(value: T | DriverStepResult<T>): DriverStepResult<T> {
   return typeof value === 'string' ? { outcome: value } : value
 }
-type Lookup = (name: string, runtime: string, registry: string, signal: AbortSignal) => Promise<{ version: string, tag: string } | undefined>
 
 export interface Check {
   name: string
@@ -56,7 +55,7 @@ interface Candidate extends Interrupted {
 const freshFor = 24 * 60 * 60 * 1000
 const installLifetime = 5 * 60 * 1000
 type InstallPlan = { preview: Extract<InstallState, { status: 'ready' }>, tag: string, issued: number }
-function expired(plan: InstallPlan) {
+function expired(plan: { issued: number }) {
   const age = Date.now() - plan.issued
   return age < 0 || age >= installLifetime
 }
@@ -79,6 +78,9 @@ export class Maintenance {
   private readonly restarts = new Map<string, string>()
   private install?: InstallState
   private installPlan?: InstallPlan
+  private bulk?: BulkState
+  private bulkPlan?: BulkPlan
+  private unloading = false
   private installedFingerprint?: string
   private steps: Step[]
   private error?: Snapshot['error']
@@ -219,6 +221,7 @@ export class Maintenance {
     return {
       runtime: this.runtime, members: rows, phase: this.phase, error,
       install: this.install && structuredClone(this.install),
+      bulk: this.bulk && structuredClone(this.bulk),
       progress: this.progress && { ...this.progress }, steps: this.steps.map(step => ({ ...step })),
     }
   }
@@ -241,6 +244,29 @@ export class Maintenance {
     await this.refresh()
     if (action.action === 'snapshot') return this.view()
     this.error = undefined
+    if (action.action === 'dismissBulk') {
+      if (this.bulk?.id !== action.id) return this.view('stale')
+      this.bulkPlan = this.bulk = undefined
+      return this.view()
+    }
+    if (action.action === 'applyBulk') {
+      const plan = this.bulkPlan
+      if (!plan || plan.review.ticket !== action.ticket) return this.view('stale')
+      const { id, kind, skipped, targets } = plan.review
+      if (action.includeManagement && (kind !== 'remove' || !targets.some(item => item.management))) return this.view('invalid')
+      const steps: BulkStep[] = targets.filter(item => !item.management || action.includeManagement)
+        .map(item => ({ ...item, outcome: 'pending' }))
+      if (!steps.length) return this.view('invalid')
+      this.bulkPlan = undefined
+      if (expired(plan)) {
+        this.bulk = undefined
+        return this.view('stale')
+      }
+      this.bulk = { id, kind, skipped, status: 'applying', steps }
+      this.start('applying', steps.length, signal => this.applyBulk(plan, steps, signal))
+      return this.view()
+    }
+    this.bulkPlan = this.bulk = undefined
     if (action.action === 'install' || action.action === 'cancelInstall') {
       const plan = this.installPlan
       if (!plan || plan.preview.ticket !== action.ticket) return this.view('stale')
@@ -254,6 +280,12 @@ export class Maintenance {
     }
     this.install = undefined
     this.installPlan = undefined
+    if (action.action === 'previewBulk') {
+      const id = randomUUID(), { kind } = action
+      this.bulk = { id, kind, status: 'checking' }
+      this.start('checking', kind === 'install' ? members.size : 1, signal => this.previewBulk(id, kind, signal))
+      return this.view()
+    }
     if (action.action === 'previewInstall') {
       const { name } = action
       if (!this.uninstalled(name)) return this.view('invalid')
@@ -310,6 +342,39 @@ export class Maintenance {
       this.job = undefined
       this.abort = undefined
     })
+  }
+
+  private async previewBulk(id: string, kind: BulkKind, signal: AbortSignal) {
+    try {
+      const plan = kind === 'remove' ? await planRemoval(id, this.driver)
+        : await planInstall(id, this.driver, this.runtime, this.lookup, new Set(this.inventory.map(item => item.name)),
+          new Set(this.interrupted.keys()), signal, () => this.progress!.completed++)
+      if (!signal.aborted) {
+        this.bulkPlan = plan
+        this.bulk = plan.review
+      }
+    } finally {
+      if (!this.bulkPlan) this.bulk = undefined
+    }
+  }
+
+  private async applyBulk(plan: BulkPlan, steps: BulkStep[], signal: AbortSignal) {
+    const { id, kind, skipped } = plan.review
+    try {
+      await executeBulk(plan, steps, this.driver, this.runtime, this.lookup, signal, () => expired(plan), step => {
+        this.progress!.completed++
+        this.checks.delete(step.name)
+        this.plans.delete(step.name)
+        if (step.outcome === 'restart' && kind === 'install') this.restarts.set(step.name, step.version)
+        else this.restarts.delete(step.name)
+      }, () => { this.unloading = true })
+    } finally {
+      this.unloading = false
+      if (!this.closed) {
+        this.bulk = { id, kind, status: 'results', steps, skipped }
+        await this.refresh()
+      }
+    }
   }
 
   private uninstalled(name: string) {
@@ -483,6 +548,7 @@ export class Maintenance {
     this.closed = true
     await this.queue
     this.abort?.abort()
-    await this.job
+    // removeBundle waits for the plugin's disposer before it can finish removing its files.
+    if (!this.unloading) await this.job
   }
 }

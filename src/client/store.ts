@@ -2,12 +2,7 @@ import { createPreferenceField, type PreferenceCodec } from '@miorin/dsh-client-
 import { fetchBridge } from '@miorin/dsh-http-bridge/client'
 import { ROUTE, type Action, type Member, type Snapshot } from '../lib/protocol.js'
 import type { DiscoveryEntry } from '../lib/discovery.js'
-import { members } from '../lib/catalog.js'
-
-/** The developer recovery tool is managed outside Universe, even when already installed. */
-export function visibleInUniverse(name: string): boolean {
-  return name !== '@miorin/dsh-atlas-dev'
-}
+import { members, visibleInUniverse } from '../lib/catalog.js'
 
 /**
  * `here` marks a target the open tab shows itself. The package page handles every other one.
@@ -21,6 +16,7 @@ export interface Place { title: string; index: number; total: number }
 export type Follow = (name: string, turn: number) => Place | undefined
 interface State {
   snapshot?: Snapshot
+  bulkDialog?: string
   destination?: Destination
   /** The open preview. `lookup` asks for an installable version right away. */
   discovery?: { name: string; lookup?: boolean }
@@ -87,7 +83,7 @@ export interface Catalog {
 export const stay = () => {}
 
 /** One request at a time. Only active operations schedule another read, even after leaving the tab. */
-export function createStore(navigate: () => void, home: () => void, catalog: Catalog) {
+export function createStore(navigate: () => void, home: () => void, catalog: Catalog, stillEnabled: () => Promise<boolean>) {
   const comparePref = createPreferenceField({
     key: COMPARE,
     codec: compareCodec,
@@ -112,6 +108,12 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
     state = { ...state, ...patch }
     for (const notify of listeners) notify()
   }
+  function approachingSelfRemoval() {
+    const bulk = state.snapshot?.bulk
+    // The last feature and the owner can both go away between consecutive snapshots.
+    return bulk?.kind === 'remove' && bulk.status === 'applying' && bulk.steps.at(-1)?.management &&
+      bulk.steps.filter(step => !step.management && (step.outcome === 'pending' || step.outcome === 'running')).length <= 1
+  }
   async function request(action: Action): Promise<void> {
     if (disposed) return
     if (current) {
@@ -126,8 +128,14 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
     const timeout = setTimeout(() => controller.abort(), 30000)
     if (action.action !== 'snapshot') publish({ sending: true })
     let polling = state.snapshot?.phase === 'checking' || state.snapshot?.phase === 'applying' ||
-      action.action === 'check' || action.action === 'apply' || action.action === 'previewInstall' || action.action === 'install'
+      action.action === 'check' || action.action === 'apply' || action.action === 'previewInstall' || action.action === 'install' ||
+      action.action === 'previewBulk' || action.action === 'applyBulk'
     try {
+      // The Host route disappears before the tab does. While DSH detaches the
+      // owner, only query the native inventory. A failed removal can re-enable it.
+      if (action.action === 'snapshot' && approachingSelfRemoval()) {
+        if (!await stillEnabled() || disposed || current !== controller) return
+      }
       const snapshot = await post(action, controller.signal)
       if (disposed || current !== controller) return
       retries = 0
@@ -147,7 +155,7 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
         const stop = stopRequested && !!state.snapshot && polling
         stopRequested = false
         if (stop) void request({ action: 'stop' })
-        else if (polling) timer = setTimeout(refresh, retries ? 1000 * retries : 450)
+        else if (polling) timer = setTimeout(refresh, retries ? 1000 * retries : approachingSelfRemoval() ? 1500 : 450)
       }
     }
   }
@@ -162,6 +170,7 @@ export function createStore(navigate: () => void, home: () => void, catalog: Cat
   })
   return {
     read: () => state, subscribe, refresh, request,
+    showBulk(id?: string) { publish({ bulkDialog: id }) },
     select(selection: ReadonlySet<string>) { publish({ selection }) },
     compare(compare: boolean) {
       comparePref.set(compare)

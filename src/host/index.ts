@@ -24,6 +24,9 @@ const actionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.enum(['snapshot', 'stop', 'dismiss']) }),
   z.strictObject({ action: z.literal('check'), name: z.optional(name) }),
   z.strictObject({ action: z.literal('previewInstall'), name }),
+  z.strictObject({ action: z.literal('previewBulk'), kind: z.enum(['install', 'remove']) }),
+  z.strictObject({ action: z.literal('applyBulk'), ticket: z.uuid(), includeManagement: z.boolean() }),
+  z.strictObject({ action: z.literal('dismissBulk'), id: z.uuid() }),
   z.strictObject({ action: z.enum(['install', 'cancelInstall']), ticket: z.uuid() }),
   z.strictObject({
     action: z.literal('apply'), tickets: z.array(z.uuid()).check(z.minLength(1), z.maxLength(members.size)),

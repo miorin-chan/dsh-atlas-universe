@@ -1,5 +1,6 @@
 import { Button, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useSyncExternalStore, type ReactNode } from 'react'
+import { bulkProgress, completed } from './bulk.js'
 import type { Text } from './labels.js'
 import { waiting } from './members.js'
 import type { Store } from './store.js'
@@ -24,10 +25,19 @@ export function Status({ store, t, locale, canApply, title, check, running, tool
   function line(): Line {
     const retry = <Button variant="outline" size="sm" disabled={sending} onClick={store.refresh}>{t('retry')}</Button>
     if (!snapshot) return disconnected ? { tone: 'error', text: [t('offline')], action: retry } : { tone: 'ongoing', text: [t('loading')] }
-    const { phase, progress, steps, error } = snapshot
+    const { phase, progress, steps, error, bulk } = snapshot
     if (error) return { tone: 'error', text: [t(error === 'unavailable' ? 'offline' : error)], action: retry }
+    if (bulk && bulk.status !== 'ready' && title) {
+      const details = <Button variant="outline" size="sm" data-uv-bulk="details" onClick={() => store.showBulk(bulk.id)}>{t('bulkDetails')}</Button>
+      if (bulk.status === 'results') {
+        const done = bulk.steps.filter(completed).length
+        return { text: [t('bulkResults'), t('completed', { n: done }), done < bulk.steps.length && t('remaining')],
+          tone: done < bulk.steps.length ? 'warning' : undefined, action: details }
+      }
+      return { tone: 'ongoing', text: [bulkProgress(bulk, t), progress && `${progress.completed} / ${progress.total}`], progress, action: details }
+    }
     if (phase !== 'idle' && !snapshot.install) return {
-      tone: 'ongoing', text: [t(phase), progress && `${progress.completed} / ${progress.total}`],
+      tone: 'ongoing', text: [bulk ? bulkProgress(bulk, t) : t(phase), progress && `${progress.completed} / ${progress.total}`],
       progress: progress ?? { completed: 0, total: 1 },
       action: <Button variant="outline" size="sm" disabled={sending || progress?.stopping} onClick={() => void store.request({ action: 'stop' })}>
         {t(progress?.stopping ? 'stopping' : phase === 'checking' ? 'stopCheck' : 'stop')}</Button>,

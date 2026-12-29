@@ -1,4 +1,7 @@
+import { bulkLabels } from './bulk-labels.js'
+
 const en = {
+  ...bulkLabels.en,
   waiting: 'To review', filter: 'Filter', clearFilter: 'Clear filters', install: 'Install', exempt: 'No version checks ({reason})',
   settings: 'Profile', compare: 'Show Profile', views: 'Universe views', every: 'All', state: 'Status', package: 'Package', topics: 'Purpose',
   link: 'Two-way locate', linkHint: 'Select an entry on either side to scroll the other side to its match.',
@@ -41,6 +44,7 @@ export type Text = (key: Key, args?: Record<string, string | number>) => string
 export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru', Record<Key, string>> = {
   en,
   zh: {
+    ...bulkLabels.zh,
     waiting: '需要处理', filter: '筛选', clearFilter: '清除筛选', install: '安装', exempt: '均不检查版本（{reason}）',
     settings: '配置', compare: '对照配置', views: '万物视图', every: '全部', state: '状态', package: '包名', topics: '用途',
     link: '双向定位', linkHint: '点任一侧的条目，另一侧会滚动到对应位置。',
@@ -79,6 +83,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     mayNotSuitPlatform: '可能不兼容于此平台。',
   },
   ja: {
+    ...bulkLabels.ja,
     waiting: '要対応', filter: '絞り込み', clearFilter: '絞り込みを解除', install: 'インストール', exempt: 'バージョン確認の対象外（{reason}）',
     settings: 'プロファイル', compare: 'プロファイルを並べて表示', views: '万物の表示', every: 'すべて', state: '状態', package: 'パッケージ', topics: '用途',
     link: '双方向ジャンプ', linkHint: 'どちらかの項目を選ぶと、もう一方が対応する位置までスクロールします。',
@@ -117,6 +122,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     mayNotSuitPlatform: 'このプラットフォームには対応していない可能性があります。',
   },
   de: {
+    ...bulkLabels.de,
     waiting: 'Zu prüfen', filter: 'Filtern', clearFilter: 'Filter löschen', install: 'Installieren', exempt: 'Keine Versionsprüfung ({reason})',
     settings: 'Profil', compare: 'Profil anzeigen', views: 'Universum-Ansichten', every: 'Alle', state: 'Status', package: 'Paket', topics: 'Zweck',
     link: 'Gegenstück finden', linkHint: 'Eintrag auf einer Seite auswählen, um auf der anderen zum Gegenstück zu scrollen.',
@@ -155,6 +161,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     mayNotSuitPlatform: 'Möglicherweise nicht mit dieser Plattform kompatibel.',
   },
   es: {
+    ...bulkLabels.es,
     waiting: 'Por revisar', filter: 'Filtrar', clearFilter: 'Borrar filtros', install: 'Instalar', exempt: 'Sin comprobación de versiones ({reason})',
     settings: 'Perfil', compare: 'Mostrar perfil', views: 'Vistas de Universo', every: 'Todos', state: 'Estado', package: 'Paquete', topics: 'Finalidad',
     link: 'Localizar en ambos lados', linkHint: 'Seleccione un elemento en un lado para desplazar el otro hasta su equivalente.',
@@ -193,6 +200,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     mayNotSuitPlatform: 'Puede no ser compatible con esta plataforma.',
   },
   fr: {
+    ...bulkLabels.fr,
     waiting: 'À traiter', filter: 'Filtrer', clearFilter: 'Effacer les filtres', install: 'Installer', exempt: 'Versions non vérifiées ({reason})',
     settings: 'Profil', compare: 'Afficher le profil', views: 'Vues d’Univers', every: 'Toutes', state: 'État', package: 'Paquet', topics: 'Usage',
     link: 'Repérage croisé', linkHint: 'Sélectionnez un élément d’un côté pour faire défiler l’autre jusqu’à son équivalent.',
@@ -231,6 +239,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     mayNotSuitPlatform: 'Peut ne pas être compatible avec cette plateforme.',
   },
   pt: {
+    ...bulkLabels.pt,
     waiting: 'A resolver', filter: 'Filtrar', clearFilter: 'Limpar filtros', install: 'Instalar', exempt: 'Sem verificação de versões ({reason})',
     settings: 'Perfil', compare: 'Mostrar perfil', views: 'Visualizações do Universo', every: 'Todos', state: 'Estado', package: 'Pacote', topics: 'Finalidade',
     link: 'Localizar nos dois lados', linkHint: 'Selecione um item em um lado para rolar o outro até o correspondente.',
@@ -269,6 +278,7 @@ export const LABELS: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru
     mayNotSuitPlatform: 'Pode não ser compatível com esta plataforma.',
   },
   ru: {
+    ...bulkLabels.ru,
     waiting: 'Требуют решения', filter: 'Фильтр', clearFilter: 'Сбросить фильтры', install: 'Установить', exempt: 'Версии не проверяются ({reason})',
     settings: 'Профиль', compare: 'Показать профиль', views: 'Разделы «Вселенной»', every: 'Все', state: 'Состояние', package: 'Пакет', topics: 'Назначение',
     link: 'Взаимный переход', linkHint: 'Выберите пункт на одной стороне, и другая прокрутится к соответствующему.',

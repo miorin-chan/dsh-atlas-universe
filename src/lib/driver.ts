@@ -5,13 +5,19 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
 import semver from 'semver'
-import { members, protectedServices } from './catalog.js'
+import { members, protectedServices, visibleInUniverse } from './catalog.js'
 import { formatChangeFailure, formatManagementError } from '@miorin/dsh-plugin-manager-ui/diagnostic'
-import type { InstallOutcome, InstallSources, Member, Outcome, Skip } from './protocol.js'
+import type { BulkTarget, InstallOutcome, InstallSources, Member, Outcome, Skip } from './protocol.js'
 import { compatibility } from './registry.js'
 
 export interface Installed extends Member { fingerprint: string }
+export interface Removal extends BulkTarget { fingerprint: string; blocked: boolean; linked: boolean }
 export type DriverStepResult<T extends string> = { outcome: T; detail?: string }
+
+const profile = '@miorin/dsh-atlas-profile'
+const universe = '@miorin/dsh-atlas-universe'
+const atlas = '@miorin/dsh-atlas'
+const features = [...members].filter(name => name !== profile)
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('base64url')
@@ -196,6 +202,7 @@ export class DshDriver {
       const denied = bundle?.error?.code === 'incompatible-version' && status.compatibility === 'incompatible'
       const independent = bundle?.installed && bundle.availability === 'profile' && !bundle.official && !bundle.readOnlyReason
         && bundle.removable && !carrier && bundle.update === 'registry' && bundle.overrides.length === 0
+        && bundle.rows.every(row => visibleInUniverse(row.moduleName))
         && (bundle.error === undefined || denied) && source === `${name}@${dependencies[name]}`
         && switches && (switches !== '-' || denied) && status.compatibility !== 'unknown'
       const skip = via ? 'bundled' : protectedReason(name, source, enabled) ?? (independent ? undefined : 'unverified')
@@ -215,8 +222,8 @@ export class DshDriver {
 
   // listBundles can omit a disabled, unreadable or non-bundle dependency. Only
   // an absent dependency AND absent package directory permit a recovery install.
-  private async absent(name: string): Promise<boolean> {
-    if (Object.hasOwn(await this.dependencies(), name)) return false
+  private async absent(name: string, dependencies?: Record<string, unknown>): Promise<boolean> {
+    if (Object.hasOwn(dependencies ?? await this.dependencies(), name)) return false
     try {
       await lstat(join(this.profileDir, 'node_modules', name))
       return false
@@ -225,10 +232,90 @@ export class DshDriver {
   }
 
   async canInstall(name: string): Promise<boolean> {
-    if (!members.has(name)) return false
-    const [bundles, plugins] = await Promise.all([this.manager.listBundles(), this.manager.listPlugins()])
-    return !bundles.some(bundle => bundle.name === name || bundle.rows.some(row => row.moduleName === name))
-      && !plugins.some(plugin => plugin.moduleName === name) && await this.absent(name)
+    return (await this.installable([name])).has(name)
+  }
+
+  async installable(names: readonly string[]): Promise<ReadonlySet<string>> {
+    const candidates = new Set(names.filter(name => members.has(name)))
+    if (!candidates.size) return candidates
+    const [bundles, plugins, dependencies] = await Promise.all([
+      this.manager.listBundles(), this.manager.listPlugins(), this.dependencies(),
+    ])
+    // An incompatible Atlas carrier can have no declared rows in the native inventory.
+    if (Object.hasOwn(dependencies, atlas)) candidates.delete(profile)
+    for (const bundle of bundles) {
+      candidates.delete(bundle.name)
+      for (const row of bundle.rows) candidates.delete(row.moduleName)
+    }
+    for (const plugin of plugins) candidates.delete(plugin.moduleName)
+    await Promise.all([...candidates].map(async name => {
+      if (!await this.absent(name, dependencies)) candidates.delete(name)
+    }))
+    return candidates
+  }
+
+  /** Remove only the profile dependency that owns the reviewed package. A foreign
+   * carrier is never a proxy for removing the Atlas component it provides. */
+  async removals(): Promise<Removal[]> {
+    const [bundles, entries, dependencies] = await Promise.all([
+      this.manager.listBundles(), this.manager.listPlugins(), this.dependencies(),
+    ])
+    const byName = new Map(bundles.filter(bundle => bundle.installed).map(bundle => [bundle.name, bundle]))
+    const switches = new Map<string, boolean>(entries.map(entry => [entry.entryId, entry.enabled]))
+    const foreign = new Set<string>()
+    for (const bundle of bundles) {
+      if ((!bundle.installed && !bundle.enabled) || members.has(bundle.name) || bundle.name === atlas || bundle.name === universe) continue
+      for (const row of bundle.rows) foreign.add(row.moduleName)
+    }
+    // A disabled copy from a previous setup must go before the active owner.
+    const owners = byName.get(universe)?.enabled ? [atlas, universe] : [universe, atlas]
+    const present = [...features, profile, ...owners].filter(name => byName.has(name) || Object.hasOwn(dependencies, name) || foreign.has(name))
+    return Promise.all(present.map(async (name): Promise<Removal> => {
+      const bundle = byName.get(name)
+      const version = bundle?.version && semver.valid(bundle.version) ? bundle.version : ''
+      const management = name === profile || name === universe || name === atlas
+      // A dependency key alone can be an alias. Inspect the installed manifest
+      // without importing it, including when an incompatible bundle has no rows.
+      const manifest = bundle && await readObject(join(this.profileDir, 'node_modules', name, 'package.json')).catch(() => undefined)
+      const dependency = dependencies[name]
+      const linked = typeof dependency === 'string' && dependency.startsWith('link:')
+      const blocked = foreign.has(name) || !version || !bundle?.removable || bundle.official || !!bundle.readOnlyReason
+        || bundle.availability !== 'profile' || typeof dependency !== 'string'
+        || bundle.rows.some(row => !visibleInUniverse(row.moduleName))
+        || manifest?.name !== name || manifest.version !== version || !record(manifest.dsh) || !record(manifest.dsh.bundle)
+      // Only this dependency and its switches participate. Removing an earlier
+      // package may change the profile patch without altering this approval.
+      const rows = bundle?.rows.map(row => JSON.stringify([row.rowId, row.moduleName,
+        row.entryId ? switches.get(row.entryId) : null])).sort()
+      const fingerprint = digest(JSON.stringify([name, version, bundle?.source, dependency, bundle?.enabled, rows]))
+      return { name, version, fingerprint, blocked, linked, ...(management && { management: true }) }
+    }))
+  }
+
+  async remove(before: Removal, signal: AbortSignal): Promise<DriverStepResult<'done' | 'restart' | 'stale' | 'failed' | 'verify'>> {
+    const { name } = before
+    const remaining = await this.removals()
+    const current = remaining.find(item => item.name === name)
+    if (!current || current.blocked || before.blocked || current.fingerprint !== before.fingerprint
+      || current.version !== before.version || current.management !== before.management || signal.aborted) return { outcome: 'stale' }
+    // If a feature appeared while confirming this step, keep both management entries.
+    if (current.management && (remaining[0] !== current || remaining.some(item => item.blocked))) return { outcome: 'stale' }
+    const result = await this.manager.removeBundle(name)
+    const ok = accepted(result) && !result.error && result.stage === 'remove' && (!result.target || result.target === name)
+    const detail = !ok && formatChangeFailure(result)
+    // Removing the active manager disposes this plugin during the native call.
+    // No subsequent call through its context is valid in that case.
+    if (name !== universe && name !== atlas) {
+      const after = (await this.removals()).find(item => item.name === name)
+      // pnpm can leave a link: symlink behind. For these packages the native
+      // inventory and profile dependency are authoritative. Never delete the link or its source.
+      if (after || !ok || (!current.linked && !await this.absent(name))) {
+        const unchanged = after?.fingerprint === current.fingerprint
+        return { outcome: !ok && unchanged ? 'failed' : 'verify', ...(detail && { detail }) }
+      }
+    }
+    if (!ok) return { outcome: result.changed ? 'verify' : 'failed', ...(detail && { detail }) }
+    return { outcome: result.application === 'restart-required' ? 'restart' : 'done' }
   }
 
   async install(name: string, version: string, tag: string, sources: InstallSources, signal: AbortSignal): Promise<DriverStepResult<InstallOutcome>> {
