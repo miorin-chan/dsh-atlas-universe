@@ -41,16 +41,18 @@ const JUMPS = 35
  * Tell which section stands right below the tools once the list has moved under them.
  * A new `subject` starts at its first row instead of wherever the last one was left.
  */
-function usePlace(tools: RefObject<HTMLElement | null>, find: RefObject<HTMLElement | null>, subject: string) {
+function usePlace(tools: RefObject<HTMLElement | null>, find: RefObject<HTMLElement | null>, subject: string, destinations?: string) {
+  const searching = destinations !== undefined
   const [place, setPlace] = useState<{ under: boolean; index: number }>({ under: false, index: 0 })
   /** The last sections cannot reach the top. A jump there still counts, until the user scrolls on. */
   const jumped = useRef<number>(undefined)
   const parts = () => {
     const bar = tools.current, main = bar?.parentElement, body = bar?.closest('[data-plugin-body]')
     const list = main?.querySelector('.uv-view:not([hidden])')
-    return bar && body && list ? { bar, body, list, groups: [...list.querySelectorAll(':scope > .uv-group')] } : undefined
+    const selector = searching ? ':scope > .uv-group, [data-search-group]' : ':scope > .uv-group'
+    return bar && body && list ? { bar, body, list, groups: [...list.querySelectorAll(selector)] } : undefined
   }
-  const edge = (bar: Element) => bar.getBoundingClientRect().bottom + (bar.querySelector<HTMLElement>('.uv-places')?.offsetHeight ?? JUMPS)
+  const edge = (bar: Element) => bar.getBoundingClientRect().bottom + (searching ? 0 : bar.querySelector<HTMLElement>('.uv-places')?.offsetHeight ?? JUMPS)
   useLayoutEffect(() => {
     const bar = tools.current, page = bar?.closest<HTMLElement>('.dsh-universe'), body = bar?.closest('[data-plugin-body]')
     if (!bar || !page || !body) return
@@ -63,13 +65,15 @@ function usePlace(tools: RefObject<HTMLElement | null>, find: RefObject<HTMLElem
       setPlace(last => last.under === under && last.index === index ? last : { under, index })
     }
     const fit = () => {
-      // The views have their own line on a narrow page. It scrolls away, and the search box stays.
-      const lead = Math.max(0, (find.current?.offsetTop ?? GAP) - GAP)
+      // Keep the search destinations in reach even when the field wraps to its own line.
+      const lead = searching ? 0 : Math.max(0, (find.current?.offsetTop ?? GAP) - GAP)
       page.style.setProperty('--uv-lead', `${lead}px`)
       page.style.setProperty('--uv-tools', `${bar.offsetHeight - lead}px`)
       measure()
     }
     const moved = () => { jumped.current = undefined }
+    // A live inventory change can remove a whole group without changing the query.
+    jumped.current = undefined
     const observer = new ResizeObserver(fit)
     observer.observe(bar)
     fit()
@@ -80,12 +84,13 @@ function usePlace(tools: RefObject<HTMLElement | null>, find: RefObject<HTMLElem
       body.removeEventListener('scroll', measure)
       for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) body.removeEventListener(event, moved)
     }
-  }, [])
+  }, [destinations])
   const shown = useRef(subject)
   useLayoutEffect(() => {
     if (shown.current === subject) return
     shown.current = subject
     jumped.current = undefined
+    setPlace(last => last.index === 0 ? last : { ...last, index: 0 })
     const now = parts()
     if (!now) return
     const over = now.bar.getBoundingClientRect().bottom + GAP - now.list.getBoundingClientRect().top
@@ -97,7 +102,11 @@ function usePlace(tools: RefObject<HTMLElement | null>, find: RefObject<HTMLElem
     jumped.current = index
     setPlace({ under: true, index })
     const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    now.body.scrollBy({ top: group.getBoundingClientRect().top - edge(now.bar) - GAP, behavior: still ? 'instant' : 'smooth' })
+    // The map may still be above the bar. Aim for where the bar will stick after it scrolls away.
+    const bottom = searching
+      ? now.body.getBoundingClientRect().top + parseFloat(getComputedStyle(now.bar).top) + now.bar.offsetHeight
+      : edge(now.bar)
+    now.body.scrollBy({ top: group.getBoundingClientRect().top - bottom - GAP, behavior: still ? 'instant' : 'smooth' })
   }
   return { ...place, jump }
 }
@@ -121,7 +130,7 @@ export function Toolbar({
 }: {
   ctx: Context
   t: Text
-  views: readonly Choice[]; view: string; onView: (id: string) => void
+  views: readonly Choice[]; view: string | readonly string[]; onView: (id: string) => void
   query: string; onQuery: (value: string) => void; onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
   field: RefObject<HTMLInputElement | null>
   /** Offered by the search plugin. The first one shows everything. */
@@ -138,7 +147,8 @@ export function Toolbar({
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'topic' | 'surface'>('topic')
   const tools = useRef<HTMLDivElement>(null), find = useReturning()
-  const place = usePlace(tools, find, subject)
+  const destinations = typeof view === 'string' ? undefined : view
+  const place = usePlace(tools, find, subject, destinations?.join())
   const popRef = useRef<HTMLDivElement>(null)
   const clear = () => { onQuery(''); field.current?.focus() }
   const current = states?.find(item => item.id === state) ?? states?.[0]
@@ -236,9 +246,13 @@ export function Toolbar({
       </div>
     </div>
     <div className="uv-views" role="group" aria-label={t('views')}>
-      {views.map(({ id, label, count, urgent }) => <Button key={id} variant="ghost" size="sm" className="uv-choice" data-view={id}
-        aria-pressed={view === id} onClick={() => onView(id)}>
-        {urgent && <span className="uv-dot" aria-hidden="true" />}{label}{count !== undefined && <span className="uv-count">{count}</span>}</Button>)}
+      {views.map(({ id, label, count, urgent }) => {
+        const jump = id === 'waiting' || id === 'settings' ? undefined : destinations?.indexOf(id)
+        return <Button key={id} variant="ghost" size="sm" className="uv-choice" data-view={id}
+          aria-pressed={jump === undefined ? view === id : undefined} aria-current={jump === place.index ? 'location' : undefined}
+          disabled={jump === -1} onClick={() => jump === undefined ? onView(id) : place.jump(jump)}>
+          {urgent && <span className="uv-dot" aria-hidden="true" />}{label}{count !== undefined && <span className="uv-count">{count}</span>}</Button>
+      })}
     </div>
     {place.under && places && places.length > 1 && <Places label={t('topics')} places={places} index={place.index} jump={place.jump} />}
   </div>

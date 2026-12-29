@@ -5,14 +5,9 @@ import type { Text } from './labels.js'
 import { Group, type Unfolding } from './parts.js'
 
 export type Status = 'on' | 'off' | 'missing' | 'notInstalled' | 'unknown'
-export type SearchGroup = 'series' | 'official' | 'others'
+export const SEARCH_GROUPS = ['series', 'official', 'others'] as const
+export type SearchGroup = typeof SEARCH_GROUPS[number]
 export type Entry = DiscoveryEntry & { installed: boolean; status: Status; icon?: string }
-
-const GROUP_ORDER: Record<SearchGroup, readonly [SearchGroup, SearchGroup, SearchGroup]> = {
-  series: ['series', 'official', 'others'],
-  official: ['official', 'series', 'others'],
-  others: ['others', 'series', 'official'],
-}
 
 /** The page owns what was asked. A search only answers it. */
 export interface SearchRequest {
@@ -21,13 +16,13 @@ export interface SearchRequest {
   state?: string
   /** Limit the answer to series members of this category. */
   topic?: string
-  /** Which group the current view belongs to. Its results come first. */
-  lead: SearchGroup
   children: (answer: SearchAnswer) => ReactNode
 }
 export interface SearchAnswer {
   /** Present while a query or a status applies. It stands in for the list. */
   results?: ReactNode
+  /** Jump destinations in the order they appear in the results. */
+  groups?: readonly SearchGroup[]
   /** The first status shows everything. */
   states?: readonly { id: string; label: string }[]
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
@@ -54,7 +49,7 @@ export interface SearchExtension {
 }
 
 /** Search without the plugin: names and purposes only, over the offline catalog and the native list. */
-export function BasicSearch({ query, topic, lead, catalog, official, others, feedback, rows, open, t, children }: SearchRequest & {
+export function BasicSearch({ query, topic, catalog, official, others, feedback, rows, open, t, children }: SearchRequest & {
   catalog: readonly Entry[]; official: readonly Entry[]; others: readonly Entry[]
   /** Why the other plugins are not listed yet. */
   feedback: ReactNode
@@ -66,29 +61,19 @@ export function BasicSearch({ query, topic, lead, catalog, official, others, fee
     official: topic === undefined ? official.filter(entry => matches(entry, query)) : [],
     others: topic === undefined ? others.filter(entry => matches(entry, query)) : [],
   }
-  const order = GROUP_ORDER[lead]
-  const first = order.map(key => found[key][0]).find(Boolean)
-  const firstExternal = order.find(key => key !== 'series')
+  const groups = SEARCH_GROUPS.filter(key => found[key].length)
+  const first = groups.length ? found[groups[0]][0] : undefined
+  const pending = topic === undefined && feedback
   return children({
+    groups,
     onKeyDown(event) {
       if (event.key !== 'Enter' || !first) return
       event.preventDefault()
       open(first)
     },
-    results: !first && !(topic === undefined && feedback) ? <p className="uv-note" role="status">{t('noMatches')}</p>
-      : topic !== undefined ? <Group key="series" title={t('series')} count={found.series.length}>{rows(found.series)}</Group>
-      : <div className="uv-results-grid" data-uv-results-grid="">
-        {order.map(key => {
-          const items = found[key]
-          const pendingExternal = key !== 'series' && Boolean(feedback)
-          return <div key={key} className="uv-results-col" data-search-group={key}
-            data-empty={!items.length && !pendingExternal ? '' : undefined}>
-            <Group title={t(key)} count={pendingExternal ? undefined : items.length}>
-              {pendingExternal ? (key === firstExternal ? feedback : null)
-                : items.length ? rows(items) : <p className="uv-note">{t('noColumnMatches')}</p>}
-            </Group>
-          </div>
-        })}
-      </div>,
+    results: !first && !pending ? <p className="uv-note" role="status">{t('noMatches')}</p> : <>
+      {groups.map(key => <Group key={key} title={t(key)} count={found[key].length}>{rows(found[key])}</Group>)}
+      {pending}
+    </>,
   })
 }

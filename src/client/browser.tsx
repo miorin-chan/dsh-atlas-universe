@@ -21,7 +21,7 @@ import { Exceptions, groupOf, isNotable, pressing, waiting } from './members.js'
 import type { Panels } from './panels.js'
 import { Artwork, artwork, Card, Facts, Group, Message, Unfold, useSettled, type Unfolding } from './parts.js'
 import { ProfileSettings, type RenderFactory } from './profile.js'
-import { BasicSearch, type Entry, type SearchAnswer, type SearchExtension, type SearchGroup, type Status as PluginStatus } from './search.js'
+import { BasicSearch, SEARCH_GROUPS, type Entry, type SearchAnswer, type SearchExtension, type SearchGroup, type Status as PluginStatus } from './search.js'
 import { Status } from './status.js'
 import type { Destination } from './store.js'
 import { styles } from './styles.js'
@@ -41,9 +41,7 @@ const startOpenCodec: PreferenceCodec<boolean> = {
 const NOWHERE: readonly SurfaceId[] = []
 /** Each column stays comfortable for native cards and for the Profile form at this width. */
 const WIDE = 760
-/** Three search columns fit comfortably once the list area reaches this width. */
-const THREE_COLUMNS = 860
-type View = 'waiting' | 'series' | 'official' | 'others' | 'settings'
+type View = 'waiting' | SearchGroup | 'settings'
 const KNOWN_OFFICIAL: ReadonlySet<string> = new Set([...OPTIONAL_BUNDLES, ...ON_DEMAND_BUNDLES, ...CONNECTOR_BUNDLES])
 const isOfficialBundle = (bundle: Pick<BundleInfo, 'name' | 'official'>) => Boolean(bundle.official) || KNOWN_OFFICIAL.has(bundle.name)
 function officialRank(name: string): number {
@@ -252,7 +250,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   const count = waiting(snapshot)
   const maintaining = !!snapshot && !snapshot.install && (snapshot.phase === 'applying' || (snapshot.phase === 'checking' && chosen === 'waiting'))
   const views: View[] = [
-    ...count || maintaining || snapshot?.steps.length ? ['waiting' as const] : [], 'series', 'official', 'others',
+    ...count || maintaining || snapshot?.steps.length ? ['waiting' as const] : [], ...SEARCH_GROUPS,
     // Profile has its own column on a wide page and becomes one more view on a narrow one.
     ...!wide && profile ? ['settings' as const] : [],
   ]
@@ -429,7 +427,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   const incompatibleGroups = [...incompatibleBuckets.entries()]
     .map(([key, { platforms, entries }]) => ({ key, platforms, entries }))
     .sort((a, b) => orderOf(a.platforms).localeCompare(orderOf(b.platforms)))
-  function page({ results, states, onKeyDown, control }: SearchAnswer) {
+  function page({ results, groups: destinations = [], states, onKeyDown, control }: SearchAnswer) {
     const answering = results !== undefined
     // Only the number of open decisions is worth a place here. Hit counts would push the field around while typing.
     const choices: Record<View, Omit<Choice, 'id'>> = {
@@ -438,7 +436,7 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     }
     return <>
       <Toolbar ctx={ctx} t={t} field={field} query={query} onQuery={value => update({ query: value })} onKeyDown={onKeyDown}
-        views={views.map(id => ({ id, ...choices[id] }))} view={answering ? lead : view} onView={id => show(id as View)}
+        views={views.map(id => ({ id, ...choices[id] }))} view={answering ? destinations : view} onView={id => show(id as View)}
         states={states} state={state} onState={value => { store.closeDestination(); update({ state: value }) }}
         topics={topics} topic={topic} onTopic={value => {
           // Rows that come back later must not answer an earlier jump again.
@@ -459,11 +457,10 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
     </>
   }
   const pointing = { onPointerOver: pointAt, onPointerLeave: () => pointer.point(NOWHERE) }
-  const lead: SearchGroup = view === 'official' || view === 'others' ? view : 'series'
   const filteredCatalog = useMemo(() => surface ? catalog.filter(e => e.surfaces.includes(surface)) : catalog, [catalog, surface])
   const enhanced = useMemo<readonly Entry[]>(() => [...filteredCatalog, ...(!surface ? [{ name: self, title: t('title'), description: t('maintenance'),
     status: 'on' as const, installed: true, category: t('series'), surfaces: ['pages' as const], keywords: [], icon: artwork(self) }] : [])], [filteredCatalog, surface, t])
-  const request = { query, state, topic: category, lead, catalog: enhanced, children: page } as const
+  const request = { query, state, topic: category, catalog: enhanced, children: page } as const
   return search
     ? <search.Engine {...request} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
       packageTag={name => packageTag(name, locale)} workflowBadge={(name, title) => workflowBadge(name, title, locale)}
@@ -515,8 +512,7 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   // A member that came with another plugin has no native page of its own. Its switch is on that plugin's page.
   const props: BrowserProps = { ...rest, openPackage: name => openNative(snapshot?.members.find(m => m.name === name)?.via ?? name) }
   const root = useRef<HTMLDivElement>(null)
-  const width = useWidth(root)
-  const wide = width >= WIDE
+  const wide = useWidth(root) >= WIDE
   const [asked, ask] = useState(false)
   const [startPref] = useState(() => createPreferenceField({
     key: START_KEY,
@@ -560,7 +556,6 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const sliding = useSlide(root, beside, compare)
   // The column stays until the list has taken its place.
   const split = beside && (compare || settled || sliding)
-  const wideResults = (split ? width / 2 - 16 : width) >= THREE_COLUMNS
   // Both sides have to be there. The mode ends with either of them.
   const linkable = beside && compare && !!follow
   const linked = linkable && link
@@ -577,7 +572,7 @@ export function Browser({ openPackage: openNative, ...rest }: BrowserProps) {
   const held = split && note.current !== undefined
   const shared = { ...props, about }
   const back = destination?.back
-  return <div className="dsh-universe" ref={root} data-wide={wide ? '' : undefined} data-wide-results={wideResults ? '' : undefined} data-compare={compare ? '' : undefined} data-beside={split ? '' : undefined} data-linked={held ? '' : undefined}>
+  return <div className="dsh-universe" ref={root} data-wide={wide ? '' : undefined} data-compare={compare ? '' : undefined} data-beside={split ? '' : undefined} data-linked={held ? '' : undefined}>
     <style>{styles}</style>
     <Status store={store} t={t} locale={locale} canApply={canApply} title={detail ? undefined : t('title')}
       check={() => { ask(true); void store.request({ action: 'check' }) }} running={running && <Running entry={running} props={props} />}

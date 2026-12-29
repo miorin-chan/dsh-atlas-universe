@@ -22,9 +22,11 @@ Click an installed plugin to unfold its settings below the row, and again to fol
 Several can stay open at once. Click a missing one for its description, or **Install** at the end of its row.
 **Official DSH plugins** lists official bundles and connectors, and **Other plugins** lists everything else;
 both also unfold the version, source and bundled documentation.
-On a wide list, search results split into three columns (**Modular Improvement Plan**,
-**Official DSH plugins** and **Other plugins**), with the current view's column first.
-Atlas version checks exclude these plugins.
+Atlas version checks exclude official and other plugins.
+Search results appear in a single list grouped by **Modular Improvement Plan**,
+**Official DSH plugins** and **Other plugins**.
+Click a view button next to the search field to jump to its group.
+Buttons for groups with no matches are disabled.
 To uninstall a plugin or manage its components, choose **View plugin details** at the end of the unfolded part.
 
 The pinwheel marks plugins whose default settings significantly change what happens during everyday tasks.
