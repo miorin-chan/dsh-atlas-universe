@@ -1493,3 +1493,149 @@ test('the map narrows the series to one place, together with the filter and the 
   await ui.show('others')
   assert.equal(text(filter()), '筛选')
 })
+
+test('Mod+F and slash focus and select the search field without hijacking text inputs or dialogs', async context => {
+  const prevAdd = Object.getOwnPropertyDescriptor(globalThis.document, 'addEventListener')
+  const prevRemove = Object.getOwnPropertyDescriptor(globalThis.document, 'removeEventListener')
+  const prevQuery = Object.getOwnPropertyDescriptor(globalThis.document, 'querySelector')
+  const listeners = new Map()
+  let modal = null
+  Object.defineProperty(globalThis.document, 'addEventListener', {
+    configurable: true, writable: true,
+    value(type, fn) {
+      const set = listeners.get(type) ?? new Set()
+      set.add(fn)
+      listeners.set(type, set)
+    },
+  })
+  Object.defineProperty(globalThis.document, 'removeEventListener', {
+    configurable: true, writable: true,
+    value(type, fn) { listeners.get(type)?.delete(fn) },
+  })
+  Object.defineProperty(globalThis.document, 'querySelector', {
+    configurable: true, writable: true,
+    value: () => modal,
+  })
+  context.after(() => {
+    for (const [key, desc] of [['addEventListener', prevAdd], ['removeEventListener', prevRemove], ['querySelector', prevQuery]]) {
+      if (desc) Object.defineProperty(globalThis.document, key, desc)
+      else delete globalThis.document[key]
+    }
+  })
+
+  const keydown = async (override = {}) => {
+    let prevented = false
+    const event = {
+      key: '/',
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      defaultPrevented: false,
+      isComposing: false,
+      keyCode: 0,
+      target: { tagName: 'BUTTON' },
+      preventDefault() { prevented = true; event.defaultPrevented = true },
+      getModifierState: () => false,
+      ...override,
+    }
+    await act(async () => {
+      for (const fn of [...(listeners.get('keydown') ?? [])]) fn(event)
+    })
+    return prevented
+  }
+
+  let focused = 0, selected = 0, rects = [{}], hiddenParent = null
+  const inputNode = {
+    disabled: false,
+    focus() { focused++ },
+    select() { selected++ },
+    getClientRects: () => rects,
+    closest: () => hiddenParent,
+  }
+  const reset = () => { focused = 0; selected = 0 }
+  const node = element => element.props.type === 'search' ? inputNode : null
+
+  onDevice(context, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36')
+  const mac = mount(context, { ...base, members: [row(draft)] })
+  await mac.render('plugins.tab', undefined, { node })
+  assert.equal(mac.all('input').find(item => item.props.type === 'search').props['aria-keyshortcuts'], 'Meta+F /')
+
+  // Valid `/` triggers, including checkbox target and shifted slash, also close an open filter menu.
+  await act(async () => { mac.all('button').find(n => n.props['aria-haspopup'] === 'menu').props.onClick() })
+  assert.equal(mac.all('div').filter(n => n.props['data-uv-filter-popover'] !== undefined).length, 1)
+  assert.equal(await keydown({ key: '/', target: { tagName: 'BUTTON' } }), true)
+  assert.deepEqual([focused, selected], [1, 1])
+  assert.equal(mac.all('div').filter(n => n.props['data-uv-filter-popover'] !== undefined).length, 0)
+  reset()
+  assert.equal(await keydown({ key: '/', target: { tagName: 'INPUT', type: 'checkbox' } }), true)
+  assert.deepEqual([focused, selected], [1, 1])
+  reset()
+  assert.equal(await keydown({ key: '/', shiftKey: true, target: { tagName: 'BUTTON' } }), true)
+  assert.deepEqual([focused, selected], [1, 1])
+
+  // Valid Mod+F triggers on macOS: Cmd+f/Cmd+F everywhere, Ctrl+f when not editing text.
+  for (const override of [
+    { key: 'f', metaKey: true, target: { tagName: 'BUTTON' } },
+    { key: 'F', metaKey: true, target: { tagName: 'INPUT', type: 'text' } },
+    { key: 'f', ctrlKey: true, target: { tagName: 'BUTTON' } },
+  ]) {
+    reset()
+    assert.equal(await keydown(override), true, JSON.stringify(override))
+    assert.deepEqual([focused, selected], [1, 1])
+  }
+
+  // Rejected on macOS: `/` inside editable controls, Emacs Ctrl+F inside text input, modified chords, IME, prevented, modal, hidden.
+  for (const override of [
+    { key: '/', target: { tagName: 'INPUT', type: 'text' } },
+    { key: '/', target: { tagName: 'INPUT', type: 'search' } },
+    { key: '/', target: { tagName: 'TEXTAREA' } },
+    { key: '/', target: { tagName: 'SELECT' } },
+    { key: '/', target: { tagName: 'DIV', isContentEditable: true } },
+    { key: 'f', ctrlKey: true, target: { tagName: 'INPUT', type: 'text' } },
+    { key: 'f', metaKey: true, shiftKey: true },
+    { key: 'f', ctrlKey: true, altKey: true },
+    { key: 'f', metaKey: true, ctrlKey: true },
+    { key: '/', ctrlKey: true },
+    { key: '/', altKey: true },
+    { key: '?', shiftKey: true },
+    { key: '/', isComposing: true },
+    { key: 'f', metaKey: true, keyCode: 229 },
+    { key: '/', defaultPrevented: true },
+  ]) {
+    reset()
+    assert.equal(await keydown(override), false, JSON.stringify(override))
+    assert.deepEqual([focused, selected], [0, 0])
+  }
+
+  modal = {}
+  reset()
+  assert.equal(await keydown({ key: 'f', metaKey: true }), false)
+  assert.deepEqual([focused, selected], [0, 0])
+  modal = null
+
+  rects = []
+  reset()
+  assert.equal(await keydown({ key: '/' }), false)
+  assert.deepEqual([focused, selected], [0, 0])
+  rects = [{}]
+
+  hiddenParent = {}
+  reset()
+  assert.equal(await keydown({ key: 'f', metaKey: true }), false)
+  assert.deepEqual([focused, selected], [0, 0])
+  hiddenParent = null
+
+  await mac.dispose()
+  assert.equal(listeners.get('keydown')?.size ?? 0, 0, 'listener is removed on dispose')
+
+  onDevice(context, 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36')
+  const linux = mount(context, { ...base, members: [row(draft)] })
+  await linux.render('plugins.tab', undefined, { node })
+  assert.equal(linux.all('input').find(item => item.props.type === 'search').props['aria-keyshortcuts'], 'Control+F /')
+  reset()
+  assert.equal(await keydown({ key: 'f', ctrlKey: true, target: { tagName: 'INPUT', type: 'text' } }), true)
+  assert.deepEqual([focused, selected], [1, 1])
+  await linux.dispose()
+  assert.equal(listeners.get('keydown')?.size ?? 0, 0)
+})

@@ -1,9 +1,27 @@
 import {
   Button, IconChevronDownOutlineRegular, IconCloseFillRegular, IconSearchOutlineRegular, Input,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { isApplePlatform, isComposingEvent, isExclusiveModifier, isPrimaryModifier } from '@miorin/dsh-client-micro-ui/keyboard'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { SurfaceId } from '../lib/surfaces.js'
 import type { Text } from './labels.js'
+
+const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'])
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  const el = (target ?? (typeof document !== 'undefined' ? document.activeElement : null)) as {
+    tagName?: string; type?: string; disabled?: boolean; isContentEditable?: boolean
+    closest?: (selector: string) => unknown
+  } | null
+  if (!el) return false
+  if (el.isContentEditable === true || (typeof el.closest === 'function' && el.closest('[contenteditable]:not([contenteditable="false"])') !== null)) {
+    return true
+  }
+  const tag = el.tagName?.toUpperCase()
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return !el.disabled
+  if (tag === 'INPUT') return !el.disabled && !NON_TEXT_INPUTS.has((el.type ?? 'text').toLowerCase())
+  return false
+}
 
 export interface Choice { id: string; label: string; count?: number; urgent?: boolean }
 
@@ -155,6 +173,32 @@ export function Toolbar({
     return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey) }
   }, [open])
 
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || isComposingEvent(event)) return
+      const input = field.current as (HTMLInputElement & {
+        closest?: (selector: string) => unknown
+        getClientRects?: () => { length: number }
+      }) | null
+      if (!input || input.disabled) return
+      if (typeof input.closest === 'function' && input.closest('[hidden], [inert]') !== null) return
+      if (typeof input.getClientRects === 'function' && input.getClientRects().length === 0) return
+      if (typeof document.querySelector === 'function' && document.querySelector('[aria-modal="true"], dialog[open], [role="dialog"]') !== null) return
+      const editable = isEditableTarget(event.target)
+      const key = typeof event.key === 'string' ? event.key : ''
+      const modF = key.toLowerCase() === 'f' && (editable ? isPrimaryModifier(event) : isExclusiveModifier(event))
+      const slash = !editable && key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.getModifierState?.('AltGraph')
+      if (!modF && !slash) return
+      event.preventDefault()
+      setOpen(false)
+      input.focus()
+      input.select?.()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [field])
+
   const clearAll = () => { setOpen(false); onState(undefined); onTopic(undefined); onSurface(undefined) }
 
   return <div className="uv-tools" ref={tools} data-under={place.under ? '' : undefined}>
@@ -162,9 +206,10 @@ export function Toolbar({
     <div className="uv-find" ref={find}>
       <div className="uv-search" role="search">
         <Input ref={field} type="search" autoComplete="off" spellCheck={false} placeholder={t('search')} aria-label={t('search')}
+          aria-keyshortcuts={isApplePlatform() ? 'Meta+F /' : 'Control+F /'}
           className="uv-input" icon={<IconSearchOutlineRegular size={14} />}
           value={query} onChange={event => onQuery(event.currentTarget.value)} onKeyDown={event => {
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return
+            if (isComposingEvent(event)) return
             if (event.key === 'Escape' && query) {
               event.preventDefault()
               event.stopPropagation()
