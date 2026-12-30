@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9 — 2026-12-30
 
 - Group the five phone features under Mobile utilities and the three plugin page features under Plugin page tools.
   Keep both bundles discoverable at their components’ locations.
