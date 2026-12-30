@@ -60,7 +60,7 @@ test('workflow notices follow exact package names independently of version manag
   assert.equal(workflowId(fbcc), 'file-based-context-continuation')
   assert.equal(workflowId('@miorin/dsh-subtle-sidebar'), 'subtle-sidebar')
   for (const name of ['@other/dsh-subtle-sidebar', '@miorin/dsh-constructor', `${fbcc}@latest`,
-    '@miorin/dsh-compact-topbar', '@miorin/dsh-sidebar-shortcut-swap', '@miorin/dsh-workspace-default-preset']) {
+    '@miorin/dsh-compact-topbar', '@miorin/dsh-shortcut-swap', '@miorin/dsh-workspace-default-preset']) {
     assert.equal(workflowId(name), undefined)
   }
   assert.deepEqual(Object.keys(workflowText).sort(), workflowIds)

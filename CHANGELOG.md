@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.10 — 2026-12-30
+
+- List Swap shortcuts under its new package name `@miorin/dsh-shortcut-swap`.
+
 ## 0.1.9 — 2026-12-30
 
 - Group the five phone features under Mobile utilities and the three plugin page features under Plugin page tools.

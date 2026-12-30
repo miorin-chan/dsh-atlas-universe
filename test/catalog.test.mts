@@ -4,7 +4,7 @@ import { members, protectedServices } from '../lib/catalog.js'
 
 test('catalog admits Profile by exact identity and leaves the independent recovery tool out', () => {
   for (const id of ['atlas-profile', 'compact-topbar', 'file-based-context-continuation', 'relative-turn-time', 'session-fade',
-    'sidebar-shortcut-swap', 'session-draft', 'session-last-interaction', 'mobile-utilities', 'plugin-utilities']) {
+    'shortcut-swap', 'session-draft', 'session-last-interaction', 'mobile-utilities', 'plugin-utilities']) {
     assert.ok(members.has(`@miorin/dsh-${id}`), id)
   }
   for (const name of ['@miorin/dsh-atlas-dev', '@miorin/dsh-atlas-unknown', '@miorin/dsh-atlas-universe', '@miorin/dsh-global-overlay',

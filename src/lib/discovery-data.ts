@@ -504,6 +504,16 @@ export const metadata = {
     pt: ["Espaço de trabalho sob o título da sessão","Mostra o espaço de trabalho e a hora abaixo de cada título quando a barra lateral agrupa as sessões em uma única lista."],
     ru: ["Рабочая область под заголовком сеанса","Показывает рабочую область и время под каждым заголовком, когда сеансы на боковой панели собраны в один список."],
   },
+  "shortcut-swap": {
+    en: ["Swap shortcuts","Swap the current shortcuts of two commands with one click. Save pairs here, then swap them here or in Settings > General."],
+    zh: ["交换快捷键","一键互换两条命令当前的快捷键。在本页添加多组配对，之后可在这里或「设置 > 通用设置」中逐组交换。"],
+    ja: ["ショートカットの入れ替え","2つのコマンドのショートカットをワンクリックで入れ替えます。このページで複数のペアを登録し、ここまたは「設定 > 一般」で交換できます。"],
+    de: ["Tastenkürzel tauschen","Tauschen Sie die aktuellen Tastenkürzel zweier Befehle mit einem Klick. Speichern Sie hier Paare und tauschen Sie die Kürzel hier oder unter „Einstellungen > Allgemein“."],
+    es: ["Intercambiar atajos","Intercambie los atajos actuales de dos comandos con un clic. Guarde pares aquí e intercambie los atajos aquí o en Configuración > General."],
+    fr: ["Échanger les raccourcis","Échangez les raccourcis actuels de deux commandes en un clic. Enregistrez des paires ici et échangez les raccourcis ici ou dans Paramètres > Général."],
+    pt: ["Trocar atalhos","Troque os atalhos atuais de dois comandos com um clique. Salve os pares aqui e troque os atalhos nesta página ou em Configurações > Geral."],
+    ru: ["Обмен сочетаниями клавиш","Меняйте местами текущие сочетания клавиш двух команд одним нажатием. Сохраняйте пары здесь и меняйте сочетания на этой странице или в разделе «Настройки > Общие»."],
+  },
   "sidebar-brand": {
     en: ["Sidebar brand","Replace the logo at the top of the sidebar with your own image, or hide it. The sidebar button stays."],
     zh: ["侧栏品牌","把侧栏顶部的品牌标识换成自己的图片，或直接隐藏。侧栏开关不受影响。"],
@@ -513,16 +523,6 @@ export const metadata = {
     fr: ["Marque de la barre latérale","Remplacez le logo en haut de la barre latérale par votre image, ou masquez-le. Le bouton de la barre latérale reste en place."],
     pt: ["Marca da barra lateral","Substitua o logotipo no topo da barra lateral pela sua imagem ou oculte-o. O botão da barra lateral continua no lugar."],
     ru: ["Бренд боковой панели","Замените логотип вверху боковой панели своим изображением или скройте его. Кнопка боковой панели остаётся."],
-  },
-  "sidebar-shortcut-swap": {
-    en: ["Swap shortcuts","Swap the current shortcuts of two commands with one click. Save pairs here, then swap them here or in Settings > General."],
-    zh: ["交换快捷键","一键互换两条命令当前的快捷键。在本页添加多组配对，之后可在这里或「设置 > 通用设置」中逐组交换。"],
-    ja: ["ショートカットの入れ替え","2つのコマンドのショートカットをワンクリックで入れ替えます。このページで複数のペアを登録し、ここまたは「設定 > 一般」で交換できます。"],
-    de: ["Tastenkürzel tauschen","Tauschen Sie die aktuellen Tastenkürzel zweier Befehle mit einem Klick. Speichern Sie hier Paare und tauschen Sie die Kürzel hier oder unter „Einstellungen > Allgemein“."],
-    es: ["Intercambiar atajos","Intercambie los atajos actuales de dos comandos con un clic. Guarde pares aquí e intercambie los atajos aquí o en Configuración > General."],
-    fr: ["Échanger les raccourcis","Échangez les raccourcis actuels de deux commandes en un clic. Enregistrez des paires ici et échangez les raccourcis ici ou dans Paramètres > Général."],
-    pt: ["Trocar atalhos","Troque os atalhos atuais de dois comandos com um clique. Salve os pares aqui e troque os atalhos nesta página ou em Configurações > Geral."],
-    ru: ["Обмен сочетаниями клавиш","Меняйте местами текущие сочетания клавиш двух команд одним нажатием. Сохраняйте пары здесь и меняйте сочетания на этой странице или в разделе «Настройки > Общие»."],
   },
   "sideby-note": {
     en: ["Sideby Note","Jot down ideas while the agent works. Save notes by workspace and view them all in one place."],
