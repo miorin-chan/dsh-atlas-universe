@@ -31,9 +31,11 @@ node tools/dsh-release/cli.mts catalog --check
 - 只为一部分设备设计的插件用 `flags.platforms` 列出适用平台，显示[平台图标](../DESIGN.md#平台图标)。
   可选 `mobile`、`macos`、`windows`、`linux`，按这个顺序写且不重复。
   适用于所有平台时不写。只写 `mobile` 的插件要在自己的客户端入口判断设备，不是手机就不注册任何内容。
-  判断方法照抄[侧滑返回的 `phone.ts`](../../dsh-mobile-swipe-back/src/client/phone.ts)，
-  与[万物的 `isPhone`](../src/lib/platform.ts) 和配置插件的
-  [`devicePlatform`](../../dsh-atlas-profile/src/lib/platform.ts) 一致，修改时要同步各手机插件和这两处。
+  复用[共享设备判断](../../../packages/dsh-client-micro-ui/src/device.ts)中的 `isPhone`，
+  与万物和配置使用的 `devicePlatform` 保持一致。
+
+万物只读取包级标志。移动端工具默认关闭的两项输入框功能各自在设置项中声明 `flags.workflowImpact`，
+配置按项显示须知，万物只为整个包显示移动端图标。
 
 撤下标志时删除对应的键，保留原设置项和偏好。
 增删标志或修改译文后都要重新生成目录。设置声明仍随插件打包。

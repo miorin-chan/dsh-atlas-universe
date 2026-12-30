@@ -66,7 +66,7 @@ test('bulk installation considers only missing unflagged members and preserves d
   assert.deepEqual(review.targets, [draft, history].map(name => ({ name, version: '1.2.0' })))
   assert.equal(review.targets.length + review.skipped.length, members.size)
   const reasons = new Map(review.skipped.map(row => [row.name, row.reason]))
-  assert.deepEqual([flagged, pkg('mobile-full-sidebar'), profile, repair, broken].map(name => reasons.get(name)),
+  assert.deepEqual([flagged, pkg('mobile-utilities'), profile, repair, broken].map(name => reasons.get(name)),
     ['flagged', 'flagged', 'installed', 'recovery', 'registryError'])
   assert.equal((await host.handle(confirm(review, true))).error, 'invalid')
   assert.deepEqual(writes, [])

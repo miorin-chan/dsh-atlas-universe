@@ -42,6 +42,7 @@ const load = () => loadClientBundle(new URL('../client.js', import.meta.url), {
 const shared = load()
 const history = '@miorin/dsh-session-title-history'
 const draft = '@miorin/dsh-session-draft'
+const mobile = '@miorin/dsh-mobile-utilities'
 const row = (name, extra = {}) => ({ name, title: { en: name, zh: name }, source: 'npm', version: '1.0.0', enabled: true, compatibility: 'compatible', ...extra })
 const base = {
   runtime: '0.3.0-rc.4', phase: 'idle', steps: [], members: [
@@ -295,14 +296,14 @@ test('removed behavior tree packages are no longer shown as experimental catalog
 test('platforms are named icons in rows, and words in native details and the install preview', async context => {
   let tree
   context.after(() => act(async () => tree?.unmount()))
-  const swipe = '@miorin/dsh-mobile-swipe-back', desktop = '@miorin/dsh-desktop-input', projection = '@miorin/dsh-macos-window-projection'
-  const ui = mount(context, { ...base, members: [row(swipe), row(draft)] })
+  const desktop = '@miorin/dsh-desktop-input', projection = '@miorin/dsh-macos-window-projection'
+  const ui = mount(context, { ...base, members: [row(mobile), row(draft)] })
   await ui.render()
   await ui.click('移动端')
   const icons = () => new Map(ui.cards().flatMap(card => card.findAll(node => node.type === 'span' && node.props['data-platforms'])
     .map(node => [card.props['data-package'], node])))
-  assert.equal(icons().get(swipe).props['aria-label'], '面向平台：移动端')
-  assert.equal(text(icons().get(swipe)), '', 'the words stay in the name and the tooltip')
+  assert.equal(icons().get(mobile).props['aria-label'], '面向平台：移动端')
+  assert.equal(text(icons().get(mobile)), '', 'the words stay in the name and the tooltip')
   assert.equal(icons().get(desktop).props['aria-label'], '面向平台：macOS、Windows、Linux')
   assert.equal(icons().get(desktop).findAllByType('svg').length, 3)
   assert.ok(!icons().has(draft))
@@ -319,7 +320,7 @@ test('platforms are named icons in rows, and words in native details and the ins
 
   const Detail = ui.slots.get('plugins.detail.badge').component
   await act(async () => { tree = create(h('section', {},
-    h(Detail, { subject: { kind: 'bundle', pkg: { name: desktop } } }), ui.api.workflowBadge(swipe, 'Swipe'))) })
+    h(Detail, { subject: { kind: 'bundle', pkg: { name: desktop } } }), ui.api.workflowBadge(mobile, 'Mobile utilities'))) })
   await act(async () => { await settle() })
   assert.deepEqual(tags(tree.root).filter(label => label !== '须知'), ['macOS', 'Windows', 'Linux'], 'a row elsewhere, such as in Profile, keeps the icon alone')
   assert.equal(tree.root.findAll(node => node.type === 'span' && node.props['data-platforms']).length, 1)
@@ -1476,36 +1477,34 @@ test('the map folds from the heading, stays folded, and is missing from the deta
 
 test('incompatible platform plugins appear unfolded under a warning section grouped by platform', async context => {
   withBrowser(context)
-  const ids = ['mobile-swipe-back', 'mobile-composer-collapse', 'mobile-composer-focus', 'mobile-full-sidebar', 'ios-top-clearance'].map(id => `@miorin/dsh-${id}`)
   const macIds = ['@miorin/dsh-close-shortcuts', '@miorin/dsh-macos-window-projection']
   const desktopId = '@miorin/dsh-desktop-input'
-  const [swipe, collapse] = ids
   onDevice(context, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
-  const ui = mount(context, { ...base, members: [row(draft), row(swipe)] })
+  const ui = mount(context, { ...base, members: [row(draft), row(mobile)] })
   await ui.render()
   const section = () => ui.all('section').find(node => node.props['data-uv-incompatible'] !== undefined)
   assert.ok(section(), 'incompatible section rendered at the bottom')
   assert.match(text(section()), /可能不兼容于此平台。/)
   const groupTitles = () => section().findAllByProps({ className: 'uv-group' }).map(node => text(node.findByType('h3')))
-  assert.deepEqual(groupTitles(), ['移动端已装 1 / 5'])
+  assert.deepEqual(groupTitles(), ['移动端已装 1 / 1'])
   const unfolded = () => ui.button('移动端').props['aria-expanded']
   assert.equal(unfolded(), true, 'unfolded by default')
   const inMain = () => ui.all('section').filter(node => node.props.className === 'uv-group' && !section().findAllByProps({ className: 'uv-group' }).includes(node))
     .flatMap(node => node.findAll(item => typeof item.type === 'string' && item.props['data-package']).map(item => item.props['data-package']))
   assert.ok(inMain().includes(desktopId) && macIds.every(id => inMain().includes(id)), 'matching Mac/desktop plugins stay in purpose groups')
-  assert.ok(!inMain().some(name => ids.includes(name)), 'phone plugins leave purpose groups on Mac')
-  assert.ok(ui.names().includes(swipe))
+  assert.ok(!inMain().includes(mobile), 'phone plugins leave purpose groups on Mac')
+  assert.ok(ui.names().includes(mobile))
   await ui.click('移动端')
   assert.equal(unfolded(), false)
   await ui.click('移动端')
   assert.equal(unfolded(), true)
 
-  await search(ui, '点按输入框')
-  assert.deepEqual(ui.names(), ['@miorin/dsh-mobile-composer-focus'], 'a search still finds them')
+  await search(ui, '侧滑返回')
+  assert.deepEqual(ui.names(), [mobile], 'a component title still finds its bundle')
   await search(ui, '')
   await ui.click('移动端')
   assert.equal(unfolded(), false)
-  await act(async () => { ui.api.open(collapse) })
+  await act(async () => { ui.api.open(mobile) })
   assert.equal(unfolded(), true, 'a link to one opens the group')
   await ui.unmount()
 
@@ -1526,7 +1525,7 @@ test('asking for the mobile place opens the group of phone plugins', async conte
   await act(async () => { ui.all('button').find(node => node.props['aria-haspopup'] === 'menu').props.onClick() })
   await act(async () => { ui.all('button').find(node => node.props['data-uv-filter-tab'] === 'surface').props.onClick() })
   await act(async () => { ui.all('button').find(node => node.props['data-uv-surface'] === 'mobile').props.onClick() })
-  assert.deepEqual(ui.names().sort(), ['compact-topbar', 'ios-top-clearance', 'mobile-full-sidebar', 'mobile-swipe-back'].map(id => `@miorin/dsh-${id}`))
+  assert.deepEqual(ui.names().sort(), ['@miorin/dsh-compact-topbar', mobile])
 })
 
 test('the map narrows the series to one place, together with the filter and the cards', async context => {
@@ -1572,13 +1571,14 @@ test('the map narrows the series to one place, together with the filter and the 
   assert.equal(ui.names().length, catalog.size, 'the second click shows everything again')
   await act(async () => region('composer').props.onClick())
   assert.equal(text(label(rewind)), '输入框')
+  assert.equal(text(label(mobile)), '输入框')
 
   // The filter also has the places that a map cannot show. They mean nothing to other plugins.
   await act(async () => filter().props.onClick())
   await act(async () => ui.all('button').find(n => n.props['data-uv-filter-tab'] === 'surface').props.onClick())
   assert.equal(ui.all('button').filter(n => n.props['data-uv-surface']).length, 9)
   await act(async () => ui.all('button').find(n => n.props['data-uv-surface'] === 'mobile').props.onClick())
-  assert.equal(ui.names().length, 4)
+  assert.equal(text(label(mobile)), '手机', 'changing the filter replaces the composer location')
   await ui.show('others')
   assert.equal(text(filter()), '筛选')
 })

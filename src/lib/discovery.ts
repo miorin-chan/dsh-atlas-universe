@@ -87,8 +87,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Atajos y gestos', fr: 'Raccourcis et gestes', pt: 'Atalhos e gestos', ru: 'Сочетания клавиш и жесты',
     },
     ids: [
-      'close-shortcuts', 'sidebar-shortcut-swap', 'quiet-context-menu', 'mobile-swipe-back', 'mobile-composer-collapse',
-      'mobile-composer-focus', 'mobile-full-sidebar', 'ios-top-clearance',
+      'close-shortcuts', 'sidebar-shortcut-swap', 'quiet-context-menu', 'mobile-utilities',
     ],
   },
   {
@@ -97,7 +96,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Modelos y agentes', fr: 'Modèles et agents', pt: 'Modelos e agentes', ru: 'Модели и агенты',
     },
     ids: [
-      'model-presets', 'agent-preset-switch', 'workspace-default-preset', 'acp-agents', 'byo-service-hosts',
+      'model-presets', 'workspace-default-preset', 'acp-agents', 'byo-service-hosts',
     ],
   },
   {
@@ -106,8 +105,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       es: 'Gestión de plugins', fr: 'Gestion des extensions', pt: 'Gestão de plugins', ru: 'Управление плагинами',
     },
     ids: [
-      'atlas-profile', 'plugin-search', 'plugin-entry', 'plugin-panel-toggle', 'plugin-tab-order',
-      'plugin-security-audit',
+      'atlas-profile', 'plugin-search', 'plugin-utilities', 'plugin-security-audit',
     ],
   },
 ]

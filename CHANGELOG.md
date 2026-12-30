@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Group the five phone features under Mobile utilities and the three plugin page features under Plugin page tools.
+  Keep both bundles discoverable at their components’ locations.
+- Remove Agent preset switch from the catalog.
+- Show Workspace commands in the title bar and right panel filters after its launcher moved out of the message box.
+
 ## 0.1.8 — 2026-12-29
 
 - List Workspace commands under Workspaces and files with a workflow notice and protect it

@@ -12,6 +12,21 @@ Select this directory in **Plugins → Add plugin**.
 Keep the directory in place while linked.
 You can disable **Universe Modular Improvement Plan** in **Plugins**.
 
+## Migrate from standalone plugins
+
+In **Plugins → Installed**, note which features you enabled and uninstall the corresponding standalone plugins.
+Install the new bundle from Universe and adjust its component switches in plugin details.
+The old and new packages share component IDs, so avoid enabling them together.
+Universe leaves the old plugins installed until you remove them.
+
+- **Plugin page tools** combines Plugins panel shortcut, Plugins landing page and Plugin tab order.
+- **Mobile utilities** combines Full-width mobile sidebar, iOS top clearance,
+  Swipe back, Tap to focus and Collapse composer.
+  The last two are disabled by default.
+
+**Agent preset switch** has left the catalog.
+Choose an agent before the first turn or use **Workspace Default Preset** to set a default for new sessions.
+
 ## Find features and manage plugins
 
 **Modular Improvement Plan** lists every Atlas feature by purpose, and you can read about missing ones offline.

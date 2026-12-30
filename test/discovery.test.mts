@@ -39,10 +39,19 @@ test('each language covers the exact reviewed catalog once with localized catego
 test('workspace commands is discoverable by task and location with a workflow notice', () => {
   const entry = get('zh', 'workspace-commands')
   assert.equal(entry.category, '工作区与文件')
-  assert.deepEqual(entry.surfaces, ['titlebar', 'composer', 'right'])
+  assert.deepEqual(entry.surfaces, ['titlebar', 'right'])
   assert.ok(matches(entry, '项目脚本 pnpm'))
   assert.equal(workflowId(entry.name), 'workspace-commands')
   assert.match(workflowNotice('workspace-commands', 'zh').text, /沙箱外/)
+})
+
+test('utility bundles cover their component locations without promoting opt-in notices', () => {
+  const mobile = get('zh', 'mobile-utilities'), plugins = get('zh', 'plugin-utilities')
+  assert.equal(mobile.category, '快捷键与触控')
+  assert.deepEqual(mobile.surfaces, ['mobile', 'composer'])
+  assert.equal(workflowId(mobile.name), undefined, 'opt-in composer notices apply only to their rows')
+  assert.equal(plugins.category, '插件管理')
+  assert.deepEqual(plugins.surfaces, ['pages', 'none'])
 })
 
 test('workflow notices follow exact package names independently of version management in every locale', () => {
