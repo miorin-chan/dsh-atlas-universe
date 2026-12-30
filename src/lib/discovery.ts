@@ -176,12 +176,6 @@ const suggestions: Partial<Record<Id, Labels>> = {
     fr: 'Suivre les sessions même avec la barre latérale fermée', pt: 'Ver a atividade das sessões com a barra lateral fechada',
     ru: 'Проверить состояние сеансов при скрытой боковой панели',
   },
-  'reduce-motion': {
-    en: 'Keep progress visible without looping animations', zh: '停掉循环动画，保留进度提示', ja: '進捗表示を残して繰り返しアニメーションを止める',
-    de: 'Fortschritt ohne Endlosanimationen anzeigen', es: 'Sigue el progreso sin animaciones en bucle',
-    fr: 'Suivre la progression sans animations en boucle', pt: 'Ver o progresso sem animações repetitivas',
-    ru: 'Следить за ходом работы без повторяющейся анимации',
-  },
   'model-presets': {
     en: 'Switch model and reasoning level together', zh: '一起切换模型和推理等级', ja: 'モデルと推論レベルをまとめて切り替える',
     de: 'Modell und Denkstufe zusammen wechseln', es: 'Cambia a la vez el modelo y el nivel de razonamiento',

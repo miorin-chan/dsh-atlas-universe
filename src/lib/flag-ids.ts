@@ -2,11 +2,14 @@
 export const workflowIds = [
   "auto-pin-session",
   "byo-service-hosts",
+  "claudelike-ui",
   "close-shortcuts",
   "desktop-input",
   "file-based-context-continuation",
   "hide-signed-in-card",
+  "reduce-motion",
   "subtle-sidebar",
+  "watched-sessions",
   "workspace-commands",
 ] as const
 

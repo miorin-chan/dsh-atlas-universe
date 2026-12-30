@@ -3,7 +3,7 @@ import test from 'node:test'
 import { members, protectedServices } from '../lib/catalog.js'
 import { discover, matches } from '../lib/discovery.js'
 import { workflowText } from '../lib/discovery-data.js'
-import { isExperimental, workflowId } from '../lib/package-flags.js'
+import { isExperimental, isFlagged, workflowId } from '../lib/package-flags.js'
 import { experimentalIds, platformIds, workflowIds } from '../lib/flag-ids.js'
 import { experimentalLabel, platformLabel, workflowNotice } from '../lib/workflow-notes.js'
 
@@ -59,6 +59,9 @@ test('workflow notices follow exact package names independently of version manag
   assert.ok(members.has(fbcc))
   assert.equal(workflowId(fbcc), 'file-based-context-continuation')
   assert.equal(workflowId('@miorin/dsh-subtle-sidebar'), 'subtle-sidebar')
+  assert.equal(workflowId('@miorin/dsh-claudelike-ui'), 'claudelike-ui')
+  assert.equal(workflowId('@miorin/dsh-watched-sessions'), 'watched-sessions')
+  assert.equal(workflowId('@miorin/dsh-reduce-motion'), 'reduce-motion')
   for (const name of ['@other/dsh-subtle-sidebar', '@miorin/dsh-constructor', `${fbcc}@latest`,
     '@miorin/dsh-compact-topbar', '@miorin/dsh-shortcut-swap', '@miorin/dsh-workspace-default-preset']) {
     assert.equal(workflowId(name), undefined)
@@ -126,6 +129,7 @@ test('every suggestion describes an everyday action, translated and searchable i
       assert.notEqual(row.title, row.suggestion)
       assert.doesNotMatch(row.name, /dsh-(?:atlas|plugin)-/)
       assert.ok(!protectedServices.has(row.name))
+      assert.ok(!isFlagged(row.name), row.name)
       assert.ok(matches(row, row.suggestion))
     }
   }
