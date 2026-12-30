@@ -6,8 +6,6 @@ export const workflowIds = [
   "desktop-input",
   "file-based-context-continuation",
   "hide-signed-in-card",
-  "mobile-composer-collapse",
-  "mobile-composer-focus",
   "subtle-sidebar",
   "workspace-commands",
 ] as const
@@ -17,10 +15,6 @@ export const experimentalIds = [] as const
 export const platformIds = {
   "close-shortcuts": ["macos"],
   "desktop-input": ["macos","windows","linux"],
-  "ios-top-clearance": ["mobile"],
   "macos-window-projection": ["macos"],
-  "mobile-composer-collapse": ["mobile"],
-  "mobile-composer-focus": ["mobile"],
-  "mobile-full-sidebar": ["mobile"],
-  "mobile-swipe-back": ["mobile"],
+  "mobile-utilities": ["mobile"],
 } as const
