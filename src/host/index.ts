@@ -55,7 +55,9 @@ const records = z.strictObject({
   })),
 })
 
-async function open(ctx: Context) {
+type MaintenanceContext = Pick<Context, 'connection' | 'pluginManager' | 'profileContext' | 'storageDomain' | 'effect'>
+
+async function open(ctx: MaintenanceContext) {
   const { dir, installAnchor } = ctx.profileContext
   if (!installAnchor) throw new Error('Missing DSH installation anchor')
   const path = installAnchor.endsWith('.json') ? installAnchor : join(installAnchor, 'package.json')
@@ -69,8 +71,8 @@ async function open(ctx: Context) {
   return { host, close: async () => { await host.close(); await domain.close() } }
 }
 
-export function apply(ctx: Context) {
-  ctx.inject(['connection', 'pluginManager', 'profileContext', 'storageDomain'], scope => {
+export function apply(ctx: Pick<Context, 'inject'>) {
+  ctx.inject(['connection', 'pluginManager', 'profileContext', 'storageDomain'], (scope: MaintenanceContext) => {
     const ready = open(scope).catch((error: unknown) => {
       console.warn('[dsh-atlas-universe] Could not open maintenance storage', error instanceof Error ? error.message : '')
       return undefined

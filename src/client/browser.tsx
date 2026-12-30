@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import type { PluginContext } from './index.js'
 import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client'
 import { Button, IconCompareSplitOutlineRegular, IconLinkOutlineRegular, IconRightUpOutlineRegular, IconWindowOutlineRegular, Modal, StateDot, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -69,7 +69,7 @@ const suitsHere = (name: string, device: ReturnType<typeof devicePlatform>) => {
   return !platforms.length || suits(platforms, device)
 }
 interface BrowserProps extends Omit<Props, 'about'> {
-  ctx: Context
+  ctx: PluginContext
   search?: SearchExtension
   session: Session
   useRemoteAccess: PropsRuntime<'plugins.tab'>['useRemoteAccess']
@@ -84,7 +84,7 @@ interface BrowserProps extends Omit<Props, 'about'> {
 type TabProps = BrowserProps & Pick<Props, 'about'>
 
 // Only link to visible bundles that have a destination in the native plugin manager.
-function externalBundles(ctx: Context, bundles: readonly BundleInfo[]): { official: Entry[]; others: Entry[] } {
+function externalBundles(ctx: PluginContext, bundles: readonly BundleInfo[]): { official: Entry[]; others: Entry[] } {
   const official: Entry[] = []
   const others: Entry[] = []
   for (const bundle of bundles) {
@@ -110,7 +110,7 @@ function includeBundle(bundle: BundleInfo) {
   return visibleInUniverse(bundle.name) && !bundle.rows?.some(row => !visibleInUniverse(row.moduleName))
 }
 
-function useBundles(ctx: Context, needed: boolean) {
+function useBundles(ctx: PluginContext, needed: boolean) {
   const [list, setList] = useState<readonly BundleInfo[] | null>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {

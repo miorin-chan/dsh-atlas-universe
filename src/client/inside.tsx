@@ -12,7 +12,7 @@ import { stay } from './store.js'
 
 interface InsideProps {
   name: string
-  ctx: Context
+  ctx: Pick<Context, 'locale' | 'remote'>
   t: Text
   locale: string
   panels: Panels
@@ -54,7 +54,7 @@ export function Inside({ name, ctx, t, locale, panels, render, useRemoteAccess, 
 }
 
 /** The document that the native details show, read from the installed files. */
-function Introduction({ name, ctx, locale }: { name: string; ctx: Context; locale: string }) {
+function Introduction({ name, ctx, locale }: { name: string; ctx: Pick<Context, 'locale' | 'remote'>; locale: string }) {
   const t = ctx.locale.bind('pluginManager')
   const [read, settle] = useState<DetailDocumentRead>()
   const [path, setPath] = useState<string>()

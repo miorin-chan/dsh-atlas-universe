@@ -128,7 +128,7 @@ export function Toolbar({
   states, state, onState, topics, topic, onTopic,
   surface, onSurface, surfaceCounts, surfaceLabels, places, subject,
 }: {
-  ctx: Context
+  ctx: Pick<Context, 'get'>
   t: Text
   views: readonly Choice[]; view: string | readonly string[]; onView: (id: string) => void
   query: string; onQuery: (value: string) => void; onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void

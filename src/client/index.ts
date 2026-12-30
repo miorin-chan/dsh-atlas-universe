@@ -50,9 +50,13 @@ declare const __DSH_LOAD_PANEL__: PanelFile<PanelChunk>
 const PACKAGE = '@miorin/dsh-atlas-universe'
 /** Dictionaries of the page. They are registered when it loads. */
 const PANEL_NS = 'dsh-atlas-universe.panel'
-export const inject = ['locale', 'slots', 'pluginNavigation', 'remote', 'remote.pluginManager']
+export const inject = ['locale', 'slots', 'pluginNavigation', 'remote', 'remote.pluginManager'] satisfies
+  (keyof Context | 'remote.pluginManager')[]
+export type PluginContext = Pick<Context,
+  Extract<(typeof inject)[number], keyof Context> | 'effect' | 'get' | 'inject' | 'on' | 'provide'
+>
 
-export function apply(ctx: Context) {
+export function apply(ctx: PluginContext) {
   ctx.effect(() => ctx.locale.register(TAB, TAB_LABEL))
   const tabText = ctx.locale.bind(TAB)
   const t = ctx.locale.bind(PANEL_NS)
@@ -88,7 +92,7 @@ export function apply(ctx: Context) {
     extension = value
     for (const notify of listeners) notify()
   }
-  ctx.inject(['atlasPluginSearch'], scope => {
+  ctx.inject(['atlasPluginSearch'], (scope: Pick<Context, 'get'>) => {
     const value = scope.get('atlasPluginSearch') as SearchExtension | undefined
     if (typeof value?.Engine !== 'function' || value.supportsBundleFilter !== true) return
     update(value)
