@@ -995,6 +995,41 @@ test('the search service answers the one field with its own results, statuses an
   assert.deepEqual(ui.requests.map(r => r.action), ['snapshot'])
 })
 
+test('a location filters the same series members out of the catalog and the search inventory', async context => {
+  withBrowser(context)
+  const unread = '@miorin/dsh-session-unread'
+  const ui = mount(context, { ...base, members: [row(unread)] })
+  const bundle = { name: unread, installed: true, enabled: true, meta: { title: { zh: '未读别急' } } }
+  ui.bundles.push(bundle)
+  await ui.render()
+  const locate = id => act(async () => ui.all('button').find(n => n.props['data-map-region'] === id).props.onClick())
+  await locate('composer')
+  await search(ui, '未读别急')
+  assert.deepEqual(ui.names(), [])
+
+  let request
+  function Engine(props) {
+    request = props
+    return props.children({})
+  }
+  await act(async () => ui.ctx.setService('atlasPluginSearch', { Engine, supportsBundleFilter: true }))
+  const entries = name => request.catalog.filter(entry => entry.name === name).map(entry => entry.installed)
+  assert.equal(request.topic, undefined)
+  assert.deepEqual(entries(unread), [])
+  assert.deepEqual(entries(history), [])
+  assert.equal(request.includeBundle(bundle), false, 'the installed copy must not resurface as a third-party plugin')
+  assert.equal(request.includeBundle({ name: pkg }), false)
+  assert.equal(request.includeBundle({ name: tool }), true)
+  assert.equal(request.includeBundle({ name: tool, rows: [{ moduleName: developer }] }), false)
+  await locate('sidebar-list')
+  assert.equal(request.includeBundle(bundle), true)
+  assert.deepEqual(entries(unread), [true])
+  assert.deepEqual(entries(history), [false])
+  await search(ui, unread)
+  await act(async () => ui.ctx.removeService('atlasPluginSearch'))
+  assert.deepEqual(ui.names(), [unread])
+})
+
 test('the search service unfolds a result, and follows clicks to Profile while both sides are linked', async context => {
   withBrowser(context)
   const ui = mount(context, { ...base, members: [row(draft), row(pkg)] })

@@ -30,6 +30,7 @@ import { Toolbar, type Choice } from './toolbar.js'
 import { PackageTags, packageTag, workflowBadge, WorkflowTag } from './workflow-badge.js'
 
 const self = '@miorin/dsh-atlas-universe'
+const isSeries = (name: string) => name === self || members.has(name)
 const PROFILE = '@miorin/dsh-atlas-profile'
 /** Remembers a folded map. A new name would lose the choices people already made. */
 const START_KEY = 'dsh.atlas-universe.routes.v1'
@@ -88,7 +89,7 @@ function externalBundles(ctx: Context, bundles: readonly BundleInfo[]): { offici
   const others: Entry[] = []
   for (const bundle of bundles) {
     const { name, installed, enabled, meta } = bundle
-    if (name === self || members.has(name) || HIDDEN_BUNDLES.has(name) ||
+    if (isSeries(name) || HIDDEN_BUNDLES.has(name) ||
         (DESKTOP_ONLY_BUNDLES.has(name) && !('dshDesktop' in globalThis)) ||
         (!installed && !bundle.official && !bundle.error) ||
         (bundle.listedByDefault === false && !installed && !enabled)) continue
@@ -467,11 +468,17 @@ function Home({ props, catalog, wide, start, startable: tell, asked, answered }:
   }
   const pointing = { onPointerOver: pointAt, onPointerLeave: () => pointer.point(NOWHERE) }
   const filteredCatalog = useMemo(() => surface ? catalog.filter(e => e.surfaces.includes(surface)) : catalog, [catalog, surface])
+  // The search engine treats native bundles missing from its catalog as non-series results.
+  const includeSearchBundle = useMemo(() => {
+    if (!surface) return includeBundle
+    const selected = new Set(filteredCatalog.map(entry => entry.name))
+    return (bundle: BundleInfo) => includeBundle(bundle) && (!isSeries(bundle.name) || selected.has(bundle.name))
+  }, [filteredCatalog, surface])
   const enhanced = useMemo<readonly Entry[]>(() => [...filteredCatalog, ...(!surface ? [{ name: self, title: t('title'), description: t('maintenance'),
     status: 'on' as const, installed: true, category: t('series'), surfaces: ['pages' as const], keywords: [], icon: artwork(self) }] : [])], [filteredCatalog, surface, t])
   const request = { query, state, topic: category, catalog: enhanced, children: page } as const
   return search
-    ? <search.Engine {...request} includeBundle={includeBundle} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
+    ? <search.Engine {...request} includeBundle={includeSearchBundle} field={field} clear={() => { update({ query: '' }); field.current?.focus() }} openDiscovery={link ? store.pick : store.preview}
       packageTag={name => packageTag(name, locale)} workflowBadge={(name, title) => workflowBadge(name, title, locale)}
       offer={name => { const entry = catalog.find(item => item.name === name); return entry && trailing(entry, undefined) }}
       openPackage={openPackage} unfold={name => unfold(name, 'found')} useRemoteAccess={useRemoteAccess} busy={!!sending || snapshot?.phase !== 'idle'} />
