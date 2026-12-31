@@ -7,6 +7,7 @@ export const workflowIds = [
   "desktop-input",
   "file-based-context-continuation",
   "hide-signed-in-card",
+  "macos-window-projection",
   "reduce-motion",
   "subtle-sidebar",
   "watched-sessions",

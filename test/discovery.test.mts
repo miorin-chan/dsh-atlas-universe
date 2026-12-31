@@ -36,6 +36,13 @@ test('each language covers the exact reviewed catalog once with localized catego
   assert.deepEqual(discover('unknown'), discover('en'))
 })
 
+test('tinyasr is discoverable in voice and text processing at the composer', () => {
+  const entry = get('zh', 'tinyasr')
+  assert.equal(entry.category, '语音与文字处理')
+  assert.deepEqual(entry.surfaces, ['composer'])
+  assert.ok(matches(entry, '轻量语音'))
+})
+
 test('workspace commands is discoverable by task and location with a workflow notice', () => {
   const entry = get('zh', 'workspace-commands')
   assert.equal(entry.category, '工作区与文件')

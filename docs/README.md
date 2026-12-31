@@ -19,12 +19,12 @@ node tools/dsh-release/cli.mts catalog --check
 将生成结果随万物提交。单仓构建、测试和用户端搜索只用本仓保存的目录。
 推荐从中选取未安装且没有中断恢复记录的日常功能。
 
-### 插件须知
+### 插件留意
 
 各插件在自己的 `atlas/settings.json` 顶层声明 `flags`，与 `owner` 和 `items` 并列。
 三个标志可以分开或同时使用。
 
-- 符合[须知标准](../DESIGN.md#插件须知)时，把 `en zh ja de es fr pt ru` 八语说明直接填入 `flags.workflowImpact`。
+- 符合[留意标准](../DESIGN.md#插件留意)时，把 `en zh ja de es fr pt ru` 八语说明直接填入 `flags.workflowImpact`。
   提供这组文字即显示风车。与插件简介相同的说明也要写全八语，生成时自动复用相同的字符串。
 - 仍在试验阶段的插件声明 `flags.experimental: true`，显示[「实验性」标签](../DESIGN.md#实验性标签)。
   万物统一提供[各种标志的八语文字](../src/lib/workflow-notes.ts)。
@@ -35,7 +35,7 @@ node tools/dsh-release/cli.mts catalog --check
   与万物和配置使用的 `devicePlatform` 保持一致。
 
 万物只读取包级标志。移动端工具默认关闭的两项输入框功能各自在设置项中声明 `flags.workflowImpact`，
-配置按项显示须知，万物只为整个包显示移动端图标。
+配置按项显示留意，万物只为整个包显示移动端图标。
 
 撤下标志时删除对应的键，保留原设置项和偏好。
 增删标志或修改译文后都要重新生成目录。设置声明仍随插件打包。

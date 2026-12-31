@@ -80,6 +80,7 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'composer-queue-indicator': ['composer'],
   'composer-scroll-contain': ['composer'],
   'qwen3-asr': ['composer'],
+  'tinyasr': ['composer'],
   'dictation-refine': ['composer'],
   'desktop-input': ['none', 'pages'],
   'message-translate': ['chat'],

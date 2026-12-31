@@ -18,7 +18,7 @@ export const bulkLabels: Record<Language, typeof en> = {
   en,
   zh: {
     bulk: '批量操作', bulkInstall: '安装全部常规插件', bulkRemove: '卸载全部系列插件', uninstall: '卸载',
-    bulkInstallHint: '跳过带有须知、实验性标签或平台图标的插件。',
+    bulkInstallHint: '跳过带有「留意」、实验性标签或平台图标的插件。',
     bulkRemoveHint: '包括已停用的插件。可在下一步选择是否同时卸载万物和配置。',
     bulkNew: '新安装的插件将自动启用。已安装的插件保持现状。',
     bulkRemovingHint: '已停用的插件也会一并卸载。请先保存草稿。',

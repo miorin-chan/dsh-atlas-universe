@@ -544,6 +544,16 @@ export const metadata = {
     pt: ["Barra lateral discreta","Recolhe a barra lateral esquerda ao iniciar."],
     ru: ["Ненавязчивая боковая панель","Сворачивает левую боковую панель при запуске."],
   },
+  "tinyasr": {
+    en: ["Voice input (TinyASR)","Transcribe speech locally on CPU with compact TinyASR language packs (~30–38 MB) from the composer microphone. Recordings stay on the DSH host."],
+    zh: ["语音输入（TinyASR）","使用小巧的 TinyASR 语言包（约 30–38 MB）在主机 CPU 上将输入框麦克风录音离线转为文字，音频不离开 DSH 主机。"],
+    ja: ["音声入力（TinyASR）","コンパクトな TinyASR 言語パック（約 30–38 MB）を使い、ホストの CPU で入力欄のマイク音声を文字起こしします。録音は DSH ホスト内にとどまります。"],
+    de: ["Spracheingabe (TinyASR)","Transkribieren Sie Sprache lokal per CPU mit kompakten TinyASR-Sprachpaketen (ca. 30–38 MB) über das Mikrofon im Eingabefeld. Aufnahmen bleiben auf dem DSH-Host."],
+    es: ["Entrada de voz (TinyASR)","Transcriba voz localmente en la CPU con paquetes de idioma TinyASR compactos (unos 30–38 MB) desde el micrófono del campo de entrada. Las grabaciones permanecen en el host de DSH."],
+    fr: ["Saisie vocale (TinyASR)","Transcrivez la parole localement sur le CPU avec des packs de langue TinyASR compacts (environ 30–38 Mo) depuis le micro du champ de saisie. Les enregistrements restent sur l’hôte DSH."],
+    pt: ["Entrada de voz (TinyASR)","Transcreva fala localmente na CPU com pacotes de idioma TinyASR compactos (cerca de 30–38 MB) pelo microfone do campo de entrada. As gravações ficam no host do DSH."],
+    ru: ["Голосовой ввод (TinyASR)","Распознавайте речь локально на ЦП с компактными языковыми пакетами TinyASR (около 30–38 МБ) через микрофон в поле ввода. Записи остаются на хосте DSH."],
+  },
   "watched-sessions": {
     en: ["Watched sessions","Drag sessions to the top of the sidebar to keep them there. Collapse the group or show only those needing attention."],
     zh: ["常驻会话","把常用会话拖到侧栏顶部常驻。可以收起，也可以只看需关注的。"],
@@ -686,6 +696,16 @@ export const workflowText: Record<WorkflowId, Record<Language, string>> = {
     fr: "Le menu du compte et le bouton de mise à jour, en bas de la barre latérale, passent dans les paramètres de ce plugin. Pour ouvrir les paramètres de DSH, appuyez sur Mod+, (Mod+Alt+, sur le Web).",
     pt: "O menu da conta e o botão de atualização, na parte inferior da barra lateral, passam para as configurações deste plug-in. Para abrir as configurações do DSH, pressione Mod+, (Mod+Alt+, na Web).",
     ru: "Меню аккаунта и кнопка обновления внизу боковой панели переносятся в настройки этого плагина. Настройки DSH открываются по Mod+, (в веб-версии по Mod+Alt+,).",
+  },
+  "macos-window-projection": {
+    en: "Requires Accessibility permission. Attaching an app positions its window over DSH, shifts focus and the menu bar on hover, and conflicts with native full screen and Stage Manager.",
+    zh: "需授予「辅助功能」权限；关联后会贴合外部窗口、随光标切换焦点与菜单栏，并与原生全屏和台前调度冲突。",
+    ja: "「アクセシビリティ」の許可が必要です。関連付けると外部ウィンドウを DSH に重ね、カーソル移動でフォーカスとメニューバーが切り替わり、フルスクリーンやステージマネージャとは競合します。",
+    de: "Erfordert die Berechtigung „Bedienungshilfen“. Verknüpfte Fenster werden über DSH gelegt, wechseln Fokus und Menüleiste beim Überfahren und vertragen sich nicht mit Vollbild oder Stage Manager.",
+    es: "Requiere el permiso de Accesibilidad. Al vincular una app, coloca su ventana sobre DSH, cambia el foco y la barra de menús al pasar el cursor y entra en conflicto con pantalla completa y Organizador Visual.",
+    fr: "Requiert l’autorisation Accessibilité. Associer une app place sa fenêtre sur DSH, bascule le focus et la barre des menus au survol, et entre en conflit avec le plein écran natif et Stage Manager.",
+    pt: "Requer a permissão de Acessibilidade. Ao vincular um app, posiciona sua janela sobre o DSH, alterna o foco e a barra de menus ao passar o cursor e conflita com tela cheia nativa e Stage Manager.",
+    ru: "Требуется разрешение «Универсальный доступ». При привязке окно приложения накладывается на DSH, фокус и строка меню переключаются при наведении, возможен конфликт с полным экраном и Stage Manager.",
   },
   "reduce-motion": {
     en: "While tasks run, the whale tail, status spinners, text shimmer, and loading placeholders stay still instead of animating. Timers and measured progress bars keep updating, so static indicators do not mean a task has stalled.",

@@ -47,7 +47,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       ru: 'Голос и обработка текста',
     },
     ids: [
-      'qwen3-asr', 'dictation-refine', 'draft-glossary', 'desktop-input',
+      'qwen3-asr', 'tinyasr', 'dictation-refine', 'draft-glossary', 'desktop-input',
     ],
   },
   {
@@ -197,6 +197,7 @@ const aliases: Partial<Record<Id, readonly string[]>> = {
   'compact-topbar': ['紧凑顶栏', '单行顶栏', '标题栏托盘', 'single-row header', 'header tray'],
   'quick-phrases': ['快捷短语', '常用语', 'snippets'],
   'qwen3-asr': ['语音输入', '语音转文字', 'speech to text'],
+  'tinyasr': ['语音输入', '语音转文字', '轻量语音', 'speech to text'],
   'desktop-input': ['桌面输入法', '语音输入法', '悬浮输入框', '全局输入', 'floating editor', 'desktop dictation'],
   'sideby-note': ['便签', '笔记', 'sticky notes'],
   'session-unread': ['未读消息', 'unread messages'],

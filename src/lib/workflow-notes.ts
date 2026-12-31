@@ -4,7 +4,7 @@ import type { WorkflowId } from './package-flags.js'
 import type { Platform } from './platform.js'
 
 const heading: Record<Language, string> = {
-  en: 'Heads up', zh: '须知', ja: '留意点', de: 'Hinweis',
+  en: 'Heads up', zh: '留意', ja: '留意点', de: 'Hinweis',
   es: 'Aviso', fr: 'À savoir', pt: 'Aviso', ru: 'Важно',
 }
 

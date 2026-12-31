@@ -60,6 +60,7 @@ export const members: ReadonlySet<string> = new Set([
   '@miorin/dsh-sidebar-brand',
   '@miorin/dsh-sideby-note',
   '@miorin/dsh-subtle-sidebar',
+  '@miorin/dsh-tinyasr',
   '@miorin/dsh-watched-sessions',
   '@miorin/dsh-whale-post',
   '@miorin/dsh-workspace-after-archive',
@@ -81,5 +82,6 @@ export const protectedServices: ReadonlySet<string> = new Set([
   '@miorin/dsh-qwen3-asr',
   '@miorin/dsh-repo-atelier',
   '@miorin/dsh-session-distill',
+  '@miorin/dsh-tinyasr',
   '@miorin/dsh-workspace-commands',
 ])

@@ -253,14 +253,14 @@ test('workflow notices in native details and Profile are package-level, offline 
   await act(async () => { tree.update(h('section', {}, subject('bundle', fbcc), ui.api.workflowBadge(fbcc, 'FBCC'))) })
   await act(async () => { await settle() })
   const buttons = () => tree.root.findAllByType('button')
-  assert.equal(text(buttons()[0]), '须知')
+  assert.equal(text(buttons()[0]), '留意')
   assert.equal(buttons()[0].findByType(primitives.Tag).props.tone, 'info')
-  assert.equal(buttons()[1].props['aria-label'], '须知 · FBCC')
+  assert.equal(buttons()[1].props['aria-label'], '留意 · FBCC')
   for (const button of buttons()) assert.ok(button.findByType(primitives.IconPluginPinwheelOutlineRegular))
   const tips = tree.root.findAllByProps({ 'data-pin': true })
   assert.equal(tips.length, 2)
   for (const node of tips) {
-    assert.match(node.props['data-tooltip'], /^须知 · .*简单问答.*智能体.*tasks\/.*设置/)
+    assert.match(node.props['data-tooltip'], /^留意 · .*简单问答.*智能体.*tasks\/.*设置/)
   }
   await act(async () => ui.ctx.locale.setLocale('en'))
   assert.equal(text(buttons()[0]), 'Heads up')
@@ -310,19 +310,21 @@ test('platforms are named icons in rows, and words in native details and the ins
 
   await ui.open(projection)
   const tags = root => root.findAllByType(primitives.Tag).filter(tag => tag.findAllByType('svg').length).map(text)
-  assert.deepEqual(tags(ui.all('dialog')[0]), ['macOS'])
+  const projectionTags = tags(ui.all('dialog')[0])
+  assert.ok(projectionTags.includes('留意'))
+  assert.deepEqual(projectionTags.filter(label => label !== '留意'), ['macOS'])
   await act(async () => ui.all('dialog')[0].props.onCancel())
   await ui.open(desktop)
   const desktopTags = tags(ui.all('dialog')[0])
-  assert.ok(desktopTags.includes('须知'))
-  assert.deepEqual(desktopTags.filter(label => label !== '须知'), ['macOS', 'Windows', 'Linux'])
+  assert.ok(desktopTags.includes('留意'))
+  assert.deepEqual(desktopTags.filter(label => label !== '留意'), ['macOS', 'Windows', 'Linux'])
   await act(async () => ui.all('dialog')[0].props.onCancel())
 
   const Detail = ui.slots.get('plugins.detail.badge').component
   await act(async () => { tree = create(h('section', {},
     h(Detail, { subject: { kind: 'bundle', pkg: { name: desktop } } }), ui.api.workflowBadge(mobile, 'Mobile utilities'))) })
   await act(async () => { await settle() })
-  assert.deepEqual(tags(tree.root).filter(label => label !== '须知'), ['macOS', 'Windows', 'Linux'], 'a row elsewhere, such as in Profile, keeps the icon alone')
+  assert.deepEqual(tags(tree.root).filter(label => label !== '留意'), ['macOS', 'Windows', 'Linux'], 'a row elsewhere, such as in Profile, keeps the icon alone')
   assert.equal(tree.root.findAll(node => node.type === 'span' && node.props['data-platforms']).length, 1)
 })
 
@@ -337,8 +339,8 @@ test('workflow notices stay separate from switch and row, with full impact visib
     .flatMap(node => node.findAllByType('button')).filter(node => node.props['data-workflow']).length, badges().length)
   await ui.open('@miorin/dsh-auto-pin-session')
   const dialog = ui.all('dialog')[0]
-  assert.match(text(dialog), /须知.*首条消息后会自动置顶.*手动取消.*查询安装版本/)
-  assert.equal(dialog.findAllByType(primitives.Tag).find(tag => text(tag) === '须知')?.props.tone, 'info')
+  assert.match(text(dialog), /留意.*首条消息后会自动置顶.*手动取消.*查询安装版本/)
+  assert.equal(dialog.findAllByType(primitives.Tag).find(tag => text(tag) === '留意')?.props.tone, 'info')
   assert.ok(!dialog.findAllByType(primitives.StateDot).some(dot => dot.props.state === 'warning'))
   await act(async () => ui.all('dialog')[0].props.onCancel())
   await ui.show('others')
@@ -620,7 +622,7 @@ test('one list carries installed and missing members alike, and search or a purp
   await ui.render()
   assert.equal(ui.names().length, 6, 'returning from native details keeps the view and its filter')
   await ui.choose('语音与文字处理')
-  assert.equal(ui.names().length, 4)
+  assert.equal(ui.names().length, 5)
   await ui.choose('清除筛选')
   assert.equal(ui.names().length, catalog.size)
   assert.ok(ui.requests.every(r => r.action === 'snapshot'))
