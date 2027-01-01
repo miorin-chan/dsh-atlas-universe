@@ -63,7 +63,6 @@ export const members: ReadonlySet<string> = new Set([
   '@miorin/dsh-tinyasr',
   '@miorin/dsh-watched-sessions',
   '@miorin/dsh-whale-post',
-  '@miorin/dsh-workspace-after-archive',
   '@miorin/dsh-workspace-commands',
   '@miorin/dsh-workspace-default-preset',
   '@miorin/dsh-workspace-switcher',

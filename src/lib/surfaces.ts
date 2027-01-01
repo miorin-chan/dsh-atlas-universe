@@ -88,7 +88,6 @@ const BY_ID: Readonly<Record<string, readonly SurfaceId[]>> = {
   'preview-file-navigation': ['sidebar-list', 'right'],
   'workspace-switcher': ['none'],
   'workspace-title-badge': ['titlebar'],
-  'workspace-after-archive': ['none'],
   'workspace-commands': ['titlebar', 'right'],
   'sideby-note': ['right', 'titlebar'],
   resonance: ['right', 'chat'],

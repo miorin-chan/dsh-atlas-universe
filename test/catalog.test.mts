@@ -9,7 +9,7 @@ test('catalog admits Profile by exact identity and leaves the independent recove
   }
   for (const name of ['@miorin/dsh-atlas-dev', '@miorin/dsh-atlas-unknown', '@miorin/dsh-atlas-universe', '@miorin/dsh-global-overlay',
     '@miorin/dsh-behavior-tree', '@miorin/dsh-the-harness',
-    '@miorin/dsh-agent-preset-switch', '@miorin/dsh-plugin-entry', '@miorin/dsh-plugin-tab-order', '@miorin/dsh-plugin-panel-toggle',
+    '@miorin/dsh-agent-preset-switch', '@miorin/dsh-workspace-after-archive', '@miorin/dsh-plugin-entry', '@miorin/dsh-plugin-tab-order', '@miorin/dsh-plugin-panel-toggle',
     '@miorin/dsh-mobile-full-sidebar', '@miorin/dsh-ios-top-clearance', '@miorin/dsh-mobile-swipe-back',
     '@miorin/dsh-mobile-composer-collapse', '@miorin/dsh-mobile-composer-focus',
     '@miorin/dsh-approval-inbox', '@miorin/dsh-question-inbox', '@miorin/dsh-background-jobs-sidebar',

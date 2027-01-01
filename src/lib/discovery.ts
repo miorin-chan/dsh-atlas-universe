@@ -57,7 +57,7 @@ const categories: readonly { title: Labels, ids: readonly Id[] }[] = [
       pt: 'Espaços de trabalho e arquivos', ru: 'Рабочие области и файлы',
     },
     ids: [
-      'preview-file-navigation', 'workspace-switcher', 'workspace-title-badge', 'workspace-after-archive', 'workspace-commands',
+      'preview-file-navigation', 'workspace-switcher', 'workspace-title-badge', 'workspace-commands',
       'sideby-note', 'resonance', 'mermaid-render', 'iceberg', 'repo-atelier', 'macos-window-projection',
     ],
   },
