@@ -7,7 +7,7 @@ The published artifacts bundle third-party code from these packages:
 
 | Package | Version | License | Bundled in | Source |
 | --- | --- | --- | --- | --- |
-| `@deepseek-ai/dsh-official-bundles` | `0.4.1-alpha.1` | MIT | `client.panel.js` | <https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/util/official-bundles> |
+| `@deepseek-ai/dsh-official-bundles` | `0.4.1-alpha.2` | MIT | `client.panel.js` | <https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/util/official-bundles> |
 | `zod` | `4.6.6` | MIT | `index.js` | <https://github.com/colinhacks/zod> |
 
 ### License Texts
