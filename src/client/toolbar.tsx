@@ -3,7 +3,7 @@ import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/cli
 import {
   Button, IconChevronDownOutlineRegular, IconCloseFillRegular, IconSearchOutlineRegular, Input,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import { isComposingEvent } from '@miorin/dsh-client-micro-ui/keyboard'
+import { isComposingEvent } from '@miorin/workbench-ui/keyboard'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
 import type { SurfaceId } from '../lib/surfaces.js'
 import type { Text } from './labels.js'

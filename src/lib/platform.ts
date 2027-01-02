@@ -1,1 +1,1 @@
-export * from '@miorin/dsh-client-micro-ui/device'
+export * from '@miorin/workbench-ui/device'

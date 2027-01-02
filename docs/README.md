@@ -31,7 +31,7 @@ node tools/dsh-release/cli.mts catalog --check
 - 只为一部分设备设计的插件用 `flags.platforms` 列出适用平台，显示[平台图标](../DESIGN.md#平台图标)。
   可选 `mobile`、`macos`、`windows`、`linux`，按这个顺序写且不重复。
   适用于所有平台时不写。只写 `mobile` 的插件要在自己的客户端入口判断设备，不是手机就不注册任何内容。
-  复用[共享设备判断](../../../packages/dsh-client-micro-ui/src/device.ts)中的 `isPhone`，
+  复用[共享设备判断](../../../packages/workbench-ui/src/device.ts)中的 `isPhone`，
   与万物和配置使用的 `devicePlatform` 保持一致。
 
 万物只读取包级标志。移动端工具默认关闭的两项输入框功能各自在设置项中声明 `flags.workflowImpact`，
@@ -56,8 +56,8 @@ node tools/dsh-release/cli.mts catalog --check
 增强搜索通过 `packageTag(name)` 在标题旁显示平台图标和「实验性」标签，通过 `workflowBadge(name, title)` 在行尾显示风车。
 配置核对安装项时通过 `atlasUniverse.workflowBadge(name, title)` 一次取得该包的图标、标签和风车。
 原生 `plugins.detail.badge` 只在插件包详情页显示，图标旁写出名称。DSH 没有设备和操作系统图标，
-因此由 [`@miorin/dsh-client-micro-ui/platform-icon`](../../../packages/dsh-client-micro-ui/src/platform-icon.tsx)
-统一提供，与配置插件共用同一实现。
+因此由 [`@miorin/workbench-ui/platform-icon`](../../../packages/workbench-ui/src/platform-icon.ts) 统一提供，
+与配置插件共用同一实现。
 未命中的包不占位置。
 
 万物通过可选客户端服务 `atlasPluginSearch.Engine` 使用增强搜索。
